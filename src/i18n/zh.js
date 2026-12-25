@@ -29,7 +29,7 @@ export default {
   'content.ipod.title': '初代 iPod Classic',
   'content.ipod.subtitle': '音乐与点击转盘 — 占位内容页',
   'content.ipod.body1': '这里是 iPod 对应的内容区域。正式内容和排版风格将在 U6.1 确定后替换。',
-  'content.ipod.body2': '当前处于 P1 框架阶段，设备使用占位盒模型，后续会接入处理完成的 glb 与黑白单色菜单过渡层。',
+  'content.ipod.body2': '点击转盘可切换菜单并触发咔嗒声，继续下滑会进入初代单色液晶菜单过渡。',
   'content.ipod.item1': '待定模块 A：歌单或项目列表',
   'content.ipod.item2': '待定模块 B：音频与时间线记录',
   'content.ipod.item3': '待定模块 C：关于声音设计的小记',

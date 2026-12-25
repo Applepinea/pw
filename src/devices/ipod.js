@@ -8,10 +8,22 @@ import {
  * LCD screen uses a fresh CanvasTexture matching 40.9 x 33.2 mm (~1.23:1).
  */
 
-const MENU_ITEMS = ['Music', 'Projects', 'Notes', 'About', 'Settings'];
+const MENU_LABELS = {
+  zh: ['音乐', '项目', '笔记', '关于', '设置'],
+  en: ['Music', 'Projects', 'Notes', 'About', 'Settings'],
+};
+const MENU_HINTS = {
+  zh: '下滑或按 MENU 返回',
+  en: 'Scroll down or press MENU',
+};
 const SCREEN_W = 320;
 const SCREEN_H = 260;
 const LCD_SCALE = 4; // the screen ends up filling the whole view
+
+function detectDocLang() {
+  const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
+  return htmlLang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
 
 /**
  * Normalize angle difference into (-PI, PI].
@@ -29,7 +41,7 @@ function wrapAngle(a) {
  * Draw 1st-gen monochrome LCD interface onto a canvas.
  * Text stays inset so the real GLB rounded bezel never clips corners.
  * @param {CanvasRenderingContext2D} ctx2d
- * @param {{ selected: number, playing: boolean, subTitle: string | null }} state
+ * @param {{ selected: number, playing: boolean, subTitle: string | null, lang: 'zh' | 'en' }} state
  */
 function drawLcd(ctx2d, state) {
   const bg = '#c7d3bf';
@@ -37,6 +49,8 @@ function drawLcd(ctx2d, state) {
   const padX = 24;
   const padY = 18;
   const barH = 34;
+  const items = MENU_LABELS[state.lang] || MENU_LABELS.en;
+  const fontStack = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
 
   ctx2d.fillStyle = bg;
   ctx2d.fillRect(0, 0, SCREEN_W, SCREEN_H);
@@ -45,7 +59,7 @@ function drawLcd(ctx2d, state) {
   ctx2d.fillStyle = fg;
   ctx2d.fillRect(padX, padY, SCREEN_W - padX * 2, barH);
   ctx2d.fillStyle = bg;
-  ctx2d.font = '700 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx2d.font = `700 18px ${fontStack}`;
   ctx2d.textBaseline = 'middle';
   ctx2d.textAlign = 'left';
   ctx2d.fillText(state.playing ? '▶ iPod' : 'iPod', padX + 10, padY + barH / 2 + 1);
@@ -62,19 +76,19 @@ function drawLcd(ctx2d, state) {
 
   if (state.subTitle) {
     ctx2d.fillStyle = fg;
-    ctx2d.font = '700 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx2d.font = `700 22px ${fontStack}`;
     ctx2d.textAlign = 'center';
     ctx2d.fillText(state.subTitle, SCREEN_W / 2, SCREEN_H * 0.52);
-    ctx2d.font = '500 14px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx2d.fillText('Scroll down or press MENU', SCREEN_W / 2, SCREEN_H * 0.68);
+    ctx2d.font = `500 14px ${fontStack}`;
+    ctx2d.fillText(MENU_HINTS[state.lang] || MENU_HINTS.en, SCREEN_W / 2, SCREEN_H * 0.68);
     return;
   }
 
   // Menu list with inverted highlight row
   const rowTop = padY + barH + 10;
   const rowH = 34;
-  ctx2d.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  MENU_ITEMS.forEach((label, idx) => {
+  ctx2d.font = `600 18px ${fontStack}`;
+  items.forEach((label, idx) => {
     const y = rowTop + idx * rowH;
     const isSel = idx === state.selected;
     if (isSel) {
@@ -160,18 +174,25 @@ export default {
       selected: 0,
       playing: false,
       subTitle: null,
+      lang: detectDocLang(),
     };
+
+    function emitState() {
+      bus.emit('ipod:state', { selected: state.selected, playing: state.playing });
+    }
 
     function redraw() {
       if (!lcdCtx) return;
       drawLcd(lcdCtx, state);
       screenTex.needsUpdate = true;
+      emitState();
       requestRender();
     }
 
     function stepMenu(dir) {
+      const len = MENU_LABELS[state.lang].length;
       state.subTitle = null;
-      state.selected = (state.selected + dir + MENU_ITEMS.length) % MENU_ITEMS.length;
+      state.selected = (state.selected + dir + len) % len;
       redraw();
     }
 
@@ -268,8 +289,18 @@ export default {
     };
     sceneEl?.addEventListener('touchstart', keepTouch, { passive: false });
 
+    const offLang = bus.on('lang:change', (detail) => {
+      const next = detail?.lang === 'zh' ? 'zh' : 'en';
+      if (next !== state.lang) {
+        state.lang = next;
+        state.subTitle = null;
+        redraw();
+      }
+    });
+
     const offBtn = bus.on('button:down', (detail) => {
       if (detail?.device !== 'ipod') return;
+      const items = MENU_LABELS[state.lang] || MENU_LABELS.en;
       switch (detail.name) {
         case 'btn_next':
           bus.emit('wheel:step', { dir: 1 });
@@ -284,7 +315,7 @@ export default {
           redraw();
           break;
         case 'btn_select':
-          state.subTitle = state.subTitle ? null : MENU_ITEMS[state.selected];
+          state.subTitle = state.subTitle ? null : items[state.selected];
           redraw();
           break;
         case 'btn_play':
@@ -310,6 +341,7 @@ export default {
       dispose() {
         endWheelDrag();
         sceneEl?.removeEventListener('touchstart', keepTouch);
+        offLang();
         offBtn();
         screenTex.dispose();
         if (screenMat) screenMat.dispose();

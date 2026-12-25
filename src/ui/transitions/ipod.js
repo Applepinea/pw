@@ -23,10 +23,11 @@ let titleEl = null;
 let hintEl = null;
 let currentLang = 'zh';
 let selectedIndex = 0;
+let isPlaying = false;
 
 function renderText() {
   const dict = LABELS[currentLang] || LABELS.en;
-  if (titleEl) titleEl.textContent = dict.title;
+  if (titleEl) titleEl.textContent = isPlaying ? `▶ ${dict.title}` : dict.title;
   if (hintEl) hintEl.textContent = dict.hint;
   if (!listEl) return;
   listEl.textContent = '';
@@ -46,18 +47,21 @@ function renderText() {
 function applyProgress(t) {
   if (!rootEl) return;
   const clamped = Math.max(0, Math.min(1, Number(t) || 0));
-  const scale = 0.94 + 0.06 * clamped;
-  rootEl.style.opacity = String(clamped);
-  rootEl.style.transform = `scale(${scale.toFixed(4)})`;
+  // Pure opacity handoff with matching layout proportions avoids double-image ghosting
+  if (hintEl) {
+    hintEl.style.opacity = String(clamped * 0.72);
+  }
 }
 
 export default {
   /**
    * @param {HTMLElement} el
-   * @param {{ lang?: 'zh' | 'en', t?: number }} opts
+   * @param {{ lang?: 'zh' | 'en', t?: number, selected?: number, playing?: boolean }} opts
    */
-  mount(el, { lang = 'zh', t = 0 } = {}) {
+  mount(el, { lang = 'zh', t = 0, selected = 0, playing = false } = {}) {
     currentLang = lang === 'en' ? 'en' : 'zh';
+    selectedIndex = Number.isInteger(selected) ? selected : 0;
+    isPlaying = Boolean(playing);
     el.textContent = '';
     el.className = 'transition-ipod';
 
@@ -93,6 +97,16 @@ export default {
 
   setLang(lang) {
     currentLang = lang === 'en' ? 'en' : 'zh';
+    renderText();
+  },
+
+  /**
+   * Sync selected item and play glyph from devices/ipod.js.
+   * @param {{ selected?: number, playing?: boolean }} state
+   */
+  setState({ selected, playing } = {}) {
+    if (Number.isInteger(selected)) selectedIndex = selected;
+    if (typeof playing === 'boolean') isPlaying = playing;
     renderText();
   },
 

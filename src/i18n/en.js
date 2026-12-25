@@ -29,7 +29,7 @@ export default {
   'content.ipod.title': 'Original iPod Classic',
   'content.ipod.subtitle': 'Music & click wheel — placeholder page',
   'content.ipod.body1': 'This is the placeholder content section for the iPod. Final copy and layout style will be replaced after U6.1.',
-  'content.ipod.body2': 'During P1, placeholder box geometry is used; the real GLB and monochrome menu transition will be wired in P2.',
+  'content.ipod.body2': 'Drag the click wheel to step through the menu with synthesized clicks, then scroll into the monochrome LCD transition.',
   'content.ipod.item1': 'TBD Block A: playlists or project list',
   'content.ipod.item2': 'TBD Block B: audio logs and timeline',
   'content.ipod.item3': 'TBD Block C: short notes on sound design',
