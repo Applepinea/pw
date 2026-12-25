@@ -174,7 +174,7 @@ export const config = {
 
 - `renderer.js`：`createRenderer({ canvas, quality, bus })` → `{ renderer, scene, camera, requestRender(), addTicker(fn) → remove() }`。只有 `requestRender()` 或有 ticker 时才渲染一帧，画面不动不渲染。画布高度固定为 `100lvh`，尺寸读 `canvas.clientWidth/Height`，不要用 `innerHeight`（手机地址栏收起时会变，画面会被拉伸）。
 - `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
-- `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
+- `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`view.steady` 时改用 `arcPose`：只取首尾两个取景，中间走一条连续弧线（NDSL 用）；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
 - `app.js`：只加载当前设备；切换时先显示加载动画，加载完再淡入；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
 - `picker.js` + `press.js`：点中 `btn_*` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。

@@ -5,7 +5,7 @@ import { createRenderer } from './core/renderer.js';
 import { createApp } from './core/app.js';
 import { createInput } from './core/input.js';
 import { createScroll } from './core/scroll.js';
-import { homePose, viewAt, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
+import { homePose, arcPose, viewAt, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
 import { createPress } from './core/press.js';
 import { createPicker } from './core/picker.js';
 import * as registry from './devices/registry.js';
@@ -68,10 +68,27 @@ function getViewport() {
   return { width, height, safeHeight: Math.min(safeProbe.offsetHeight || height, height) };
 }
 
+/** First and last pose of a `steady` view: framed once per device and window size. */
+let arc = null;
+const smoothstep = (t) => t * t * (3 - 2 * t);
+
+function frameDevice(entry) {
+  const view = config.devices[entry.def.id]?.view;
+  arc = null;
+  if (view?.steady) {
+    app.setEnter(1);
+    const to = homePose(entry.root, camera, getViewport(), view.to);
+    app.setEnter(0);
+    arc = { from: homePose(entry.root, camera, getViewport(), view), to };
+  }
+  cachedHomePose = devicePose(entry, 0);
+}
+
 /** Camera pose around the device at progress p, before the push-in into the screen. */
 function devicePose(entry, p) {
-  const view = viewAt(config.devices[entry.def.id]?.view, p);
-  return homePose(entry.root, camera, getViewport(), view);
+  const view = config.devices[entry.def.id]?.view;
+  if (arc) return arcPose(arc.from, arc.to, smoothstep(remap(p, [0, view.until])));
+  return homePose(entry.root, camera, getViewport(), viewAt(view, p));
 }
 
 let cachedHomePose = null;
@@ -169,7 +186,7 @@ const app = createApp({
   registry,
   canSwitch,
   onReady(entry) {
-    cachedHomePose = devicePose(entry, 0);
+    frameDevice(entry);
     renderContent(entry.def.id);
     scroll?.setDeviceId(entry.def.id);
     scroll?.reset();
@@ -232,7 +249,7 @@ window.addEventListener('resize', () => {
   const entry = app.getCurrent();
   if (!entry) return;
   app.setEnter(0);
-  cachedHomePose = devicePose(entry, 0);
+  frameDevice(entry);
   applyEnter(scroll?.p ?? 0);
 });
 

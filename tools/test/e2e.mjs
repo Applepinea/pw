@@ -294,6 +294,21 @@ async function run(name) {
         await scrollP(p);
         await shot(`${id}-${i + 1}-p${p * 100}`);
       }
+      if (id === 'ndsl') {
+        // The camera must tilt one way only and never back off.
+        const path = [];
+        for (let k = 0; k <= 20; k++) {
+          await page.evaluate((v) => window.__pw.bus.emit('enter:progress', { p: v }), k / 20);
+          path.push(await page.evaluate(() => {
+            const { app, camera, THREE } = window.__pw;
+            const s = app.getEnterTarget().getWorldPosition(new THREE.Vector3());
+            return [Math.asin(-camera.getWorldDirection(new THREE.Vector3()).y), camera.position.distanceTo(s)];
+          }));
+        }
+        const back = path.slice(1).map((v, k) => [v[0] - path[k][0], v[1] - path[k][1]]);
+        check(back.every((v) => v[0] < 0.002), `ndsl camera tilts one way (${path.filter((_, k) => k % 5 === 0).map((v) => (v[0] * 57.3).toFixed(0))} deg)`);
+        check(back.slice(10).every((v) => v[1] < 1e-4), 'ndsl camera only moves in once the lid is open');
+      }
       await scrollP(1);
       const cover = await page.evaluate(() => {
         const { app, camera, THREE } = window.__pw;

@@ -2,7 +2,8 @@
  * Camera direction in radians. yaw 0 / pitch 0 = straight at the front, pitch PI/2 = straight down.
  * `to.zoom` tightens the framing, since an opened device has a larger bounding box.
  * The camera eases to `to` while p goes from 0 to `until`; the push-in (cameraPhase) may overlap it.
- * @typedef {{ yaw?: number, pitch?: number, until?: number, to?: { yaw?: number, pitch?: number, zoom?: number } }} View
+ * `steady` frames only the first and last pose and blends between them, instead of following the moving parts.
+ * @typedef {{ yaw?: number, pitch?: number, until?: number, steady?: boolean, to?: { yaw?: number, pitch?: number, zoom?: number } }} View
  */
 
 /**
@@ -52,9 +53,10 @@ export const config = {
     },
     ndsl: {
       model: 'models/ndsl.glb',
-      // Home: square on to the closed lid. The camera swings down to the front as the lid opens.
+      // Home: square on to the closed lid. The camera swings down as the lid opens and stops square on to the upper
+      // screen: to.pitch = lid open angle (140 degrees) - 90. From there it only moves in.
       pose: { rx: 0, ry: 0, rz: 0 },
-      view: { pitch: 1.5, until: 0.5, to: { pitch: 0.44, zoom: 1.45 } },
+      view: { pitch: 1.5, until: 0.55, steady: true, to: { pitch: 0.873, zoom: 1.3 } },
       credit: {
         title: 'Nintendo DS Lite - Pokemon White 2',
         author: 'Christopher Turner',

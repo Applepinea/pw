@@ -57,7 +57,7 @@ P2 iPod 全流程
 
 ## 等待中
 
-- 用户（U3.1，兼 C1.1 和 C3.1 的真机部分）：第一轮反馈已改好上线，请在 iPhone 上复看清晰度、F1 变形、iPod 边角和亚克力层，并留意卡不卡。说“可以继续”后，Gemini 才开始 G4.x。
+- 用户（U3.1）：请在 iPhone 上复看 NDSL 的转轴和运镜（其他问题已确认解决）。说“可以继续”后，Gemini 才开始 G4.x。
 
 ## 待议
 
@@ -72,6 +72,13 @@ P2 iPod 全流程
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · NDSL 转轴和运镜（用户第二轮反馈）
+- 第一轮的问题用户已在 iPhone 上确认解决。
+- 转轴：盖子改为绕转轴筒的圆心转，合盖的微调只移动盖板，转轴筒始终和两端对齐（`process_ndsl.py`、`ndsl.glb`）。
+- 运镜：`config.js` 的 `view.steady` + `core/camera.js` 的 `arcPose()`，从俯视到正对上屏一条弧线，不回摆、不后退；`to.pitch` = 开盖角 − 90°，**改 `openAngle` 时要一起改**。`devices/ndsl.js` 的开盖和镜头用同一条缓动曲线。
+- 对方要做：G4.1 只补屏幕内容和按键反馈，不要改开盖和 `cameraPhase`。
+- 截图：`review/2026-12-25/ndsl-hinge-camera.jpg`。
 
 ### 2026-12-25 · Claude · U3.1 第一轮反馈修改（清晰度、变形、iPod 外壳、NDSL 角度）
 - 用户在 iPhone Safari 上反馈的问题和改法：

@@ -149,21 +149,28 @@ def closed_yz(axis):
     return np.c_[p[:, 0] * c - p[:, 1] * s, p[:, 0] * s + p[:, 1] * c] + axis
 
 
-# Turning about the barrel centre leaves the lid slightly inside the base and overhanging in front.
-# Solve for the axis that closes it flush: rim SEAM above the base top, front edges aligned.
+# The lid turns about the barrel centre, so the barrel stays in line with its end caps at every angle. Closed that
+# way the lid plate sits slightly inside the base and overhangs in front, so the plate (not the barrel) is moved:
+# rim SEAM above the base top, front edges aligned. RAMP blends the move in next to the barrel.
+RAMP = 0.35
+radius = math.sqrt(sol[2] + barrel @ barrel)
 base_top = 1.176
 base_front = g(base)[1][2]
 q = closed_yz(barrel)
-want = np.array([base_top + SEAM - q[:, 0].min(), base_front - q[:, 1].max()])
-c, s = math.cos(-open_angle), math.sin(-open_angle)
-shift = np.linalg.solve(np.eye(2) - np.array([[c, -s], [s, c]]), want)
-axis = barrel + shift
-print('HINGE barrel (y, z)', barrel.round(4), 'axis', axis.round(4), 'moved %.2f mm' % (np.linalg.norm(shift) * SCALE * 1000))
-print('OPEN ANGLE %.5f rad = %.2f deg' % (open_angle, math.degrees(open_angle)))
+dy, dz = base_top + SEAM - q[:, 0].min(), base_front - q[:, 1].max()
+print('HINGE barrel (y, z)', barrel.round(4), 'radius %.3f' % radius,
+      'plate moved up %.2f, forward %.2f mm' % (dy * SCALE * 1000, dz * SCALE * 1000))
+print('SOURCE ANGLE %.2f deg' % math.degrees(open_angle))
 
-hinge = Vector((0, -axis[1], axis[0]))
+hinge = Vector((0, -barrel[1], barrel[0]))
 close = Matrix.Translation(hinge) @ Matrix.Rotation(-open_angle, 4, 'X') @ Matrix.Translation(-hinge)
 transform_all([lid, lid_scr], close)
+for o in (lid, lid_scr):
+    for v in o.data.vertices:
+        t = min(max((math.hypot(v.co.y - hinge.y, v.co.z - hinge.z) - radius - 0.02) / RAMP, 0), 1)
+        t = t * t * (3 - 2 * t)
+        v.co += Vector((0, -dz * t, dy * t))
+    o.data.update()
 
 # --- scale to metres ----------------------------------------------------------------------------------
 everything = [base, lid, base_scr, lid_scr, *buttons.values()]

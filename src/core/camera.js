@@ -90,10 +90,35 @@ export function homePose(root, camera, viewport, { yaw = 0, pitch = 0, zoom = 1 
   const distH = extent(1, 0, 0) / (fill * tanHalfH);
   const dist = Math.max(distV, distH, 0.02) + extent(0, 0, 1);
 
-  // Centre it in the part the browser bars never cover.
-  const drop = (1 - safe) * tanHalfV * dist;
-  const position = new THREE.Vector3(0, -drop, dist).applyQuaternion(quaternion).add(target);
-  return { position, quaternion, target };
+  return orbitPose({ target, yaw, pitch, dist, drop: (1 - safe) * tanHalfV });
+}
+
+/**
+ * @param {{ target: THREE.Vector3, yaw: number, pitch: number, dist: number, drop: number }} orbit
+ *   drop * dist shifts the camera down, to centre the device in the part the browser bars never cover.
+ */
+function orbitPose({ target, yaw, pitch, dist, drop }) {
+  const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
+  const position = new THREE.Vector3(0, -drop * dist, dist).applyQuaternion(quaternion).add(target);
+  return { position, quaternion, target, orbit: { target, yaw, pitch, dist, drop } };
+}
+
+/**
+ * One continuous arc between two homePose() results. The camera never backs away on the way.
+ * @param {ReturnType<typeof homePose>} from
+ * @param {ReturnType<typeof homePose>} to
+ * @param {number} t 0..1, already eased
+ */
+export function arcPose(from, to, t) {
+  const [a, b] = [from.orbit, to.orbit];
+  const mix = (x, y) => x + (y - x) * t;
+  return orbitPose({
+    target: a.target.clone().lerp(b.target, t),
+    yaw: mix(a.yaw, b.yaw),
+    pitch: mix(a.pitch, b.pitch),
+    dist: mix(Math.max(a.dist, b.dist), b.dist),
+    drop: mix(a.drop, b.drop),
+  });
 }
 
 /**
