@@ -25,7 +25,7 @@ P1 框架与模型管线（并行）
 | G1.7 | 界面文案与占位内容 | Gemini | 待办 | |
 | C1.1 | P1 实测与修复 | Claude | 待办 | |
 | C2.1 | check-model.mjs | Claude | 完成 | |
-| C2.2 | 处理 iPod | Claude | 进行中 | |
+| C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 进行中 | |
 | C2.4 | 处理 F1 | Claude | 进行中 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
@@ -73,6 +73,12 @@ P1 框架与模型管线（并行）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · C2.2 完成（iPod）
+- 改了：`tools/blender/process_ipod.py`、`public/models/ipod.glb`（0.18 MB，4284 面，9 draw call，60.9×102.0×20.4 mm，检查全过）。
+- 节点：`device` 下有 `body`、`front_glass`、`screen`、`wheel`、`wheel_center`（`radiusInner` 0.0077，`radiusOuter` 0.0206）、`btn_menu` `btn_prev` `btn_next` `btn_play` `btn_select`（都是 `pressAxis` [0,0,-1]，`pressDepth` 0.0005）。
+- 对方要做：`screen` 是 40.9×33.2 mm（约 1.23:1），画布按这个比例；四角约 1 mm 被圆角挡住，文字别贴角。`front_glass` 是盖住转盘以外整个正面的透明网格，射线检测要忽略它，推进到最后淡出。
+- 注意：白机身在浅色背景上对比弱，钢背反射偏平，C3.1 再调材质。
 
 ### 2026-12-25 · Claude · C2.1 完成
 - 改了：`tools/pipeline/`（build、optimize、check-model、devices）、`tools/viewer/`（预览渲染）、`tools/blender/common.py`，用法见 `tools/README.md`。
