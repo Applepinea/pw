@@ -12,6 +12,7 @@
   - NDSL：先打开翻盖，再推进屏幕。
   - F1：推进到方向盘中间的小屏。
   - 哈苏：顶上的腰平取景器遮光罩弹开，镜头从上往下推进方形毛玻璃。
+- 首页角度（用户 2026-12-25 定）：哈苏是侧视图，其他三台是正视图（NDSL 为正对合上的盖子）。NDSL 开盖时要伴随运镜。
 - 往上滑：动画倒放回到设备。常驻小导航：跳到任一设备、静音开关、中/EN 切换。
 - 切换设备：手机左右划；电脑方向键、触控板横滑、鼠标拖动。
 - 按钮是模型的一部分，射线检测点中，只做按下动画。
@@ -147,7 +148,7 @@ export const config = {
   wheelStepsPerRev: 24,    // iPod 转盘一圈几格
   prefetchNeighbors: true, // 当前设备显示后，空闲时预取左右邻居
   maxDpr: { high: 2, low: 1.5 },
-  devices: { /* 每台：credit、pose 等可调数值 */ },
+  devices: { /* 每台：credit、pose、view、envIntensity 等可调数值 */ },
 };
 ```
 
@@ -173,7 +174,7 @@ export const config = {
 
 - `renderer.js`：`createRenderer({ canvas, quality, bus })` → `{ renderer, scene, camera, requestRender(), addTicker(fn) → remove() }`。只有 `requestRender()` 或有 ticker 时才渲染一帧，画面不动不渲染。
 - `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
-- `camera.js`：`homePose(root, camera, viewport)`：把设备框进画面；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
+- `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
 - `app.js`：只加载当前设备；切换时先显示加载动画，加载完再淡入；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
 - `picker.js` + `press.js`：点中 `btn_*` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
@@ -199,7 +200,7 @@ export default {
 };
 ```
 
-镜头由 core 负责：`t = ease(remap(p, cameraPhase))`，相机 = `lerpPose(homePose, screenPose(当前目标), t)`。`screenPose` 每帧现算，所以开盖后的屏幕位置自然正确。
+镜头由 core 负责：`t = ease(remap(p, cameraPhase))`，相机 = `lerpPose(homePose(viewAt(view, p)), screenPose(当前目标), t)`。`screenPose` 每帧现算，所以开盖后的屏幕位置自然正确。
 
 ### 5.6 过渡层（ui/transitions/<id>.js）
 

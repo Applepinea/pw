@@ -201,6 +201,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     entry.instance?.setEnter?.(0);
     entry.root.updateMatrixWorld(true);
     positionShadow(entry.root);
+    scene.environmentIntensity = config.devices?.[targetId]?.envIntensity ?? 1;
 
     evictDistant(nextIdx);
     prefetchNeighbors(nextIdx);
@@ -233,7 +234,9 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     if (!entry) return;
     entry.instance?.setEnter?.(p);
     entry.root.updateMatrixWorld(true);
-    shadow.visible = p < 0.35;
+    const fade = Math.max(0, Math.min(1, 1 - p / 0.35));
+    shadow.material.opacity = fade;
+    shadow.visible = fade > 0;
     requestRender();
   }
 

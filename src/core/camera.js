@@ -54,51 +54,61 @@ function getAspect(camera, viewport) {
 }
 
 /**
- * Compute camera pose that comfortably frames a device root bounding box.
- * Works across both portrait phones and desktop viewports.
+ * Camera pose that frames a device's current bounding box from a given direction.
+ * yaw 0 / pitch 0 looks straight at the front (+Z); pitch PI/2 looks straight down.
  * @param {THREE.Object3D} root
  * @param {THREE.PerspectiveCamera} camera
  * @param {{ width?: number, height?: number }} [viewport]
+ * @param {{ yaw?: number, pitch?: number, zoom?: number }} [view]
  * @returns {{ position: THREE.Vector3, quaternion: THREE.Quaternion, target: THREE.Vector3 }}
  */
-export function homePose(root, camera, viewport) {
+export function homePose(root, camera, viewport, { yaw = 0, pitch = 0, zoom = 1 } = {}) {
   root.updateWorldMatrix(true, true);
 
   const box = new THREE.Box3().setFromObject(root);
   const target = new THREE.Vector3();
-  const size = new THREE.Vector3();
-
-  if (box.isEmpty()) {
-    target.set(0, 0, 0);
-    size.set(0.2, 0.2, 0.2);
-  } else {
+  const half = new THREE.Vector3(0.1, 0.1, 0.1);
+  if (!box.isEmpty()) {
     box.getCenter(target);
-    box.getSize(size);
+    box.getSize(half).multiplyScalar(0.5);
   }
 
   const aspect = getAspect(camera, viewport);
-  const vFov = THREE.MathUtils.degToRad(camera.fov || 45);
-  const tanHalfV = Math.tan(vFov / 2);
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov || 45) / 2);
   const tanHalfH = tanHalfV * aspect;
-
   // Slightly looser fit on portrait so edges never clip hero silhouettes.
-  const fill = aspect < 1 ? 0.62 : 0.66;
-  const halfH = Math.max(size.y * 0.5, 0.01);
-  const halfW = Math.max(size.x * 0.5, 0.01);
-  const halfD = Math.max(size.z * 0.5, 0.01);
+  const fill = (aspect < 1 ? 0.62 : 0.66) * zoom;
 
-  const distV = halfH / (fill * tanHalfV);
-  const distH = halfW / (fill * tanHalfH);
-  const dist = Math.max(distV, distH) + halfD;
+  // Built from angles rather than lookAt(), which breaks down when looking straight down.
+  const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
+  const extent = (x, y, z) => {
+    const axis = new THREE.Vector3(x, y, z).applyQuaternion(quaternion);
+    return Math.abs(axis.x) * half.x + Math.abs(axis.y) * half.y + Math.abs(axis.z) * half.z;
+  };
+  const distV = extent(0, 1, 0) / (fill * tanHalfV);
+  const distH = extent(1, 0, 0) / (fill * tanHalfH);
+  const dist = Math.max(distV, distH, 0.02) + extent(0, 0, 1);
 
-  // Subtle upward angle for natural product hero framing.
-  const viewDir = new THREE.Vector3(0, 0.14, 1).normalize();
-  const position = target.clone().addScaledVector(viewDir, dist);
-
-  const lookMat = new THREE.Matrix4().lookAt(position, target, new THREE.Vector3(0, 1, 0));
-  const quaternion = new THREE.Quaternion().setFromRotationMatrix(lookMat);
-
+  const position = new THREE.Vector3(0, 0, dist).applyQuaternion(quaternion).add(target);
   return { position, quaternion, target };
+}
+
+/**
+ * View direction at progress p: eases from the home view to the end view over [0, view.until].
+ * @param {{ yaw?: number, pitch?: number, until?: number, to?: { yaw?: number, pitch?: number, zoom?: number } }} [view]
+ * @param {number} p
+ * @returns {{ yaw: number, pitch: number, zoom?: number }}
+ */
+export function viewAt(view, p) {
+  const { yaw = 0, pitch = 0, until = 0.5, to } = view || {};
+  if (!to) return { yaw, pitch };
+  const t = remap(p, [0, until]);
+  const e = t * t * (3 - 2 * t);
+  return {
+    yaw: yaw + ((to.yaw ?? yaw) - yaw) * e,
+    pitch: pitch + ((to.pitch ?? pitch) - pitch) * e,
+    zoom: 1 + ((to.zoom ?? 1) - 1) * e,
+  };
 }
 
 /**

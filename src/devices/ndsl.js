@@ -3,7 +3,7 @@ export default {
   id: 'ndsl',
   model: 'models/ndsl.glb',
   enterTarget: 'screen_top',
-  cameraPhase: [0.35, 1],
+  cameraPhase: [0.4, 1],
   setup(root, ctx) {
     const pivot = root.getObjectByName('lid_pivot');
     const openAngle = pivot?.userData?.openAngle ?? -2.0128;

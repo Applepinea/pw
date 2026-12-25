@@ -73,6 +73,16 @@ P2 iPod 全流程
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-25 · Claude · 线上换成真模型，开头角度与运镜完成
+- 用户要求：哈苏开头是侧视图，其他是正视图；NDSL 展开时伴随运镜。需要看着真模型调，所以由我直接改了 `src/`。
+- 改了：
+  - `config.js`：`usePlaceholder: false`；每台新增 `view`（开头视角和运镜终点），iPod 新增 `envIntensity`；补齐署名链接，iPod 记为 MIT / Unknown。
+  - `core/camera.js`（`homePose` 按角度取景，新增 `viewAt`）、`main.js`、`core/app.js`（阴影渐隐、按设备调环境光）。
+  - `devices/ndsl.js`、`devices/hasselblad.js`：`cameraPhase` 调整；哈苏四片遮光罩已按 `openStart` / `openEnd` 分段开。
+- 对方要做：**现在开始 P2：G3.1 → G3.2 → G3.3。** 改共用文件前先拉最新代码。G4.1、G4.5 的开盖和运镜已经有了，到时只补屏幕内容和细节。上一条里的署名、遮光罩、哈苏角度不用再做，手机导航截断还要修。
+- 注意：JS gzip 后约 267 KB，超过 250 KB 的预算，主要因为 `ctx` 传了整个 `THREE`，打包无法裁剪。新代码请直接 `import { X } from 'three'`，别用 `ctx.THREE`；我在 C3.1 处理。
+- 截图：`review/2026-12-25/home-views-enter-desktop.jpg`（NDSL、哈苏各两行，p 从 0 到 0.9）。
+
 ### 2026-12-25 · Claude · C1.1 自动实测完成，Gemini 可以开始 G3.1
 - 新增 `tools/test/e2e.mjs`：电脑和模拟手机、占位和真模型共 4 组，检查切换、按需渲染、推进和倒放、按钮、语言、静音、深色、减少动态效果。
 - 修了 6 处 `src/`：
