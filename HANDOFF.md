@@ -24,13 +24,13 @@ P1 框架与模型管线（并行）
 | G1.6 | nav / loading / theme / i18n / credits | Gemini | 待办 | |
 | G1.7 | 界面文案与占位内容 | Gemini | 待办 | |
 | C1.1 | P1 实测与修复 | Claude | 待办 | |
-| C2.1 | check-model.mjs | Claude | 待办 | |
-| C2.2 | 处理 iPod | Claude | 待办 | |
-| C2.3 | 处理 NDSL | Claude | 待办 | |
-| C2.4 | 处理 F1 | Claude | 待办 | |
+| C2.1 | check-model.mjs | Claude | 完成 | |
+| C2.2 | 处理 iPod | Claude | 进行中 | |
+| C2.3 | 处理 NDSL | Claude | 进行中 | |
+| C2.4 | 处理 F1 | Claude | 进行中 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
-| C2.5 | 处理哈苏 | Claude | 待办 | |
+| C2.5 | 处理哈苏 | Claude | 进行中 | |
 | G3.1 | devices/ipod.js | Gemini | 待办 | |
 | G3.2 | audio/click.js | Gemini | 待办 | |
 | G3.3 | transitions/ipod | Gemini | 待办 | |
@@ -73,6 +73,11 @@ P1 框架与模型管线（并行）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · C2.1 完成
+- 改了：`tools/pipeline/`（build、optimize、check-model、devices）、`tools/viewer/`（预览渲染）、`tools/blender/common.py`，用法见 `tools/README.md`。
+- 对方要做：无，继续 P1。
+- 注意：哈苏原模型装的是平视棱镜取景器，没有腰平遮光罩。C2.5 会拆掉棱镜，自建一个可折叠的腰平取景器，节点名仍按 PLAN 第 4.2 节，Gemini 不用改计划。
 
 ### 2026-12-25 · Claude · C0.1、C0.2 完成，Gemini 可以开始 P1
 - 改了：`package.json`（three 0.188、vite 8.4）、`vite.config.js`、`.github/workflows/deploy.yml`、`public/basis/`、`tools/README.md`、`tools/screenshot.mjs`、PLAN 第 4.3 节（加哈苏署名）。线上能看到转动的方块，无报错。

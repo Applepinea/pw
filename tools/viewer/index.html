@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="icon" href="data:," />
+<style>
+  body { margin: 0; font: 13px sans-serif; }
+  canvas { display: block; }
+  .tag { position: absolute; padding: 2px 6px; background: #000a; color: #fff; }
+  #legend { columns: 5; padding: 8px; background: #fff; }
+  #legend span { display: block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const DIRS = {
+  front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
+  top: [0, 1, 0], bottom: [0, -1, 0], iso: [0.7, 0.6, 1], isoback: [-0.7, 0.6, -1], isotop: [0.4, 1.4, 0.8],
+};
+
+function testCard() {
+  const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
+  const g = c.getContext('2d');
+  g.fillStyle = '#134'; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = '#fd0'; g.lineWidth = 16; g.strokeRect(8, 8, 496, 496);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 80px sans-serif';
+  g.fillText('TOP', 256, 110); g.fillText('bottom', 256, 470);
+  g.font = 'bold 60px sans-serif'; g.fillText('L', 60, 275); g.fillText('R', 452, 275);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+window.renderModel = async (p) => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene: model } = await loader.loadAsync(p.model);
+  const views = (p.views || 'front,iso,top,back').split(',');
+  const tile = Number(p.tile || 700);
+  const cols = Math.min(views.length, 2);
+  const rows = Math.ceil(views.length / cols);
+  const bg = p.dark ? 0x121214 : 0xe9e9e6;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(cols * tile, rows * tile);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.setScissorTest(true);
+  document.body.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(bg);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(model);
+
+  const names = (s) => (s ? s.split(',') : []);
+  const only = names(p.only);
+  const hide = names(p.hide);
+  const legend = Object.assign(document.createElement('div'), { id: 'legend' });
+  const card = p['test-screens'] && testCard();
+  let hue = 0;
+  model.traverse((o) => {
+    const x = o.userData;
+    if (o.name.endsWith('_pivot') && p.open) o.rotation.x = x.openAngle * Number(p.open);
+    if (p.press && x.pressAxis) {
+      o.position.addScaledVector(new THREE.Vector3(...x.pressAxis).applyQuaternion(o.quaternion), x.pressDepth * Number(p.press));
+    }
+    if (hide.includes(o.name)) o.visible = false;
+    if (!o.isMesh) return;
+    if (p.color) {
+      const color = new THREE.Color().setHSL((hue = (hue + 0.381966) % 1), 0.75, 0.5);
+      o.material = new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide });
+      legend.insertAdjacentHTML('beforeend', `<span><b style="color:#${color.getHexString()}">&#9632;</b> ${o.name}</span>`);
+    }
+    if (card && o.name.startsWith('screen') && !o.name.includes('glass')) o.material = new THREE.MeshBasicMaterial({ map: card, toneMapped: false });
+    if (only.length) {
+      let q = o;
+      while (q && !only.includes(q.name)) q = q.parent;
+      if (!q) o.visible = false;
+    }
+  });
+
+  model.updateMatrixWorld(true);
+  const target = p.focus ? model.getObjectByName(p.focus) : model;
+  if (!target) throw new Error(`no node ${p.focus}`);
+  const box = new THREE.Box3();
+  target.traverse((o) => o.isMesh && (o.visible || p.focus) && box.expandByObject(o, true));
+  const c = box.getCenter(new THREE.Vector3());
+  const r = box.getSize(new THREE.Vector3()).length() / 2 || 0.01;
+
+  views.forEach((v, i) => {
+    const cam = new THREE.PerspectiveCamera(25, 1, r * 0.05, r * 400);
+    const d = new THREE.Vector3(...DIRS[v]).normalize();
+    if (v === 'top') cam.up.set(0, 0, -1);
+    if (v === 'bottom') cam.up.set(0, 0, 1);
+    cam.position.copy(c).addScaledVector(d, (r / Math.sin(THREE.MathUtils.degToRad(12.5))) / Number(p.zoom || 1));
+    cam.lookAt(c);
+    const x = (i % cols) * tile;
+    const y = Math.floor(i / cols) * tile;
+    renderer.setViewport(x, (rows * tile) - y - tile, tile, tile);
+    renderer.setScissor(x, (rows * tile) - y - tile, tile, tile);
+    renderer.render(scene, cam);
+    const tag = Object.assign(document.createElement('div'), { className: 'tag', textContent: v });
+    Object.assign(tag.style, { left: `${x}px`, top: `${y}px` });
+    document.body.append(tag);
+  });
+  if (p.color) document.body.append(legend);
+  document.body.style.width = `${cols * tile}px`;
+  return { width: cols * tile, height: Math.max(document.body.scrollHeight, rows * tile) };
+};
+window.ready = true;
+</script>

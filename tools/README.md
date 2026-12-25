@@ -44,3 +44,16 @@ node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] 
 ## 已知情况
 
 `npm audit` 报 4 个 moderate，都来自 `@gltf-transform/cli` 的 `glob` / `minimatch`，只在本机处理模型时用，不进网站。自动修复会降级到 3.5.1，所以不处理。
+
+## 模型管线
+
+```powershell
+node tools/pipeline/build.mjs <id>                              # 全流程：Blender → 压缩 → public/models/<id>.glb → 检查
+node tools/pipeline/check-model.mjs public/models/<id>.glb      # 只检查，并输出节点清单
+node tools/viewer/render.mjs <模型> <out.jpg> [选项]             # 用 three.js 渲染多角度预览
+```
+
+- 预览常用选项：`--views front,back,top,iso`、`--open 1`（开盖）、`--press 1`（按下全部按钮）、`--focus <节点>`、`--only a,b`、`--color`（每个零件一种颜色）、`--test-screens`（检查屏幕方向和镜像）。完整说明在文件开头。
+- 每台的规则（面数、大小、必需节点、屏幕朝向）在 `tools/pipeline/devices.mjs`。
+- `tools/blender/common.py` 是共用函数；坐标换算说明在文件开头。
+- 不用 `gltf-transform optimize`：它会拍平层级、合并网格并量化位置，破坏 `*_pivot`、`wheel_center` 和按钮原点。`optimize.mjs` 保留层级，位置不量化，用 meshopt 压缩，贴图转 WebP。

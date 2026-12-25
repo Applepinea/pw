@@ -1,0 +1,46 @@
+// Per-device facts used by build.mjs and check-model.mjs. Sizes in metres (x, y, z), null = not checked.
+import { existsSync } from 'node:fs';
+
+export const ROOT = new URL('../../', import.meta.url);
+
+export const BLENDER = [
+  process.env.BLENDER,
+  'C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe',
+  'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe',
+].find((p) => p && existsSync(p)) ?? 'blender';
+
+const btns = (s) => s.split(' ').map((n) => `btn_${n}`);
+
+export const devices = {
+  ipod: {
+    source: 'assets-src/ipod_classic_apple_studio/iPod.gltf',
+    maxTris: 10_000, maxBytes: 1.2e6, size: [0.062, 0.102, 0.020],
+    required: ['screen', 'wheel', 'wheel_center', ...btns('menu prev next play select')],
+    screens: { screen: { normal: [0, 0, 1], up: [0, 1, 0] } },
+  },
+  ndsl: {
+    source: 'assets-src/nds_lite_ice_blue_studio/scene.gltf',
+    maxTris: 15_000, maxBytes: 1.5e6, size: [0.133, 0.022, 0.074],
+    required: ['base', 'lid_pivot', 'lid', 'screen_top', 'screen_bottom',
+      ...btns('a b x y dpad start select l r')],
+    under: { lid: 'lid_pivot', screen_top: 'lid_pivot' },
+    // Closed: the top screen faces down and its picture's top points away from the hinge (+Z).
+    screens: {
+      screen_bottom: { normal: [0, 1, 0], up: [0, 0, -1] },
+      screen_top: { normal: [0, -1, 0], up: [0, 0, 1] },
+    },
+  },
+  f1: {
+    source: 'assets-src/mclaren_f1_wheel_studio/scene.gltf',
+    maxTris: 50_000, maxBytes: 2.5e6, size: [0.280, null, null],
+    required: ['screen', 'screen_glass', 'btn_l1', 'btn_r1', 'knob_1', 'knob_2', 'knob_3', 'toggle_l', 'toggle_r'],
+    screens: { screen: { normal: [0, 0, 1], up: [0, 1, 0] } },
+  },
+  hasselblad: {
+    source: 'assets-src/hasselblad_500cm_studio/scene.gltf',
+    maxTris: 40_000, maxBytes: 2.5e6, size: [null, null, null],
+    required: ['screen', 'hood_lid_pivot', 'btn_shutter'],
+    // The photographer stands behind the camera (-Z) looking down: the picture's top points at the lens (+Z).
+    screens: { screen: { normal: [0, 1, 0], up: [0, 0, 1] } },
+  },
+};
