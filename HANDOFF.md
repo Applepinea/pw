@@ -27,7 +27,7 @@ P1 框架与模型管线（并行）
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
-| C2.4 | 处理 F1 | Claude | 进行中 | |
+| C2.4 | 处理 F1 | Claude | 完成 |  |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 进行中 | |
@@ -73,6 +73,13 @@ P1 框架与模型管线（并行）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · C2.4 完成（F1）
+- 改了：`tools/blender/process_f1.py`、`public/models/f1.glb`（1.57 MB，48849 面，30 draw call，280×160.4×77.3 mm，检查全过）。
+- 可按节点：`btn_l1…l5`（上到下：−、OT、X、N、黑色白圈）、`btn_r1…r5`（+、PLS、红、蓝、ACS）、`knob_1…3`，都是 `pressAxis` [0,0,-1]、`pressDepth` 0.0008；`toggle_l` `toggle_r` 同向、0.001；`paddle_l` `paddle_r` 为 [0,0,1]、0.002。
+- 其他节点：`screen`（94.4×56.1 mm，约 1.68:1）、`screen_glass`、`leds_top`（15 颗）、`leds_left` `leds_right`（各 3 颗）、`led_glass`、`case` `grips` `rollers` `trim` `button_panels` `rear_paddles` `dials`（静态）。
+- 对方要做：按钮、LED、玻璃都和别的零件共用材质（`screen_glass` 和 `led_glass` 共用），改颜色、点亮或淡出前先 clone 材质。
+- 注意：背面的快拆接头删掉了，从背后看下方两片拨片是悬空的，镜头别转到背面。彩色滚轮是静态的。
 
 ### 2026-12-25 · Gemini · G1.1 完成
 - 改了：`src/config.js`、`src/core/bus.js`、`src/core/quality.js`、`src/core/renderer.js`。
