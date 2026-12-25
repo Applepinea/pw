@@ -1,0 +1,317 @@
+# 个人网站总计划（PLAN）
+
+> 本文件是两边共同的依据。Claude Code 读 `CLAUDE.md`，Gemini 读 `GEMINI.md`，进度都记在 `HANDOFF.md`。
+> 需求原文：Claude Doc「个人网站需求文档」。本文第 1 节是摘要，有冲突以需求文档为准。
+> 本文件由 Claude Code 或用户修改；Gemini 想改，写在 HANDOFF 的「待议」里。
+
+## 1. 需求摘要
+
+- 首页 4 台 3D 设备，左右切换，顺序：初代 iPod → NDS Lite → F1 方向盘 → 哈苏 500C。默认 iPod。顺序和默认设备是配置项。
+- 往下滑：镜头推进，直到设备屏幕铺满视口，然后用该设备自己的界面风格做过渡，之后是内容（内容和内容页风格待定）。
+  - iPod：屏幕放大到铺满。
+  - NDSL：先打开翻盖，再推进屏幕。
+  - F1：推进到方向盘中间的小屏。
+  - 哈苏：顶上的腰平取景器遮光罩弹开，镜头从上往下推进方形毛玻璃。
+- 往上滑：动画倒放回到设备。常驻小导航：跳到任一设备、静音开关、中/EN 切换。
+- 切换设备：手机左右划；电脑方向键、触控板横滑、鼠标拖动。
+- 按钮是模型的一部分，射线检测点中，只做按下动画。
+- iPod 转盘固定不转；沿转盘划动每转过一格响一声咔嗒；四周 4 键 + 中间键有按下动画。
+- 全站唯一音效是 iPod 咔嗒，默认开，可静音。
+- 背景跟随系统深浅色；中英双语；PBR 材质；加载动画；系统“减少动态效果”时用简化过渡。
+- 性能：约 iPhone 11 档手机流畅（可略放宽），首屏约 5 MB（可略放宽），手机也要完整动效。
+- 纯静态，GitHub Pages（Actions 部署）。开发期用免费地址，最后绑自己的域名。
+- CC BY 模型必须在网站上署名。
+
+## 2. 技术选型
+
+- Vite + 原生 JavaScript（ES modules）+ Three.js。类型用 JSDoc 注释，不用 TypeScript（Gemini 不用编译也能写对接口）。
+- 不用 GSAP 等动画库：所有进入动画都是 `p ∈ [0,1]` 的纯函数，天然可倒放。
+- 模型：`.glb`，网格用 meshopt 压缩（`EXT_meshopt_compression`），贴图用 KTX2（`KHR_texture_basisu`）。KTX2 在 Windows 上配不通时退回 WebP。
+- 光照：先用 Three.js 自带的 `RoomEnvironment`（零下载）做环境反射，不做实时阴影；接触阴影用代码画的径向渐变平面。
+- 声音：WebAudio 现场合成咔嗒声，不需要音频文件。
+- 字体：用系统字体。不加载中文网络字体（太大）。iPod 界面如需像素字体，只用拉丁子集，≤ 30 KB。
+- `vite.config.js` 里 `base: './'`，同一份构建既能放 GitHub Pages 子路径也能放自定义域名。
+
+## 3. 仓库结构与文件归属
+
+归属的意思是：只有归属方新建和修改这些文件。另一方要改，先在 HANDOFF 里说；例外见第 3.1 节。
+
+```
+/
+├─ PLAN.md  CLAUDE.md  GEMINI.md        用户 / Claude
+├─ HANDOFF.md                           双方（只改自己的行和新增记录）
+├─ index.html                           Gemini
+├─ package.json  package-lock.json      Claude
+├─ vite.config.js                       Claude
+├─ .github/workflows/deploy.yml         Claude
+├─ .gitignore                           Claude（忽略 assets-src/、node_modules/、dist/）
+├─ assets-src/                          不进 git：模型原始文件，只在用户电脑上
+├─ tools/                               Claude：Blender 脚本、模型管线、截图脚本
+│  ├─ blender/                          每台设备一个 process_<id>.py
+│  ├─ pipeline/                         optimize.mjs、check-model.mjs
+│  └─ README.md                         本机工具和命令
+├─ public/                              Claude
+│  ├─ models/ipod.glb ndsl.glb f1.glb hasselblad.glb
+│  └─ basis/                            KTX2 解码器（从 three 拷贝）
+├─ review/                              Claude 放截图（jpg，每张 ≤ 200 KB）；Gemini 写 review/NOTES.md
+├─ docs/handoff-archive/                HANDOFF 旧记录归档
+└─ src/                                 Gemini（Claude 只做第 3.1 节的修复）
+   ├─ main.js                           入口，组装各模块
+   ├─ config.js                         所有可调参数
+   ├─ core/
+   │  ├─ bus.js                         事件总线
+   │  ├─ quality.js                     判断 high / low 档
+   │  ├─ renderer.js                    渲染器、场景、相机、按需渲染
+   │  ├─ loader.js                      GLTF + meshopt + KTX2 加载
+   │  ├─ camera.js                      首页取景、屏幕铺满取景、插值
+   │  ├─ app.js                         设备管理：加载、切换、卸载、预取
+   │  ├─ input.js                       横划 / 拖动 / 方向键 / 触控板
+   │  ├─ scroll.js                      竖向滚动 → 进入进度 p
+   │  ├─ picker.js                      射线检测按钮
+   │  └─ press.js                       通用按下动画
+   ├─ devices/
+   │  ├─ registry.js                    按 config.order 导出设备
+   │  ├─ placeholder.js                 用盒子拼出符合模型约定的占位设备
+   │  └─ ipod.js ndsl.js f1.js hasselblad.js
+   ├─ ui/
+   │  ├─ nav.js  loading.js  credits.js  theme.js
+   │  └─ transitions/ipod.js ndsl.js f1.js hasselblad.js（各自配一个 .css）
+   ├─ content/ipod.js ndsl.js f1.js hasselblad.js
+   ├─ audio/click.js
+   ├─ i18n/index.js  zh.js  en.js
+   └─ styles/base.css
+```
+
+### 3.1 规则
+
+- 每个 Gemini 归属的文件保持在 15 KB 以内（Gemini 最多推送约 20 KB）。接近时拆文件。
+- Claude 只在 Gemini 无法发现的运行时 bug 上直接改 `src/`，每次改动尽量小，并在 HANDOFF 写清改了哪个文件、为什么。
+- 新增 npm 依赖只能由 Claude 加（`package.json` 归 Claude）。Gemini 需要依赖就在 HANDOFF 里提。
+- 代码只从 `three` 和 `three/addons/...` 导入外部库。
+- 提交信息前缀：`claude:` 或 `gemini:`，一个任务一个提交，任务编号写在信息里，例如 `gemini: G1.4 scroll controller`。
+- 两边都直接提交到 `main`。动手前先拉最新代码，改完立刻提交。
+
+## 4. 模型约定
+
+Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这个样子，并用 `tools/pipeline/check-model.mjs` 检查。占位设备（`devices/placeholder.js`）也必须用同样的名字，这样换上真模型不用改代码。
+
+### 4.1 通用
+
+- 格式 `.glb`；Y 轴朝上；设备正面（使用者看的那面）朝 +Z；单位米，按真实尺寸。
+- 根节点叫 `device`，原点在静止姿态包围盒的中心。
+- 静止姿态 = 首页展示时的样子：NDSL 合盖，哈苏遮光罩合上。首页展示的倾角由代码里的 `pose` 决定，模型本身摆正。
+- 名字只用小写字母、数字、下划线。约定之外的零件可以合并以减少 draw call。
+- 自定义数据写成 Blender 自定义属性，导出时勾选 Include Custom Properties；在 Three.js 里位于 `object.userData`。
+- **按钮** `btn_<名字>`：独立网格，原点在按钮中心。`userData.pressAxis`：本地坐标里的按下方向（单位向量）；`userData.pressDepth`：按下深度（米）。没有这两项时代码默认沿 -Z 按 0.0006 米。
+- **可转动部件**：一个空物体 `<名字>_pivot`，原点在转轴上，转轴是它的本地 X 轴，部件网格挂在它下面。`userData.openAngle`：打开时的 `rotation.x`（弧度，带正负号）。代码把 `rotation.x` 从 0 插值到 `openAngle`。
+- **屏幕** `screen`：单独一个矩形平面（两个三角形），正好盖住可见显示区，紧贴玻璃下方，法线朝外。UV 铺满 0–1，(0,0) 在显示内容的左下角。代码会把它的材质换成 `CanvasTexture`，推进镜头时以它为目标。
+- **玻璃** `<名字>_glass`：透明，推进到最后代码会把它淡出。
+
+### 4.2 各设备
+
+| 设备 id | 真实尺寸（约） | 必需节点 | 推进目标 |
+|---|---|---|---|
+| `ipod` | 102×62×20 mm | `screen`；`wheel`（转盘本体，不可按）；`wheel_center`（空物体，在转盘圆心，本地 Z = 转盘法线，`userData.radiusInner` / `radiusOuter` 米）；`btn_menu`（上）`btn_prev`（左）`btn_next`（右）`btn_play`（下）`btn_select`（中） | `screen` |
+| `ndsl` | 合盖 133×74×22 mm | `base`；`lid_pivot`（铰链轴，带 `openAngle`）及其下的 `lid`；`screen_top`（在 lid 里）、`screen_bottom`；`btn_a` `btn_b` `btn_x` `btn_y` `btn_dpad` `btn_start` `btn_select` `btn_l` `btn_r` | `screen_top` |
+| `f1` | 约 280×150 mm | `screen`、`screen_glass`；按钮 `btn_l1…btn_lN`、`btn_r1…btn_rN`（各侧从上到下编号）；`knob_1…knob_3`（可按）；`toggle_l` `toggle_r`；有拨片的话 `paddle_l` `paddle_r` | `screen` |
+| `hasselblad` | 机身约 90 mm 方 + 镜头 | `screen`（毛玻璃方形，法线 +Y）；`hood_lid_pivot`（遮光罩顶盖）；可选 `hood_side_l_pivot` `hood_side_r_pivot` `hood_back_pivot`；`btn_shutter`；可选 `crank` `knob_focus`。镜头朝 +Z | `screen` |
+
+- NDSL 方向：底座平放在 XZ 平面，按键面朝 +Y，铰链在 -Z 一侧沿 X 轴。
+- F1 的四颗 LED 节点（`Circle.003/008/009`）缩放异常，处理时把变换应用掉。
+- Claude 处理完一台，就在 HANDOFF 里贴出该模型实际的节点清单和 `openAngle` 等数值。
+
+### 4.3 署名
+
+`src/config.js` 里每台设备有 `credit` 字段，`ui/credits.js` 把它们显示在导航的“关于 / Credits”里：
+
+- NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/ndsl/license.txt`。
+- F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/f1/license.txt`。
+- iPod、哈苏：等用户补来源和授权。
+
+## 5. 代码接口
+
+### 5.1 页面骨架（index.html）
+
+`<canvas id="scene">` 固定铺满；`#nav` 小导航；`#loading`；`#transition` 过渡层（固定铺满，默认隐藏）；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` vh）；`#content` 当前设备的内容，在 spacer 之后正常排版。
+
+### 5.2 config.js
+
+```js
+export const config = {
+  order: ['ipod', 'ndsl', 'f1', 'hasselblad'],
+  defaultDevice: 'ipod',
+  enterScrollVh: 250,      // 进入动画占多少滚动距离
+  transitionStart: 0.92,   // p 超过它开始显示过渡层
+  wheelStepsPerRev: 24,    // iPod 转盘一圈几格
+  prefetchNeighbors: true, // 当前设备显示后，空闲时预取左右邻居
+  maxDpr: { high: 2, low: 1.5 },
+  devices: { /* 每台：credit、pose 等可调数值 */ },
+};
+```
+
+### 5.3 事件总线（core/bus.js）
+
+`on(type, fn) → off()`，`emit(type, detail)`。事件：
+
+| 事件 | detail | 谁发 |
+|---|---|---|
+| `device:change` | `{ from, to, index }` | app |
+| `device:loading` | `{ id, ratio }` | app |
+| `device:ready` | `{ id }` | app |
+| `enter:progress` | `{ id, p }` | scroll |
+| `enter:done` / `enter:back` | `{ id }` | scroll（p 到 1 / 从 1 回落） |
+| `button:down` / `button:up` | `{ device, name }` | picker |
+| `wheel:step` | `{ dir: 1 | -1 }` | ipod |
+| `lang:change` | `{ lang: 'zh' | 'en' }` | i18n |
+| `theme:change` | `{ mode: 'light' | 'dark' }` | theme |
+| `sound:change` | `{ muted }` | nav |
+| `render:request` | — | 任何模块 |
+
+### 5.4 核心模块
+
+- `renderer.js`：`createRenderer({ canvas, quality, bus })` → `{ renderer, scene, camera, requestRender(), addTicker(fn) → remove() }`。只有 `requestRender()` 或有 ticker 时才渲染一帧，画面不动不渲染。
+- `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
+- `camera.js`：`homePose(root, camera, viewport)`：把设备框进画面；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
+- `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
+- `app.js`：只加载当前设备；切换时先显示加载动画，加载完再淡入；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
+- `picker.js` + `press.js`：点中 `btn_*` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
+
+### 5.5 设备模块（devices/<id>.js）
+
+```js
+/** @type {DeviceDef} */
+export default {
+  id: 'ipod',
+  model: 'models/ipod.glb',
+  placeholder: { /* 给 placeholder.js 的尺寸和零件位置 */ },
+  enterTarget: 'screen',
+  cameraPhase: [0, 1],          // p 在这段里镜头推进；NDSL 例如 [0.35, 1]
+  setup(root, ctx) {            // ctx = { THREE, scene, camera, bus, quality, config, requestRender }
+    return {
+      setEnter(p) {},           // 设备自己的动画（开盖、遮光罩弹开），只依赖 p
+      onPointer(e) {},          // 可选：iPod 转盘拖动
+      update(dt) {},            // 可选
+      dispose() {},
+    };
+  },
+};
+```
+
+镜头由 core 负责：`t = ease(remap(p, cameraPhase))`，相机 = `lerpPose(homePose, screenPose(当前目标), t)`。`screenPose` 每帧现算，所以开盖后的屏幕位置自然正确。
+
+### 5.6 过渡层（ui/transitions/<id>.js）
+
+```js
+export default {
+  mount(el, { lang, t }) {},    // el = #transition
+  setProgress(t) {},            // t = remap(p, [config.transitionStart, 1])
+  setLang(lang) {},
+  unmount() {},
+};
+```
+
+- iPod：初代黑白单色菜单（顶部标题栏、列表、反色高亮）。
+- NDSL：上下双屏布局。
+- F1：方向盘仪表屏风格（档位、转速条一类的数字显示）。
+- 哈苏：方形毛玻璃（左右镜像、网格线、四角暗角）。
+
+### 5.7 其他
+
+- `content/<id>.js`：`render(t) → HTML 字符串`。内容未定前放占位文字。
+- `i18n/index.js`：`t(key)`、`setLang()`、`getLang()`；默认按浏览器语言，存 localStorage。键名扁平，如 `nav.ipod`。
+- `audio/click.js`：首次用户手势后解锁 AudioContext；收到 `wheel:step` 且未静音就播一声；静音状态存 localStorage。
+- 减少动态效果：`prefers-reduced-motion` 时进入动画改成淡入淡出，不做镜头推进。
+
+## 6. 性能预算
+
+| 项目 | 预算 |
+|---|---|
+| iPod glb | ≤ 10k 面，≤ 1.2 MB |
+| NDSL glb | ≤ 15k 面，≤ 1.5 MB |
+| F1 glb | ≤ 50k 面，≤ 2.5 MB |
+| 哈苏 glb | ≤ 40k 面，≤ 2.5 MB |
+| 贴图 | 主贴图最大 2048，其余 1024；每台 draw call ≤ 40 |
+| 首屏（iPod + JS + CSS） | ≤ 5 MB，目标 3 MB；JS gzip 后 ≤ 250 KB |
+| 帧率（iPhone 11 档） | 首页稳定 60 fps，推进动画 ≥ 50 fps |
+| low 档 | DPR 上限 1.5，关闭清漆层等昂贵材质特性 |
+
+超预算由 Claude 先压模型和贴图；还不够再在 HANDOFF 里和用户商量放宽。
+
+## 7. 阶段与任务
+
+编号：`C` = Claude Code，`G` = Gemini，`U` = 用户。完成标准达到才算完成。
+
+### P0 准备
+
+| 编号 | 任务 | 依赖 | 完成标准 |
+|---|---|---|---|
+| U0.1 | 在 GitHub 建仓库（免费 Pages 需要 public），把四份 md 放根目录，给 Gemini 读写权限；电脑上 clone，模型原始文件放进 `assets-src/<id>/` | — | 两边都能读写仓库 |
+| C0.1 | Vite + Three.js 骨架、`.gitignore`、`vite.config.js`、部署 workflow、`public/basis/`、第 3 节的空目录和占位文件 | U0.1 | Pages 地址能打开一个转动的方块；网址写进 HANDOFF |
+| C0.2 | 装好并记录本机工具：Node 20+、Blender 4.2+、`@gltf-transform/cli`、KTX-Software、Playwright | — | `tools/README.md` 写好每条命令 |
+
+### P1 框架（占位设备）与模型管线，两条线并行
+
+| 编号 | 任务 | 依赖 | 完成标准 |
+|---|---|---|---|
+| G1.1 | `config` `bus` `quality` `renderer` | C0.1 | 按需渲染可用 |
+| G1.2 | `loader` `placeholder` `registry` `app` | G1.1 | 4 台占位设备按约定命名，懒加载 |
+| G1.3 | `input`：横划、拖动、方向键、触控板 | G1.2 | 四种方式都能切换 |
+| G1.4 | `scroll` `camera` + 通用推进 | G1.2 | 下滑推进到 `screen` 铺满，上滑倒放 |
+| G1.5 | `picker` `press` | G1.2 | 点占位按钮有按下动画 |
+| G1.6 | `nav` `loading` `theme` `i18n` `credits`、减少动态效果 | G1.1 | 跳转、静音、中/EN、深浅色都能用 |
+| G1.7 | 全部界面文案（中英）和占位内容页 | G1.6 | 两种语言无缺失键 |
+| C1.1 | 本机和手机实测 P1，修运行时 bug，截图放 `review/` | G1.1–G1.7 | 线上版本在电脑和手机上走通完整流程 |
+| C2.1 | `check-model.mjs`：按第 4、6 节检查节点名、userData、面数、大小 | C0.2 | 能对任意 glb 输出检查表 |
+| C2.2 | 处理 iPod：拆转盘为 `wheel` + 5 键，补 `screen`，摆正、缩放、命名 | C2.1 | 检查通过；节点清单写进 HANDOFF |
+| C2.3 | 处理 NDSL：拆底座 / 翻盖 / 铰链 / 按键 / 双屏，做成合盖 | C2.1 | 同上，含 `openAngle` |
+| C2.4 | 处理 F1：减面到预算内，拆按钮，应用 LED 变换 | C2.1 | 同上 |
+| U2.1 | 补 iPod 模型的来源和授权 | — | 写进 HANDOFF |
+| U2.2 | 把哈苏模型放进 `assets-src/hasselblad/` | — | Claude 能读到 |
+| C2.5 | 处理哈苏 | U2.2 | 同 C2.2 |
+
+### P2 iPod 全流程
+
+| 编号 | 任务 | 依赖 | 完成标准 |
+|---|---|---|---|
+| G3.1 | `devices/ipod.js`：转盘拖动换算格数、5 键 | G1.4 G1.5 | 占位 iPod 上能用 |
+| G3.2 | `audio/click.js` | G1.6 | 每格一声，静音有效，iOS 能响 |
+| G3.3 | `transitions/ipod` | G1.4 | 铺满后衔接自然 |
+| C3.1 | 接上真模型，调不锈钢反射等材质，手机测帧率和首屏大小 | C2.2 G3.1–G3.3 | 达到第 6 节预算，数据写进 HANDOFF |
+| U3.1 | 手机上看 iPod 效果 | C3.1 | 用户说可以继续 |
+
+### P3 另外三台（每台同样三步：G 写设备模块和过渡层 → C 接真模型调材质测性能 → U 看效果）
+
+| 编号 | 任务 | 依赖 |
+|---|---|---|
+| G4.1 / G4.2 | `devices/ndsl.js`（`cameraPhase` 约 `[0.35, 1]`，前段开盖）/ `transitions/ndsl` | U3.1 |
+| C4.1 | NDSL 接入与实测 | C2.3 G4.1 G4.2 |
+| G4.3 / G4.4 | `devices/f1.js` / `transitions/f1` | U3.1 |
+| C4.2 | F1 接入与实测 | C2.4 G4.3 G4.4 |
+| G4.5 / G4.6 | `devices/hasselblad.js`（前段遮光罩弹开，镜头从上方推进）/ `transitions/hasselblad` | U3.1 |
+| C4.3 | 哈苏接入与实测 | C2.5 G4.5 G4.6 |
+
+### P4 打磨
+
+| 编号 | 任务 | 依赖 | 完成标准 |
+|---|---|---|---|
+| C5.1 | 全站截图（电脑 + 手机尺寸，深浅色，中英） | P3 | `review/<日期>/` |
+| G5.1 | 看截图挑问题，写 `review/NOTES.md`，能改的直接改 | C5.1 | 问题清单逐条关闭 |
+| G5.2 | 无障碍：键盘焦点、aria 标签、减少动态效果复查 | P3 | — |
+| G5.3 | SEO：title、description、Open Graph 文案（中英） | P3 | — |
+| C5.2 | 全站性能复测、Lighthouse、署名可见 | G5.1 | 达到第 6 节预算 |
+
+### P5 内容与上线
+
+| 编号 | 任务 | 依赖 |
+|---|---|---|
+| U6.1 | 定内容和内容页风格 | — |
+| G6.1 | 写内容页 | U6.1 |
+| U6.2 | 买域名 | — |
+| C6.1 | 绑定域名（CNAME、DNS 设置说明）、最终验收 | U6.2 G6.1 |
+
+## 8. 我先替你定下的默认值（可改）
+
+- NDSL 推进的是上屏，过渡层再展开成双屏布局。
+- 模型原始文件不进 git，只提交处理后的 glb；原始文件留在你电脑的 `assets-src/`。
+- 转盘一圈 24 格。
+- 哈苏模型到之前用占位盒子，代码照常写。
