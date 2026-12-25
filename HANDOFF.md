@@ -57,7 +57,7 @@ P2 iPod 全流程
 
 ## 等待中
 
-- 用户（U3.1）：请在 iPhone 上复看 NDSL 的转轴和运镜（其他问题已确认解决）。说“可以继续”后，Gemini 才开始 G4.x。
+- 用户（U3.1）：请在 iPhone 上复看 NDSL 的转轴（其他问题已确认解决）。说“可以继续”后，Gemini 才开始 G4.x。
 
 ## 待议
 
@@ -72,6 +72,13 @@ P2 iPod 全流程
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · NDSL 转轴贴合、模型缓存（用户第三轮反馈）
+- 运镜用户已确认可以。
+- 转轴（`process_ndsl.py`、`ndsl.glb`，8820 面）：轴座和转轴筒改成同一圆柱，盖子缺口改成同心弧面（间隙 0.12 mm），转轴筒下加托槽。节点名、`openAngle` 不变。
+- 缓存：`vite.config.js` 给每个模型算内容指纹（`__MODEL_VERSIONS__`），`core/loader.js` 加载时加 `?v=`，换模型后用户马上看到新版。`src/config.js` 里的路径照旧写 `models/<id>.glb`。
+- 对方要做：不变，等用户说“可以继续”。
+- 截图：`review/2026-12-25/ndsl-hinge-before-after.jpg`（上改前，下改后）。
 
 ### 2026-12-25 · Claude · NDSL 转轴和运镜（用户第二轮反馈）
 - 第一轮的问题用户已在 iPhone 上确认解决。

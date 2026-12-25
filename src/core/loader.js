@@ -37,8 +37,10 @@ function getLoader(renderer) {
 export function loadModel(url, onProgress, renderer) {
   const loader = getLoader(renderer);
   return new Promise((resolve, reject) => {
+    // Content hash (vite.config.js), so a returning visitor never gets an old cached model.
+    const version = __MODEL_VERSIONS__[url];
     loader.load(
-      url,
+      version ? `${url}?v=${version}` : url,
       (gltf) => {
         onProgress?.(1);
         const root = gltf.scene || gltf.scenes?.[0];
