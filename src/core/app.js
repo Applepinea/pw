@@ -38,10 +38,12 @@ function createContactShadow() {
  *   quality: 'high' | 'low',
  *   registry: typeof import('../devices/registry.js'),
  *   canSwitch?: () => boolean,
+ *   onWarm?: (entry: any) => void, prepare what lies outside the 3D scene
+ *   isBusy?: () => boolean, something is moving: background work waits
  *   onReady?: (entry: any) => void,
  * }} opts
  */
-export function createApp({ rendererCtx, bus, config, quality, registry, canSwitch, onReady }) {
+export function createApp({ rendererCtx, bus, config, quality, registry, canSwitch, isBusy, onWarm, onReady }) {
   const { renderer, scene, camera, requestRender } = rendererCtx;
   const order = registry.devices.map((d) => d.id);
 
@@ -58,6 +60,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
   let currentIndex = -1;
   let loadToken = 0;
   let pendingId = null;
+  const failed = new Set();
 
   function usePlaceholderFor(id) {
     const devCfg = config.devices?.[id];
@@ -99,10 +102,17 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     root.updateMatrixWorld(true);
   }
 
+  /** Steps between two devices; the last one is next to the first. */
+  function ringDistance(a, b) {
+    const d = Math.abs(a - b);
+    return Math.min(d, order.length - d);
+  }
+
   function evictDistant(activeIdx) {
+    if (keepAll) return;
     for (const [id, entry] of Array.from(cache.entries())) {
       const idx = order.indexOf(id);
-      if (Math.abs(idx - activeIdx) > 1) {
+      if (ringDistance(idx, activeIdx) > 1) {
         try {
           entry.instance?.dispose?.();
         } catch (err) {
@@ -115,31 +125,73 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     }
   }
 
-  function prefetchNeighbors(activeIdx) {
-    if (!config.prefetchNeighbors) return;
-    const schedule = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
-    schedule(() => {
-      for (const offset of [-1, 1]) {
-        const idx = activeIdx + offset;
-        if (idx < 0 || idx >= order.length) continue;
-        const id = order[idx];
-        if (cache.has(id) || inflight.has(id)) continue;
-        const def = registry.getDevice(id);
-        if (!def || usePlaceholderFor(id)) continue;
-        loadRawRoot(def).then((root) => {
-          if (Math.abs(order.indexOf(id) - currentIndex) > 1 || cache.has(id)) {
-            disposeObject(root);
-            return;
-          }
-          root.visible = false;
-          applyHomePose(root, id);
-          scene.add(root);
-          const ctx = { scene, camera, bus, quality, config, requestRender };
-          const instance = def.setup(root, ctx);
-          cache.set(id, { root, instance, def });
-        }).catch(() => {});
-      }
+  const keepAll = config.keepAll && quality === 'high' && !(/** @type {any} */ (navigator).connection?.saveData);
+  /** @type {Promise<void> | null} */
+  let preparing = null;
+
+  /** Resolves when the browser has time and nothing is moving. */
+  function quiet() {
+    const idle = window.requestIdleCallback
+      ? () => new Promise((r) => { window.requestIdleCallback(r, { timeout: 1000 }); })
+      : () => new Promise((r) => { setTimeout(r, 60); });
+    const wait = () => idle().then(() => (isBusy?.() ? new Promise((r) => { setTimeout(r, 150); }).then(wait) : undefined));
+    return wait();
+  }
+
+  /** Have shaders, textures and geometry on the graphics chip before the device is first shown. */
+  async function warmUp(entry) {
+    if (entry.warm) return;
+    entry.warm = true;
+    const textures = new Set();
+    entry.root.traverse((o) => {
+      for (const v of Object.values(o.material || {})) if (v?.isTexture) textures.add(v);
     });
+    await quiet();
+    await renderer.compileAsync(entry.root, camera, scene);
+    for (const tex of textures) {
+      await quiet();
+      if (cache.get(entry.def.id) !== entry) return;
+      renderer.initTexture(tex);
+    }
+    await quiet();
+    onWarm?.(entry);
+    await quiet();
+    if (cache.get(entry.def.id) !== entry || entry.def.id === currentId) return;
+    // One real draw, in a corner and painted over in the same moment.
+    const shown = Array.from(cache.values(), (e) => [e.root, e.root.visible]);
+    const culled = [];
+    for (const [root] of shown) root.visible = root === entry.root;
+    entry.root.traverse((o) => { if (o.isMesh && o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    const size = renderer.getSize(new THREE.Vector2());
+    renderer.setViewport(0, 0, 8, 8);
+    renderer.render(scene, camera);
+    renderer.setViewport(0, 0, size.x, size.y);
+    for (const o of culled) o.frustumCulled = true;
+    for (const [root, visible] of shown) root.visible = visible;
+    rendererCtx.drawNow();
+  }
+
+  /** Neighbours first, then the rest: load, set up and warm up, one after the other. */
+  function prefetchNeighbors() {
+    if (!config.prefetchNeighbors || preparing) return;
+    const next = () => {
+      const distance = (id) => ringDistance(order.indexOf(id), currentIndex);
+      return order.filter((id) => !usePlaceholderFor(id) && !cache.get(id)?.warm && !failed.has(id) && (keepAll || distance(id) <= 1))
+        .sort((a, b) => distance(a) - distance(b))[0];
+    };
+    const run = async () => {
+      await quiet();
+      for (let id = next(); id; id = next()) {
+        try {
+          await warmUp(await ensureLoaded(registry.getDevice(id)));
+        } catch (err) {
+          failed.add(id);
+          console.warn(`[app] could not prepare ${id}:`, err);
+        }
+        await quiet();
+      }
+    };
+    preparing = run().finally(() => { preparing = null; });
   }
 
   async function ensureLoaded(def, onProgress) {
@@ -149,6 +201,8 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
       return cached;
     }
     const root = await loadRawRoot(def, onProgress);
+    // Shown and prepared in the background at the same time: whoever comes second takes the first one's.
+    if (cache.has(def.id)) return cache.get(def.id);
     applyHomePose(root, def.id);
     root.visible = false;
     scene.add(root);
@@ -237,7 +291,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
   function tidy() {
     if (currentIndex < 0) return;
     evictDistant(currentIndex);
-    prefetchNeighbors(currentIndex);
+    prefetchNeighbors();
   }
 
   function getCurrent() {
@@ -281,6 +335,8 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     getRoot: () => getCurrent()?.root || null,
     getEnterTarget: () => getEnterTarget(getCurrent()),
     getNeighbor,
+    /** Whether the background work is done. */
+    isPrepared: () => order.every((id) => cache.get(id)?.warm) && !preparing,
     stage,
     tidy,
     setEnter,

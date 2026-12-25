@@ -46,7 +46,7 @@ node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] 
 ## 模型管线
 
 ```powershell
-node tools/pipeline/build.mjs <id>                              # 全流程：Blender → 压缩 → public/models/<id>.glb → 检查
+node tools/pipeline/build.mjs <id>                              # 全流程：Blender → 删看不见的面 → 压缩 → public/models/<id>.glb → 检查
 node tools/pipeline/check-model.mjs public/models/<id>.glb      # 只检查，并输出节点清单
 node tools/viewer/render.mjs <模型> <out.jpg> [选项]             # 用 three.js 渲染多角度预览
 ```

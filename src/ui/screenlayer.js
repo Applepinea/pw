@@ -30,6 +30,16 @@ export function createScreenLayer({ parent, camera, getViewport }) {
   const v = new Vector3();
   let alpha = 0;
 
+  function fitCanvas(vp) {
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const [pw, ph] = [Math.round(vp.width * dpr), Math.round(vp.height * dpr)];
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    return dpr;
+  }
+
   function hide() {
     alpha = 0;
     canvas.hidden = true;
@@ -66,6 +76,18 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     return { vp, tl, ax, ay, k, fit: settle(x) / x };
   }
 
+  function paint(g, screen, { tl, ax, ay, k, fit }, dpr) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.save();
+    g.setTransform((ax[0] / screen.w) * dpr, (ax[1] / screen.w) * dpr, (ay[0] / screen.h) * dpr, (ay[1] / screen.h) * dpr, tl[0] * dpr, tl[1] * dpr);
+    g.beginPath();
+    g.rect(0, 0, screen.w, screen.h);
+    g.clip();
+    screen.paint(g, { unitPx: k * dpr, fit, open: 1 });
+    g.restore();
+  }
+
   /**
    * Before the 3D frame: size the interface on the device's screen for this camera position.
    * @param {ReturnType<typeof import('../devices/screen.js').createDeviceScreen> | undefined} screen
@@ -83,27 +105,42 @@ export function createScreenLayer({ parent, camera, getViewport }) {
   function update(screen, p, still) {
     alpha = ctx && screen?.mesh?.geometry ? smooth(p, ...(still ? [0.8, 0.98] : TAKE_OVER)) : 0;
     if (alpha <= 0) return hide();
-    const { vp, tl, ax, ay, k, fit } = locate(screen, still);
-
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    const [pw, ph] = [Math.round(vp.width * dpr), Math.round(vp.height * dpr)];
-    if (canvas.width !== pw || canvas.height !== ph) {
-      canvas.width = pw;
-      canvas.height = ph;
-    }
+    const place = locate(screen, still);
+    const dpr = fitCanvas(place.vp);
     canvas.hidden = false;
     canvas.style.opacity = String(alpha);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, pw, ph);
-    ctx.save();
-    ctx.setTransform((ax[0] / screen.w) * dpr, (ax[1] / screen.w) * dpr, (ay[0] / screen.h) * dpr, (ay[1] / screen.h) * dpr, tl[0] * dpr, tl[1] * dpr);
-    ctx.beginPath();
-    ctx.rect(0, 0, screen.w, screen.h);
-    ctx.clip();
-    screen.paint(ctx, { unitPx: k * dpr, fit, open: 1 });
-    ctx.restore();
+    paint(ctx, screen, place, dpr);
     return undefined;
   }
 
-  return { pose, update, get alpha() { return alpha; } };
+  /**
+   * Draw a screen once out of sight: the browser then has the letters and drawing programs ready.
+   * On a canvas of its own, because reading back makes browsers move a canvas off the graphics chip.
+   */
+  function rehearse(screen) {
+    if (!screen?.mesh?.geometry) return;
+    const spare = document.createElement('canvas');
+    const dpr = fitCanvas(getViewport());
+    spare.width = canvas.width;
+    spare.height = canvas.height;
+    const g = spare.getContext('2d');
+    if (g) {
+      paint(g, screen, locate(screen, true), dpr);
+      g.getImageData(0, 0, 1, 1); // waits until it is really drawn
+    }
+    spare.width = 0;
+  }
+
+  /** Whether the layer hides the 3D picture completely, which then need not be drawn. */
+  const covers = (p, still) => alpha >= 1 && p >= (still ? 0.98 : TAKE_OVER[1]);
+
+  /** Reserve the canvas ahead of time, so the first push-in does not have to. */
+  function prepare() {
+    if (!ctx) return;
+    fitCanvas(getViewport());
+    ctx.fillRect(0, 0, 1, 1); // the browser reserves the memory on the first drawing
+    ctx.clearRect(0, 0, 1, 1);
+  }
+
+  return { pose, prepare, rehearse, covers, update, get alpha() { return alpha; } };
 }

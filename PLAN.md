@@ -63,6 +63,7 @@
    │  ├─ bus.js                         事件总线
    │  ├─ quality.js                     判断 high / low 档
    │  ├─ renderer.js                    渲染器、场景、相机、按需渲染
+   │  ├─ pace.js                        慢设备在运动中降分辨率
    │  ├─ loader.js                      GLTF + meshopt + KTX2 加载
    │  ├─ camera.js                      首页取景、屏幕铺满取景、插值
    │  ├─ app.js                         设备管理：加载、切换、卸载、预取
@@ -100,6 +101,8 @@
 Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这个样子，并用 `tools/pipeline/check-model.mjs` 检查。占位设备（`devices/placeholder.js`）也必须用同样的名字，这样换上真模型不用改代码。
 
 ### 4.1 通用
+
+- 看不见的面已由 `tools/pipeline/cull-hidden.mjs` 删除（按真实镜头路线判断）。**改了 `view`、运镜、切换时的转动幅度或开盖角，要对受影响的设备重跑 `node tools/pipeline/build.mjs <id> --skip-blender`，否则可能露出缺口。**
 
 - 格式 `.glb`；Y 轴朝上；设备正面（使用者看的那面）朝 +Z；单位米，按真实尺寸。
 - 根节点叫 `device`，原点在静止姿态包围盒的中心。
@@ -148,7 +151,9 @@ export const config = {
   defaultDevice: 'ipod',
   enterScrollVh: 250,      // 进入动画占多少滚动距离
   wheelStepsPerRev: 24,    // iPod 转盘一圈几格
-  prefetchNeighbors: true, // 当前设备显示后，空闲时预取左右邻居
+  prefetchNeighbors: true, // 当前设备显示后，空闲时预取其他设备
+  keepAll: true,           // 四台都预热并常驻；low 档和省流量模式只留左右邻居
+  portraitZoom: 1.2,       // 竖屏手机首页放大（占宽约 74%）
   maxDpr: { high: 2, low: 1.5 },
   devices: { /* 每台：credit、pose、view、envIntensity 等可调数值 */ },
 };
@@ -178,7 +183,7 @@ export const config = {
 - `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
 - `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`view.steady` 时改用 `arcPose`：只取首尾两个取景，中间走一条连续弧线（NDSL 用）；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
-- `app.js`：只加载当前设备；切换时先显示加载动画，加载完由 `carousel.js` 滑入（两台同帧渲染，拖动时跟手，松手滑完或弹回；减少动态效果时直接切换）；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
+- `app.js`：只加载当前设备；切换时先显示加载动画，加载完由 `carousel.js` 滑入（两台同帧渲染，拖动时跟手，松手滑完或弹回；减少动态效果时直接切换）；空闲时逐台加载、预编译着色器、上传贴图并试画一次（`warmUp`），画面在动时后台工作暂停；`keepAll` 关闭时才释放离开超过一台的设备。p > 0.02 时禁止左右切换。
 - `picker.js` + `press.js`：点中 `btn_*`、`paddle_*`、`knob_*`、`toggle_*`、`crank` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
 
 ### 5.5 设备模块（devices/<id>.js）
@@ -240,6 +245,7 @@ screen.redraw();   // 状态变了就调用
 | 首屏（iPod + JS + CSS） | ≤ 5 MB，目标 3 MB；JS gzip 后 ≤ 250 KB |
 | 帧率（iPhone 11 档） | 首页稳定 60 fps，推进动画 ≥ 50 fps |
 | 清晰度 | high 档 DPR 上限 3、800 万像素；两档都开抗锯齿。iPhone 一律算 high |
+| 动态分辨率 | `core/pace.js`：连续掉帧时，运动中降到 0.7 或 0.5 倍，停下恢复；没有改善（如省电模式 30 Hz）就不降 |
 | low 档 | DPR 上限 2、200 万像素，关闭清漆层等昂贵材质特性 |
 
 超预算由 Claude 先压模型和贴图；还不够再在 HANDOFF 里和用户商量放宽。

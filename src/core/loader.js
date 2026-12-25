@@ -16,6 +16,7 @@ let sharedGltf = null;
 function getLoader(renderer) {
   if (!sharedGltf) {
     sharedGltf = new GLTFLoader();
+    MeshoptDecoder.useWorkers?.(1); // unpack geometry off the main thread
     sharedGltf.setMeshoptDecoder(MeshoptDecoder);
     sharedKtx2 = new KTX2Loader();
     sharedKtx2.setTranscoderPath('basis/');

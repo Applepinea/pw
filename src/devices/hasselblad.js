@@ -76,6 +76,7 @@ function drawGroundGlass(ctx2d, state) {
 /** Vignette towards the corners; it fades out as the screen turns into the page, which has a plain background. */
 function drawGlassBg(ctx2d, state, open) {
   const s = SCREEN_SIZE;
+  if (open >= 1 && !state.blink) return;
   if (state.blink) {
     ctx2d.fillStyle = '#181816';
   } else {

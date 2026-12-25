@@ -70,6 +70,11 @@ const smoothstep = (t) => t * t * (3 - 2 * t);
 /** @type {WeakMap<object, Frame>} Framing per device, for the current window size */
 let frames = new WeakMap();
 
+function homeZoom() {
+  const { width, height } = getViewport();
+  return width < height ? config.portraitZoom : 1;
+}
+
 /** @returns {Frame} */
 function frameOf(entry) {
   let frame = frames.get(entry);
@@ -80,7 +85,7 @@ function frameOf(entry) {
       entry.instance?.setEnter?.(1);
       const to = homePose(entry.root, camera, getViewport(), view.to);
       entry.instance?.setEnter?.(0);
-      arc = { from: homePose(entry.root, camera, getViewport(), view), to };
+      arc = { from: homePose(entry.root, camera, getViewport(), viewAt({ ...view, to: undefined }, 0, homeZoom())), to };
     } else {
       entry.instance?.setEnter?.(0);
     }
@@ -96,7 +101,7 @@ function devicePose(entry, p) {
   const view = config.devices[entry.def.id]?.view;
   const { arc } = frameOf(entry);
   if (arc) return arcPose(arc.from, arc.to, smoothstep(remap(p, [0, view.until])));
-  return homePose(entry.root, camera, getViewport(), viewAt(view, p));
+  return homePose(entry.root, camera, getViewport(), viewAt(view, p, homeZoom()));
 }
 
 /** @type {import('./core/scroll.js').ScrollController | null} */
@@ -120,9 +125,11 @@ function updateDocumentTitle() {
 
 /** Progress the scene is posed for right now. */
 let shownP = 0;
+let lastMove = 0;
 
 function applyEnter(p) {
   shownP = p;
+  lastMove = performance.now();
   const entry = app.getCurrent();
   if (!entry) return;
 
@@ -164,8 +171,9 @@ const app = createApp({
   quality,
   registry,
   canSwitch,
+  onWarm: (entry) => screenLayer.rehearse(entry.instance?.screen),
+  isBusy: () => carousel.active || canvas.dataset.wheelActive === '1' || performance.now() - lastMove < 300,
   onReady(entry, from, dir) {
-    renderContent(entry.def.id);
     scroll?.setDeviceId(entry.def.id);
     scroll?.reset();
     applyEnter(0);
@@ -179,9 +187,15 @@ const carousel = createCarousel({
   homeOf: (entry) => frameOf(entry).home,
   canSwitch,
   isStill: () => reducedMotion,
+  // Not at the start of the slide: laying out new text takes longer than a frame.
+  onSettled: () => {
+    const id = app.getCurrentId();
+    if (id && contentEl?.dataset.device !== id) renderContent(id);
+  },
 });
 
 const screenLayer = createScreenLayer({ parent: spacerEl, camera, getViewport });
+rendererCtx.setCovered(() => screenLayer.covers(shownP, reducedMotion));
 rendererCtx.setAfterRender(() => {
   screenLayer.update(carousel.active ? undefined : app.getCurrent()?.instance?.screen, shownP, reducedMotion);
 });
@@ -253,3 +267,4 @@ watchReducedMotion((reduced) => {
 
 updateDocumentTitle();
 app.switchTo(config.defaultDevice);
+(window.requestIdleCallback || setTimeout)(() => screenLayer.prepare());

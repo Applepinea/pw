@@ -125,17 +125,18 @@ export function arcPose(from, to, t) {
  * View direction at progress p: eases from the home view to the end view over [0, view.until].
  * @param {{ yaw?: number, pitch?: number, until?: number, to?: { yaw?: number, pitch?: number, zoom?: number } }} [view]
  * @param {number} p
+ * @param {number} [homeZoom] Extra size at p = 0
  * @returns {{ yaw: number, pitch: number, zoom?: number }}
  */
-export function viewAt(view, p) {
+export function viewAt(view, p, homeZoom = 1) {
   const { yaw = 0, pitch = 0, until = 0.5, to } = view || {};
-  if (!to) return { yaw, pitch };
+  if (!to) return { yaw, pitch, zoom: homeZoom };
   const t = remap(p, [0, until]);
   const e = t * t * (3 - 2 * t);
   return {
     yaw: yaw + ((to.yaw ?? yaw) - yaw) * e,
     pitch: pitch + ((to.pitch ?? pitch) - pitch) * e,
-    zoom: 1 + ((to.zoom ?? 1) - 1) * e,
+    zoom: homeZoom + ((to.zoom ?? 1) - homeZoom) * e,
   };
 }
 

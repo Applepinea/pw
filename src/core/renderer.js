@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { config } from '../config.js';
+import { createPace } from './pace.js';
 
 /**
  * Create an on-demand Three.js renderer, scene, and camera.
@@ -23,6 +24,8 @@ export function createRenderer({ canvas, quality, bus }) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  // Reading the log makes the browser wait for the compiler. Only useful while developing.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
   const scene = new THREE.Scene();
   const isDark = typeof window !== 'undefined'
@@ -46,16 +49,23 @@ export function createRenderer({ canvas, quality, bus }) {
   let dirty = true;
   let lastTime = 0;
   let disposed = false;
+  let motionScale = 1;
 
   /** @type {(() => void) | null} */
   let renderOverride = null;
   /** @type {(() => void) | null} */
   let afterRender = null;
+  /** @type {() => boolean} */
+  let isCovered = () => false;
+  const pace = createPace((scale) => {
+    motionScale = scale;
+    applySize();
+  });
 
   function renderFrame() {
     dirty = false;
     if (renderOverride) renderOverride();
-    else renderer.render(scene, camera);
+    else if (!isCovered()) renderer.render(scene, camera);
     afterRender?.();
   }
 
@@ -63,6 +73,7 @@ export function createRenderer({ canvas, quality, bus }) {
     rafId = 0;
     if (disposed) return;
 
+    if (lastTime) pace.frame(now - lastTime);
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 1 / 60;
     lastTime = now;
 
@@ -78,9 +89,11 @@ export function createRenderer({ canvas, quality, bus }) {
       dirty = true;
     }
 
-    if (dirty) renderFrame();
+    const draw = dirty;
+    if (draw) renderFrame();
 
-    if (tickers.size > 0 || dirty) {
+    // One more round after a drawn frame, to see how long it really took (pace).
+    if (tickers.size > 0 || dirty || draw) {
       rafId = requestAnimationFrame(loop);
     } else {
       lastTime = 0;
@@ -111,16 +124,20 @@ export function createRenderer({ canvas, quality, bus }) {
     requestRender();
   }
 
-  function resize() {
-    if (disposed) return;
+  function applySize() {
     // The CSS size, not innerHeight: on phones that one changes while the address bar slides away.
     const w = Math.max(canvas.clientWidth || window.innerWidth || 1, 1);
     const h = Math.max(canvas.clientHeight || window.innerHeight || 1, 1);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h))));
+    const full = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h)));
+    renderer.setPixelRatio(Math.max(full * motionScale, Math.min(full, 1)));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     requestRender();
+  }
+
+  function resize() {
+    if (!disposed) applySize();
   }
 
   const offRender = bus.on('render:request', requestRender);
@@ -133,6 +150,7 @@ export function createRenderer({ canvas, quality, bus }) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    pace.dispose();
     if (rafId) cancelAnimationFrame(rafId);
     offRender();
     offTheme();
@@ -145,6 +163,10 @@ export function createRenderer({ canvas, quality, bus }) {
   return {
     canvas, renderer, scene, camera, requestRender, addTicker, setBackground, resize, dispose,
     /** Draw something else than the plain scene (core/carousel.js); null goes back to normal. */
+    /** Draw at once instead of in the next animation frame. */
+    drawNow: renderFrame,
+    /** @param {() => boolean} fn True while something hides the 3D picture; it is not drawn then */
+    setCovered(fn) { isCovered = fn; },
     setRenderOverride(fn) { renderOverride = fn; },
     /** Runs right after every frame, for layers that must match it exactly. */
     setAfterRender(fn) { afterRender = fn; },

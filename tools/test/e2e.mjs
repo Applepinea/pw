@@ -146,6 +146,16 @@ async function run(name) {
     check(await settle('ipod'), 'loads and shows ipod first');
     await page.waitForTimeout(400);
 
+    if (kind === 'real') {
+      // Every device is loaded and warmed up in the background, so showing one the first time costs nothing.
+      const warm = await page.waitForFunction(() => window.__pw.app.isPrepared(), null, { timeout: 15000 }).then(() => true, () => false);
+      const programs = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.programs.length);
+      const n = await programs();
+      check(warm, 'all devices are prepared in the background');
+      for (const id of [...IDS.slice(1), 'ipod']) await goto(id);
+      check(await programs() === n, `no shader is compiled when a device first appears (${n})`);
+      await page.waitForTimeout(300);
+    }
     // On-demand rendering
     const frames = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.render.frame);
     const f0 = await frames();
@@ -284,6 +294,7 @@ async function run(name) {
         }
         return m;
       });
+      if (mobile) check(Math.max(...box) > 0.68 && Math.max(...box) < 0.86, `${id} has a good size on a phone (${box.map((v) => v.toFixed(2))})`);
       check(Math.max(...box) < 1, `${id} fits the view (${box.map((v) => v.toFixed(2))})`);
 
       const dir = await page.evaluate(() => {

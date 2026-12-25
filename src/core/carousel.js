@@ -17,9 +17,10 @@ const RESIST = 0.22; // share of the drag that shows when the neighbour is not l
  *   homeOf: (entry: any) => { position: THREE.Vector3, quaternion: THREE.Quaternion, target: THREE.Vector3 },
  *   canSwitch: () => boolean,
  *   isStill: () => boolean,
+ *   onSettled: () => void, one device in the middle again
  * }} opts
  */
-export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill }) {
+export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, onSettled }) {
   const { renderer, scene, camera, addTicker, requestRender, canvas } = rendererCtx;
   /** Position of the current device. */
   let offset = 0;
@@ -76,6 +77,7 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill })
     dragging = false;
     delete canvas.dataset.sliding;
     rendererCtx.setRenderOverride(null);
+    onSettled();
     app.tidy();
     requestRender();
   }

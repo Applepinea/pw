@@ -23,9 +23,11 @@ export const config = {
   enterScrollVh: 250,
   wheelStepsPerRev: 24,
   prefetchNeighbors: true,
+  keepAll: true, // load and warm up every device in the background and keep it; weak devices only keep the neighbours
   // Real GLBs; set true to fall back to the placeholder boxes
   usePlaceholder: false,
   coverScale: 1.02,
+  portraitZoom: 1.2, // devices on the home page are this much larger on upright phones
   pressDurationMs: 80,
   swipeThresholdPx: 48,
   wheelThresholdPx: 60,
