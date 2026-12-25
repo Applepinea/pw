@@ -17,7 +17,7 @@ export function createRenderer({ canvas, quality, bus }) {
   const maxPixels = config.maxPixels?.[quality] ?? (quality === 'high' ? 8e6 : 2e6);
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: config.antialias,
     alpha: false,
     powerPreference: 'high-performance',
   });
@@ -62,11 +62,20 @@ export function createRenderer({ canvas, quality, bus }) {
     applySize();
   });
 
+  /** For ui/fps.js. ms: time our own code took for the last frame. */
+  const stats = { frames: 0, ms: 0, scale: 1, calls: 0, triangles: 0 };
+
   function renderFrame() {
     dirty = false;
+    const start = performance.now();
     if (renderOverride) renderOverride();
     else if (!isCovered()) renderer.render(scene, camera);
     afterRender?.();
+    stats.frames += 1;
+    stats.ms = performance.now() - start;
+    stats.scale = motionScale;
+    stats.calls = renderer.info.render.calls;
+    stats.triangles = renderer.info.render.triangles;
   }
 
   function loop(now) {
@@ -161,7 +170,7 @@ export function createRenderer({ canvas, quality, bus }) {
   }
 
   return {
-    canvas, renderer, scene, camera, requestRender, addTicker, setBackground, resize, dispose,
+    canvas, renderer, scene, camera, stats, requestRender, addTicker, setBackground, resize, dispose,
     /** Draw something else than the plain scene (core/carousel.js); null goes back to normal. */
     /** Draw at once instead of in the next animation frame. */
     drawNow: renderFrame,

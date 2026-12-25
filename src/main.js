@@ -35,6 +35,11 @@ const loadingEl = document.getElementById('loading');
 const spacerEl = document.getElementById('spacer');
 const contentEl = document.getElementById('content');
 
+// Measuring on a phone: ?fps shows the frame rate panel, ?dpr=2 and ?aa=0 try cheaper settings (ui/fps.js).
+const params = new URLSearchParams(window.location.search);
+if (Number(params.get('dpr')) >= 1) config.maxDpr = { high: Number(params.get('dpr')), low: Number(params.get('dpr')) };
+if (params.get('aa') === '0') config.antialias = false;
+
 const bus = createBus();
 const quality = detectQuality();
 let reducedMotion = isReducedMotion();
@@ -272,3 +277,8 @@ watchReducedMotion((reduced) => {
 updateDocumentTitle();
 app.switchTo(config.defaultDevice);
 (window.requestIdleCallback || setTimeout)(() => screenLayer.prepare());
+if (params.has('fps')) {
+  import('./ui/fps.js').then(({ createFps }) => createFps({
+    rendererCtx, app, params, getP: () => shownP, isSliding: () => carousel.active,
+  }));
+}
