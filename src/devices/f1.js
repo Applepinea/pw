@@ -1,4 +1,5 @@
 import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
+import { createTurner } from './turn.js';
 
 /**
  * McLaren F1 steering wheel device module.
@@ -10,7 +11,16 @@ const SCREEN_W = 384;
 const SCREEN_H = 228;
 const LCD_SCALE = 3;
 const GEARS = ['N', '1', '2', '3', '4', '5', '6', '7', '8'];
-const MODES = ['STRAT 1', 'STRAT 2', 'QUALY', 'PIT'];
+const PIT_SPEED = 80;
+const MESSAGE_MS = 1800;
+const DIAL_STEP = (Math.PI * 2) / 15; // 14 positions and one gap for the label
+/** The rotary switches: what they are called on the display. */
+const DIALS = { knob_1: 'DIFF', knob_2: 'STRAT', knob_3: 'ENGINE' };
+/** What the display says for each control; the wheel's own labels where it has some (OT, N, PLS, ACS). */
+const LABELS = {
+  btn_l1: 'BBAL -', btn_r1: 'BBAL +', btn_l3: 'CANCEL', btn_l4: 'NEUTRAL', btn_l5: 'RADIO', btn_r4: 'DRINK', btn_r5: 'ACS',
+  paddle_l: 'SHIFT DOWN', paddle_r: 'SHIFT UP', toggle_l: 'MARK', toggle_r: 'DISPLAY',
+};
 
 function detectDocLang() {
   const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
@@ -20,7 +30,8 @@ function detectDocLang() {
 function drawDash(ctx2d, state) {
   const font = MONO;
   const gearLabel = GEARS[state.gear];
-  const speed = state.gear === 0 ? 0 : Math.min(342, Math.round(state.gear * 38 + state.rpm * 34));
+  const full = state.gear === 0 ? 0 : Math.min(342, Math.round(state.gear * 38 + state.rpm * 34));
+  const speed = state.limiter ? Math.min(PIT_SPEED, full) : full;
 
   // Top RPM shift bar (15 segments)
   const segs = 15;
@@ -51,9 +62,9 @@ function drawDash(ctx2d, state) {
   ctx2d.fillStyle = '#7e8ba0';
   ctx2d.font = `600 12px ${font}`;
   ctx2d.fillText('ERS', 20, 128);
-  ctx2d.fillStyle = state.drs ? '#34d399' : '#fbbf24';
+  ctx2d.fillStyle = state.overtake || state.drs ? '#34d399' : '#fbbf24';
   ctx2d.font = `700 20px ${font}`;
-  ctx2d.fillText(state.drs ? 'DRS ON' : 'DEPLOY', 20, 152);
+  ctx2d.fillText(state.overtake ? 'OVERTAKE' : state.drs ? 'DRS ON' : 'DEPLOY', 20, 152);
 
   // Center gear indicator
   ctx2d.fillStyle = '#141a24';
@@ -91,11 +102,11 @@ function drawDash(ctx2d, state) {
   ctx2d.fillStyle = '#ff8000';
   ctx2d.font = `700 13px ${font}`;
   ctx2d.textAlign = 'left';
-  ctx2d.fillText(MODES[state.mode], 18, SCREEN_H - 18);
+  ctx2d.fillText(state.limiter ? 'PIT LIMITER' : `STRAT ${state.dials.knob_2}`, 18, SCREEN_H - 18);
   ctx2d.fillStyle = '#9aa6b8';
   ctx2d.font = `500 11px ${font}`;
   ctx2d.textAlign = 'right';
-  ctx2d.fillText(state.lastBtn || (state.lang === 'zh' ? '拨片换挡 · 下滑进入' : 'PADDLES SHIFT · SCROLL'), SCREEN_W - 18, SCREEN_H - 18);
+  ctx2d.fillText(state.message || (state.lang === 'zh' ? '拨片换挡 · 下滑进入' : 'PADDLES SHIFT · SCROLL'), SCREEN_W - 18, SCREEN_H - 18);
 }
 
 /** @type {import('./registry.js').DeviceDef} */
@@ -120,8 +131,10 @@ export default {
       rpm: 0.72,
       bbal: 56.5,
       drs: false,
-      mode: 0,
-      lastBtn: '',
+      overtake: false,
+      limiter: false,
+      dials: { knob_1: 9, knob_2: 1, knob_3: 9 },
+      message: '',
       lang: detectDocLang(),
     };
 
@@ -144,18 +157,45 @@ export default {
       }
     });
 
+    const turner = createTurner(requestRender);
+    let messageTimer = 0;
+
+    function say(text) {
+      state.message = text;
+      window.clearTimeout(messageTimer);
+      messageTimer = window.setTimeout(() => {
+        state.message = '';
+        redraw();
+      }, MESSAGE_MS);
+    }
+
+    function shift(by) {
+      const next = Math.min(8, Math.max(0, state.gear + by));
+      if (next === state.gear) return;
+      state.gear = next;
+      // Revs drop after shifting up and jump after shifting down.
+      state.rpm = next === 0 ? 0.2 : by > 0 ? 0.6 : 0.93;
+    }
+
     const offBtn = bus.on('button:down', (detail) => {
       if (detail?.device !== 'f1') return;
       const name = String(detail.name || '');
-      state.lastBtn = name.toUpperCase();
+      say(LABELS[name] || '');
+      if (name in DIALS) {
+        const last = state.dials[name] === 14;
+        state.dials[name] = last ? 1 : state.dials[name] + 1;
+        turner.turn(root.getObjectByName(name), [0, 0, -1], DIAL_STEP * (last ? 2 : 1));
+        say(`${DIALS[name]} ${state.dials[name]}`);
+      }
       switch (name) {
         case 'paddle_r':
-          state.gear = Math.min(8, state.gear + 1);
-          state.rpm = Math.min(0.98, 0.55 + state.gear * 0.05);
+          shift(1);
           break;
         case 'paddle_l':
-          state.gear = Math.max(0, state.gear - 1);
-          state.rpm = state.gear === 0 ? 0.2 : Math.max(0.35, 0.55 + state.gear * 0.05);
+          shift(-1);
+          break;
+        case 'btn_l4':
+          shift(-state.gear);
           break;
         case 'btn_r1':
           state.bbal = Math.min(62, state.bbal + 0.5);
@@ -164,15 +204,21 @@ export default {
           state.bbal = Math.max(50, state.bbal - 0.5);
           break;
         case 'btn_l2':
-        case 'btn_r2':
-          state.drs = !state.drs;
+          state.overtake = !state.overtake;
+          say(`OVERTAKE ${state.overtake ? 'ON' : 'OFF'}`);
           break;
-        case 'knob_1':
-        case 'knob_2':
-        case 'knob_3':
-        case 'toggle_l':
-        case 'toggle_r':
-          state.mode = (state.mode + 1) % MODES.length;
+        case 'btn_r2':
+          state.limiter = !state.limiter;
+          say(`PIT LIMITER ${state.limiter ? 'ON' : 'OFF'}`);
+          break;
+        case 'btn_r3':
+          state.drs = !state.drs;
+          say(`DRS ${state.drs ? 'ON' : 'OFF'}`);
+          break;
+        case 'btn_l3':
+          state.overtake = false;
+          state.drs = false;
+          state.limiter = false;
           break;
         default:
           break;
@@ -182,6 +228,7 @@ export default {
 
     return {
       screen,
+      turns: Object.keys(DIALS).map((name) => [name, [0, 0, -1]]), // for tools/pipeline/cull-hidden.mjs
       setEnter(p) {
         if (glassMat) {
           const fade = Math.max(0, Math.min(1, (p - 0.6) / 0.3));
@@ -193,6 +240,8 @@ export default {
       dispose() {
         offLang();
         offBtn();
+        window.clearTimeout(messageTimer);
+        turner.dispose();
         screen.dispose();
         glassMat?.dispose();
       },

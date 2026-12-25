@@ -1,4 +1,5 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
+import { createTurner } from './turn.js';
 
 /**
  * Hasselblad 500C/M device module.
@@ -9,6 +10,7 @@ import { BLEED, createDeviceScreen, MONO } from './screen.js';
 const SCREEN_SIZE = 384;
 const LCD_SCALE = 3;
 const FOCUS_STEPS = ['1.2m', '2.0m', '5.0m', '∞'];
+const FRAMES = 12; // on a roll of 120 film
 const EXPOSURES = ['1/250  f/5.6', '1/125  f/8', '1/500  f/4', '1/60  f/11'];
 
 function detectDocLang() {
@@ -65,12 +67,13 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.textBaseline = 'middle';
   ctx2d.textAlign = 'left';
   ctx2d.fillText('6×6  80mm', inset + 10, inset + 16);
+  ctx2d.fillText(`${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
   ctx2d.textAlign = 'right';
   ctx2d.fillText(FOCUS_STEPS[state.focusIdx], s - inset - 10, inset + 16);
 
   ctx2d.textAlign = 'center';
   ctx2d.font = `600 14px ${font}`;
-  ctx2d.fillText(EXPOSURES[state.focusIdx], s / 2, s - inset - 16);
+  ctx2d.fillText(EXPOSURES[(state.frame - 1) % EXPOSURES.length], s / 2, s - inset - 16);
 }
 
 /** Vignette towards the corners; it fades out as the screen turns into the page, which has a plain background. */
@@ -103,10 +106,12 @@ export default {
 
     const state = {
       focusIdx: 0,
+      frame: 1,
       blink: false,
       lang: detectDocLang(),
     };
     let blinkTimer = 0;
+    const turner = createTurner(requestRender);
 
     const screen = createDeviceScreen(root.getObjectByName('screen'), {
       w: SCREEN_SIZE,
@@ -143,14 +148,21 @@ export default {
           blinkTimer = 0;
           redraw();
         }, 120);
-      } else if (detail.name === 'knob_focus' || detail.name === 'crank') {
+      } else if (detail.name === 'knob_focus') {
         state.focusIdx = (state.focusIdx + 1) % FOCUS_STEPS.length;
+        turner.turn(root.getObjectByName('knob_focus'), [0, 0, 1], Math.PI / 5);
+        redraw();
+      } else if (detail.name === 'crank') {
+        // One full turn winds the film on to the next frame.
+        state.frame = (state.frame % FRAMES) + 1;
+        turner.turn(root.getObjectByName('crank'), [1, 0, 0], Math.PI * 2);
         redraw();
       }
     });
 
     return {
       screen,
+      turns: [['knob_focus', [0, 0, 1]], ['crank', [1, 0, 0]]], // for tools/pipeline/cull-hidden.mjs
       setEnter(p) {
         const h = Math.max(0, Math.min(1, p / 0.5));
         for (const pivot of pivots) {
@@ -164,6 +176,7 @@ export default {
         if (blinkTimer) window.clearTimeout(blinkTimer);
         offLang();
         offBtn();
+        turner.dispose();
         screen.dispose();
       },
     };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { restingBox } from './camera.js';
 import { loadModel, disposeObject, findNode } from './loader.js';
 import { buildPlaceholder } from '../devices/placeholder.js';
 
@@ -87,7 +88,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
   }
 
   function positionShadow(root) {
-    const box = new THREE.Box3().setFromObject(root);
+    const box = restingBox(root);
     const size = new THREE.Vector3();
     box.getSize(size);
     const span = Math.max(size.x, size.z, 0.08) * 1.9;

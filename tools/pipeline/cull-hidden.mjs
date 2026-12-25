@@ -3,6 +3,7 @@
 // between devices and the whole push-in, in several window shapes and with every button pressed, and notes which
 // triangles reach the picture. Kept as well: their neighbours, and the outermost triangles of every part, so all
 // bounding boxes (framing, shadow, button centres) stay the same.
+// Everything that is not clear becomes single-sided.
 // Changed camera moves (config.js `view`, core/camera.js, core/carousel.js) or opening angles: build the models again.
 import { readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
@@ -67,7 +68,7 @@ async function look([width, height]) {
       mesh.material = new THREE.ShaderMaterial({
         side: mat.side,
         vertexShader: 'attribute float triangle; flat varying float id; void main() { id = triangle; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'flat varying float id; void main() { float v = floor(id + 0.5); gl_FragColor = vec4(mod(v, 256.0), mod(floor(v / 256.0), 256.0), floor(v / 65536.0), 255.0) / 255.0; }',
+        fragmentShader: 'flat varying float id; void main() { float v = floor(id + 0.5); gl_FragColor = vec4(mod(v, 256.0), mod(floor(v / 256.0), 256.0), floor(v / 65536.0), gl_FrontFacing ? 255.0 : 128.0) / 255.0; }',
       });
       next += n;
     });
@@ -92,8 +93,8 @@ async function look([width, height]) {
         parts.forEach((o, i) => { o.mesh.visible = shown[i]; });
         let last = 0;
         for (let i = 0; i < words.length; i++) {
-          const v = words[i] & 0xffffff;
-          if (v !== last) { flags[v] = 1; last = v; }
+          const v = words[i];
+          if (v !== last) { flags[v & 0xffffff] |= (v >>> 24) > 200 ? 1 : 2; last = v; } // 1 = front, 2 = back
         }
       }
       renderer.setRenderTarget(null);
@@ -110,6 +111,23 @@ async function look([width, height]) {
       bus.emit('enter:progress', { p: k / 40 });
       shoot();
       if (k % 8 === 0) { press(true); shoot(); press(false); }
+    }
+    // Knobs and cranks in every position, seen from the first half of the way in
+    const turning = (entry.instance.turns ?? []).map(([name, axis]) => {
+      const o = root.getObjectByName(name);
+      return [o, o.quaternion.clone(), new THREE.Vector3(...axis)];
+    });
+    if (turning.length) {
+      for (const p of [0, 0.2, 0.4]) {
+        bus.emit('enter:progress', { p });
+        for (let k = 1; k < 30; k++) {
+          for (const [o, base, axis] of turning) o.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(axis, (k / 30) * Math.PI * 2));
+          root.updateMatrixWorld(true);
+          shoot();
+        }
+      }
+      for (const [o, base] of turning) o.quaternion.copy(base);
+      root.updateMatrixWorld(true);
     }
     bus.emit('enter:progress', { p: 0 });
     // The slide: the camera swings round the device, a little further than core/carousel.js goes
@@ -134,7 +152,7 @@ await server.close();
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(input);
-let [before, after] = [0, 0];
+let [before, after, drawn] = [0, 0, 0];
 for (const node of doc.getRoot().listNodes()) {
   const list = node.getMesh()?.listPrimitives() ?? [];
   list.forEach((prim, k) => {
@@ -147,8 +165,10 @@ for (const node of doc.getRoot().listNodes()) {
     const corner = Array.from({ length: n * 3 }, (_, i) => index.getScalar(i));
     const point = corner.map((v) => pos.getElement(v, []));
     const place = point.map((v) => v.map((x) => Math.round(x * 1e6)).join());
-    const seen = new Set();
-    for (let t = 0; t < n; t++) if (lists.some((l) => l[t])) for (let c = 0; c < 3; c++) seen.add(place[t * 3 + c]);
+    // From which side(s): 1 = front, 2 = back. Neighbours count as seen from the same side.
+    const side = Array.from({ length: n }, (_, t) => lists.reduce((a, l) => a | l[t], 0));
+    const seen = new Map();
+    for (let t = 0; t < n; t++) if (side[t]) for (let c = 0; c < 3; c++) seen.set(place[t * 3 + c], seen.get(place[t * 3 + c]) | side[t]);
     const keep = new Set();
     for (let t = 0; t < n; t++) if ([0, 1, 2].some((c) => seen.has(place[t * 3 + c]))) keep.add(t);
     for (let axis = 0; axis < 3; axis++) {
@@ -161,10 +181,33 @@ for (const node of doc.getRoot().listNodes()) {
     }
     before += n;
     after += keep.size;
-    const out = new (index.getArray().constructor)([...keep].sort((a, b) => a - b).flatMap((t) => corner.slice(t * 3, t * 3 + 3)));
-    prim.setIndices(doc.createAccessor().setType('SCALAR').setBuffer(index.getBuffer()).setArray(out));
+    // Drawn from one side only, which saves the graphics chip the insides. Triangles seen from behind are turned
+    // round, on vertices of their own with the opposite normal. Clear parts stay: both of their sides show.
+    const single = prim.getMaterial()?.getAlphaMode() !== 'BLEND';
+    const out = [];
+    const copies = new Map();
+    const copy = (v) => copies.get(v) ?? copies.set(v, pos.getCount() + copies.size).get(v);
+    for (const t of [...keep].sort((a, b) => a - b)) {
+      const [a, b, c] = corner.slice(t * 3, t * 3 + 3);
+      const from = !single ? 1 : side[t] || [0, 1, 2].reduce((m, k) => m | seen.get(place[t * 3 + k]), 0) || 1;
+      if (from & 1) out.push(a, b, c);
+      if (from & 2) out.push(copy(a), copy(c), copy(b));
+    }
+    if (copies.size) {
+      for (const name of prim.listSemantics()) {
+        const old = prim.getAttribute(name);
+        const width = old.getElementSize();
+        const values = new (old.getArray().constructor)((old.getCount() + copies.size) * width);
+        values.set(old.getArray());
+        for (const [v, to] of copies) for (let k = 0; k < width; k++) values[to * width + k] = old.getArray()[v * width + k] * (name === 'NORMAL' ? -1 : 1);
+        prim.setAttribute(name, old.clone().setArray(values));
+      }
+    }
+    prim.setIndices(doc.createAccessor().setType('SCALAR').setBuffer(index.getBuffer()).setArray(new Uint32Array(out)));
+    drawn += out.length / 3;
   });
 }
+for (const m of doc.getRoot().listMaterials()) if (m.getAlphaMode() !== 'BLEND') m.setDoubleSided(false);
 await io.write(output, doc);
-console.log(`${id}: kept ${after} of ${before} triangles`);
+console.log(`${id}: kept ${after} of ${before} triangles, ${drawn} single-sided`);
 process.exit(0);

@@ -54,6 +54,24 @@ function getAspect(camera, viewport) {
 }
 
 /**
+ * Bounding box of a device with its knobs and cranks as if never turned: turning one must not move the camera.
+ * @param {THREE.Object3D} root
+ */
+export function restingBox(root) {
+  const turned = [];
+  root.traverse((o) => {
+    const rest = o.userData.restQuaternion;
+    if (rest && !o.quaternion.equals(rest)) turned.push([o, o.quaternion.clone()]);
+  });
+  for (const [o] of turned) o.quaternion.copy(o.userData.restQuaternion);
+  root.updateWorldMatrix(true, true);
+  const box = new THREE.Box3().setFromObject(root);
+  for (const [o, now] of turned) o.quaternion.copy(now);
+  if (turned.length) root.updateWorldMatrix(true, true);
+  return box;
+}
+
+/**
  * Camera pose that frames a device's current bounding box from a given direction.
  * yaw 0 / pitch 0 looks straight at the front (+Z); pitch PI/2 looks straight down.
  * @param {THREE.Object3D} root
@@ -63,9 +81,7 @@ function getAspect(camera, viewport) {
  * @returns {{ position: THREE.Vector3, quaternion: THREE.Quaternion, target: THREE.Vector3 }}
  */
 export function homePose(root, camera, viewport, { yaw = 0, pitch = 0, zoom = 1 } = {}) {
-  root.updateWorldMatrix(true, true);
-
-  const box = new THREE.Box3().setFromObject(root);
+  const box = restingBox(root);
   const target = new THREE.Vector3();
   const half = new THREE.Vector3(0.1, 0.1, 0.1);
   if (!box.isEmpty()) {

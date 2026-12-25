@@ -345,6 +345,46 @@ async function run(name) {
         }
       }
 
+      if (kind === 'real' && (id === 'f1' || id === 'hasselblad')) {
+        // Knobs turn, and the screen says what the control does.
+        const used = await page.evaluate(async (dev) => {
+          const { app, bus } = window.__pw;
+          const names = dev === 'f1' ? ['knob_1', 'knob_2', 'knob_3'] : ['knob_focus'];
+          const image = () => app.getCurrent().instance.screen.mesh.material.map.image.toDataURL();
+          const res = [];
+          for (const n of names) {
+            const o = app.getRoot().getObjectByName(n);
+            const [q, before] = [o.quaternion.clone(), image()];
+            bus.emit('button:down', { device: dev, name: n });
+            await new Promise((r) => { setTimeout(r, 700); });
+            res.push(o.quaternion.angleTo(q) * 57.3, image() !== before);
+          }
+          return res;
+        }, id);
+        check(used.every((v) => v === true || (v > 20 && v < 40)), `${id} knobs turn and show on the screen (${used.map((v) => (v === true ? 'yes' : v && v.toFixed(0)))})`);
+      }
+      if (mobile && kind === 'real' && id === 'f1') {
+        // Fingers: a near miss still presses the small button, a swipe that starts on it does not.
+        const at = await page.evaluate(() => {
+          const { app, camera, THREE, bus } = window.__pw;
+          window.__taps = [];
+          bus.on('button:down', (d) => window.__taps.push(d.name));
+          const b = new THREE.Box3().setFromObject(app.getRoot().getObjectByName('btn_r3'), true);
+          const v = b.getCenter(new THREE.Vector3()).project(camera);
+          return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+        });
+        await page.touchscreen.tap(at[0] - 11, at[1]);
+        await page.waitForTimeout(200);
+        const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: at[1] }] });
+        await touch('touchStart', at[0]);
+        for (const d of [12, 24, 36]) { await touch('touchMove', at[0] - d); await page.waitForTimeout(16); }
+        await touch('touchMove', at[0] - 5);
+        await page.waitForTimeout(120);
+        await touch('touchEnd');
+        await still();
+        const taps = await page.evaluate(() => window.__taps);
+        check(taps.join() === 'btn_r3' && await current() === 'f1', `f1 near miss presses, a swipe from a button does not (${taps})`);
+      }
       for (const [i, p] of [0.3, 0.6, 0.85].entries()) {
         await scrollP(p);
         await shot(`${id}-${i + 1}-p${p * 100}`);
