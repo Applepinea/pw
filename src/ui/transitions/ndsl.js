@@ -3,13 +3,11 @@ import './ndsl.css';
 const LABELS = {
   zh: {
     brand: 'NINTENDO DS LITE',
-    badge: 'READY',
     slots: ['掌机记录', '开源汉化', '像素工具', '试玩笔记'],
     hint: '继续向下滚动进入内容',
   },
   en: {
     brand: 'NINTENDO DS LITE',
-    badge: 'READY',
     slots: ['Handhelds', 'Localization', 'Pixel Tools', 'Play Notes'],
     hint: 'Keep scrolling to view content',
   },
@@ -29,11 +27,12 @@ let slotTitleEl = null;
 let hintEl = null;
 let currentLang = 'zh';
 let selectedIndex = 0;
+let badge = 'READY';
 
 function renderText() {
   const dict = LABELS[currentLang] || LABELS.en;
   if (brandEl) brandEl.textContent = dict.brand;
-  if (badgeEl) badgeEl.textContent = dict.badge;
+  if (badgeEl) badgeEl.textContent = badge;
   if (slotTagEl) slotTagEl.textContent = `SLOT 0${selectedIndex + 1}`;
   if (slotTitleEl) slotTitleEl.textContent = dict.slots[selectedIndex] || dict.slots[0];
   if (hintEl) hintEl.textContent = dict.hint;
@@ -45,7 +44,8 @@ function applyProgress(t) {
 }
 
 export default {
-  mount(el, { lang = 'zh', t = 0, selected = 0 } = {}) {
+  mount(el, { lang = 'zh', t = 0, selected = 0, badge: initialBadge = 'READY' } = {}) {
+    badge = initialBadge;
     currentLang = lang === 'en' ? 'en' : 'zh';
     selectedIndex = Number.isInteger(selected) ? selected % 4 : 0;
     el.textContent = '';
@@ -89,11 +89,10 @@ export default {
     renderText();
   },
 
-  setState({ selected } = {}) {
-    if (Number.isInteger(selected)) {
-      selectedIndex = ((selected % 4) + 4) % 4;
-      renderText();
-    }
+  setState({ selected, badge: nextBadge } = {}) {
+    if (Number.isInteger(selected)) selectedIndex = ((selected % 4) + 4) % 4;
+    if (nextBadge) badge = nextBadge;
+    renderText();
   },
 
   unmount() {

@@ -148,7 +148,10 @@ function syncTransition(id, t) {
   }
   transitionEl.hidden = false;
   transitionEl.classList.add('is-active');
-  transitionEl.style.opacity = String(t);
+  // Plain background first, then the layer's content: the 3D screen is cropped differently from the layer,
+  // so a straight crossfade shows both texts at once.
+  transitionEl.style.opacity = String(Math.min(1, t * 2));
+  transitionEl.style.setProperty('--tr-content', String(Math.max(0, t * 2 - 1)));
   mountedTransition?.setProgress(t);
 }
 

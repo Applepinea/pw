@@ -162,7 +162,7 @@ export default {
     };
 
     function emitState() {
-      bus.emit('ndsl:state', { selected: state.selected });
+      bus.emit('ndsl:state', { selected: state.selected, badge: state.badge });
     }
 
     function redraw() {

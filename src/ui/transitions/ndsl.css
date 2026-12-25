@@ -6,7 +6,7 @@
   justify-content: center;
   background: #0f1c2e;
   color: #e8f1fa;
-  font-family: var(--font-mono);
+  font-family: ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace;
 }
 
 .ndsl-tr-frame {
@@ -55,6 +55,7 @@
   margin: 0;
   font-size: clamp(22px, 5.2vmin, 46px);
   color: #ffffff;
+  font-family: inherit;
   font-weight: 700;
   line-height: 1.15;
 }

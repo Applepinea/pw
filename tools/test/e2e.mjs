@@ -309,6 +309,46 @@ async function run(name) {
         check(back.every((v) => v[0] < 0.002), `ndsl camera tilts one way (${path.filter((_, k) => k % 5 === 0).map((v) => (v[0] * 57.3).toFixed(0))} deg)`);
         check(back.slice(10).every((v) => v[1] < 1e-4), 'ndsl camera only moves in once the lid is open');
       }
+      if (id === 'ndsl' && kind === 'real') {
+        // Open and still in full view: the buttons drive both screens.
+        await scrollP(0.5);
+        const tap = async (n) => {
+          const at = await page.evaluate((name) => {
+            const { app, camera, THREE, bus } = window.__pw;
+            window.__offS?.();
+            window.__offS = bus.on('ndsl:state', (d) => { window.__nds = d; });
+            const v = new THREE.Box3().setFromObject(app.getRoot().getObjectByName(name), true)
+              .getCenter(new THREE.Vector3()).project(camera);
+            return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+          }, n);
+          if (mobile) await page.touchscreen.tap(...at);
+          else await page.mouse.click(...at);
+          await page.waitForTimeout(150);
+          return page.evaluate(() => window.__nds);
+        };
+        const s1 = await tap('btn_dpad');
+        const s2 = await tap('btn_a');
+        check(s1?.selected === 1 && s2?.badge === 'OPEN', `ndsl buttons work with the lid open (${JSON.stringify([s1, s2])})`);
+        await shot('ndsl-open');
+        await scrollP(1);
+        const layer = () => page.evaluate(() => ['.ndsl-tr-tag', '.ndsl-tr-title', '.ndsl-tr-badge'].map((q) => document.querySelector(q)?.textContent));
+        const l1 = await layer();
+        await page.locator('#nav button', { hasText: 'EN' }).click();
+        const l2 = await layer();
+        await page.locator('#nav button', { hasText: 'EN' }).click();
+        check(l1[0] === 'SLOT 02' && l1[2] === 'OPEN' && l2[0] === 'SLOT 02' && l1[1] !== l2[1],
+          `ndsl transition shows what the screen showed, in the chosen language (${[...l1, l2[1]]})`);
+      }
+      // The 3D screen and the transition text must never show at the same time.
+      const mix = [];
+      for (const v of [0.93, 0.95, 0.97, 0.99]) {
+        mix.push(await page.evaluate((q) => {
+          window.__pw.bus.emit('enter:progress', { p: q });
+          const el = document.getElementById('transition');
+          return el.firstElementChild ? (1 - getComputedStyle(el).opacity) * getComputedStyle(el.firstElementChild).opacity : 0;
+        }, v));
+      }
+      check(mix.every((v) => v < 0.001), `${id} transition has no double image (${mix.map((v) => v.toFixed(2))})`);
       await scrollP(1);
       const cover = await page.evaluate(() => {
         const { app, camera, THREE } = window.__pw;

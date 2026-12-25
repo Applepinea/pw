@@ -286,7 +286,11 @@ button:focus-visible {
   pointer-events: none;
   opacity: 0;
   background: var(--bg);
-  transition: opacity var(--dur-mid) var(--ease);
+}
+
+/* Set in main.js. Follows the scroll directly: easing here would bring the two texts back on top of each other. */
+#transition > * {
+  opacity: var(--tr-content, 1);
 }
 
 #transition[hidden] {

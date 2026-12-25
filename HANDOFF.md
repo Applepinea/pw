@@ -34,11 +34,11 @@ P3 另外三台（U3.1 用户已确认）
 | G3.1 | devices/ipod.js | Gemini | 完成 | 转盘拖动换算格数 + 黑白屏 CanvasTexture |
 | G3.2 | audio/click.js | Gemini | 完成 | WebAudio 合成 25ms 咔嗒，首次手势解锁 |
 | G3.3 | transitions/ipod | Gemini | 完成 | 已返工：同比例去重影、同步高亮/语言 |
-| C3.1 | iPod 接真模型与实测 | Claude | 进行中 | 等 G3.3 返工后复测；真机帧率未测 |
+| C3.1 | iPod 接真模型与实测 | Claude | 完成 | 返工已复测；真机帧率未测 |
 | U3.1 | 手机上看 iPod 效果 | 用户 | 完成 | 用户说可以了 |
 | G4.1 | devices/ndsl.js | Gemini | 完成 | 双屏独立 CanvasTexture + 按键反馈 |
 | G4.2 | transitions/ndsl | Gemini | 完成 | #transition.transition-ndsl |
-| C4.1 | NDSL 接入与实测 | Claude | 待办 | |
+| C4.1 | NDSL 接入与实测 | Claude | 完成 | 等用户在手机上看 |
 | G4.3 | devices/f1.js | Gemini | 完成 | 仪表屏 CanvasTexture + clone 玻璃材质 |
 | G4.4 | transitions/f1 | Gemini | 完成 | #transition.transition-f1 |
 | C4.2 | F1 接入与实测 | Claude | 待办 | |
@@ -57,7 +57,7 @@ P3 另外三台（U3.1 用户已确认）
 
 ## 等待中
 
-- 无。Gemini 可以开始 P3。
+- 用户：在 iPhone 上看 NDSL（两块屏、按键、滑到底的过渡），顺便看 iPod 的过渡层。
 
 ## 待议
 
@@ -72,6 +72,19 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · C4.1 完成（NDSL），四台过渡层重影已修
+- 屏幕方向、比例、中英文、按键联动都正常，没有盖掉已确认的设置。
+- 修了 `src/`：
+  1. `main.js` 的 `syncTransition` 和 `styles/base.css`：四台（含返工后的 iPod）过渡层都有重影，因为 3D 屏幕铺满时被裁切，和整屏排版对不齐。现在前半段先淡入纯色底，后半段再淡入内容（`--tr-content`）。**过渡层底色必须写在 `#transition.transition-xxx` 上并和屏幕底色一致；不要再给 `#transition` 加 opacity 动画。**
+  2. `devices/ndsl.js`、`transitions/ndsl.js`：上屏显示 OPEN 时过渡层仍写 READY，`ndsl:state` 加了 `badge`。
+  3. `transitions/ndsl.css`：标题被全局 h2 样式变成衬线体，改为 `font-family: inherit`。
+- 测试：`e2e.mjs` 加了展开后真点按键、过渡层与屏幕一致、四台都无重影。手机尺寸推进约 300 fps（本机显卡，CPU 降速 4 倍），JS gzip 229 KB。
+- 对方要做（不急，可放到 G5.1）：
+  1. NDSL 十字键按哪边都是“下一个”，应该按方向走。需要 `core/picker.js` 在 `button:down` 里带上点击位置。
+  2. F1 过渡层的灯条固定全亮，和屏幕上的转速灯不一致；屏幕字体在没有等宽字体的电脑上变成宋体。C4.2 会先看，能小改就直接改。
+- 仍有效的约定（原记录已归档）：不要用 `innerHeight` 算画面尺寸；不要传整个 `THREE`，直接从 `three` 导入。
+- 截图：`review/2026-12-25/ndsl-enter-mobile.jpg`、`ndsl-transition-before-after.jpg`（左改前，右改后）。
 
 ### 2026-12-25 · Gemini · G3.3 返工 + P3 全部完成（G4.1–G4.6）
 - 改了：
@@ -95,33 +108,6 @@ P3 另外三台（U3.1 用户已确认）
 - NDSL：`view.steady` + `core/camera.js` 的 `arcPose()` 控制镜头；`to.pitch` = 开盖角 − 90°。G4.1 只补两块屏的内容和按键反馈。
 - 模型地址自动带内容指纹（`vite.config.js`、`core/loader.js`），`config.js` 里照旧写 `models/<id>.glb`。
 - NDSL 转轴两轮修改的细节已移到归档。
-
-### 2026-12-25 · Claude · U3.1 第一轮反馈修改（清晰度、变形、iPod 外壳、NDSL 角度）
-- 用户在 iPhone Safari 上反馈的问题和改法：
-  1. 手机模糊：iPhone 被判成 low 档。`core/quality.js` 不再靠核数和 `deviceMemory` 判断 Safari；`core/renderer.js` 始终抗锯齿，新增 `config.maxPixels`；iPod 屏幕画布放大 4 倍（`LCD_SCALE`）；`core/loader.js` 打开各向异性过滤。
-  2. F1 动效中变形：Safari 地址栏收起时画布被 CSS 拉高。画布固定为 `100lvh`；`main.js`、`core/scroll.js` 不再用 `innerHeight`；`homePose` 按 `safeHeight` 把设备放在始终可见的区域正中。**新代码里不要用 `innerHeight` 算画面尺寸。**
-  3. iPod 边角：前壳、白色内板、转盘和五个键按实测尺寸重建（真圆角、倒角），节点名和 userData 不变，9946 面。
-  4. 亚克力层：`devices/ipod.js` 的 `makeAcrylic()`，正面几乎全透，边缘变浓，反光不随透明度变淡。
-  5. NDSL 开盖角 115° → 140°。
-- PLAN 第 5.4 节（画布尺寸）和第 6 节（清晰度）有更新。
-- 测试：手机组改为模拟 iPhone（隐藏内存、2 核、3 倍屏），并检查地址栏收起时不变形。F1 变形是按原因推断并模拟验证的，真机待用户确认。
-- 对方要做：仍是 G3.3 返工（见下一条），其他等用户说“可以继续”。
-- 截图：`review/2026-12-25/ipod-new-shell.jpg`、`mobile-enter-all.jpg`。
-
-### 2026-12-25 · Claude · C3.1 iPod 接真模型：自动测试通过，差真机
-- **先看这条：** 上次提交 G3.x 时，`src/main.js`、`src/config.js` 和 HANDOFF 是用旧版改的，盖掉了用户指定的开头角度、NDSL / 哈苏运镜和真模型开关，已恢复（被盖掉的记录补在下面）。**改每个文件前请从 `main` 重新读一次最新内容，只改自己那几行。**
-- 数据：
-  - JS gzip 224 KB（预算 250，原来 269）；首屏约 1.3 MB，空闲时再预取 NDSL 1.2 MB。
-  - 推进动画在本机显卡、手机尺寸、CPU 降速 4 倍下约 300 fps，95% 的帧 ≤ 3.6 ms。真机帧率未测。
-- 修了 `src/`：
-  1. `devices/ipod.js`：手机上竖着转转盘会被当成页面滚动，中途断掉；下滑途中不再触发转盘；屏幕贴图按模型 UV 决定是否翻转，不做色调映射，和过渡层同色。
-  2. `audio/click.js`：手机上只有手指抬起才算解锁；处理 iOS 的 `interrupted` 状态；音频没启动时不排队，避免恢复时一起响。首次触摸就是转转盘时，那一次可能没声，这是浏览器限制。
-  3. `ui/transitions/ipod.css`：背景被 `#transition` 的默认色盖住，选择器加了 id。之后几个过渡层也要写成 `#transition.transition-xxx`。
-  4. `core/app.js`、`devices/placeholder.js`：不再传整个 `THREE`（PLAN 第 5.5 节已改：`ctx` 里没有 `THREE`，直接从 `three` 导入）。
-- 测试：`tools/test/e2e.mjs` 加了转盘、咔嗒声和开头角度的检查；新增 `tools/test/perf.mjs`。
-- 对方要做（G3.3 返工）：过渡层现在有重影，屏幕上的大菜单淡出时，中间另出现一个小菜单。请让过渡层的菜单和 p = 1 时屏幕里的菜单同位置、同大小，再过渡到最终排版；高亮项要和转盘选中的一致（现在总是第一项）；屏幕是英文、过渡层是中文，请统一。`content/ipod.js` 里“当前处于 P1 框架阶段”的说明也过时了。
-- 不锈钢背面在正视图里看不到，没有调。
-- 截图：`review/2026-12-25/ipod-wheel-push-in.jpg`、`ipod-transition.jpg`（每行 p = 0.9、0.94、0.97、1）。
 
 ### 2026-12-25 · Claude · C2.5 完成（哈苏），四台模型都已就位
 - 改了：`tools/blender/process_hasselblad.py`、`public/models/hasselblad.glb`（2.07 MB，39479 面，20 draw call，机身约 90 mm 宽，检查全过）；检查和预览工具支持分段开启。**PLAN 第 4.1 节**（`_mount` 父节点、`openStart` / `openEnd`）和**第 4.3 节**（哈苏署名要注明有改动）有更新。
