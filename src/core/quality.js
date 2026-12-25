@@ -10,14 +10,11 @@ export function detectQuality() {
   }
   const mem = /** @type {any} */ (navigator).deviceMemory;
   const cores = navigator.hardwareConcurrency;
-  const touch = navigator.maxTouchPoints > 0;
-  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 500;
 
-  if (typeof mem === 'number' && mem <= 4) return 'low';
+  // Safari reports no deviceMemory and too few cores, so neither says anything about an iPhone.
+  if (typeof mem !== 'number') return 'high';
+  if (mem <= 4) return 'low';
   if (typeof cores === 'number' && cores <= 4) return 'low';
-  if (touch && smallScreen && (window.devicePixelRatio || 1) >= 2 && !mem) {
-    return 'low';
-  }
   return 'high';
 }
 

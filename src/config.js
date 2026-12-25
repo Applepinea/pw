@@ -30,7 +30,8 @@ export const config = {
   swipeThresholdPx: 48,
   wheelThresholdPx: 60,
   switchLockProgress: 0.02,
-  maxDpr: { high: 2, low: 1.5 },
+  maxDpr: { high: 3, low: 2 },
+  maxPixels: { high: 8e6, low: 2e6 }, // keeps 4K screens and slow phones affordable
   bg: {
     light: 0xf2f2f0,
     dark: 0x121214,

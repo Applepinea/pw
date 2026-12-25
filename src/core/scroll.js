@@ -49,12 +49,13 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
 
   /** Scroll distance that takes p from 0 to 1. Always reachable, however short the content is. */
   function getEnterDistance() {
+    const enterVh = Number(config?.enterScrollVh) || 180;
     if (spacerEl) {
       const h = spacerEl.getBoundingClientRect().height || spacerEl.offsetHeight;
-      const distance = h - (window.innerHeight || 0);
-      if (distance > 0) return distance;
+      // Share of the spacer, not innerHeight: that one jumps when a phone's address bar slides away.
+      if (h > 0) return (h * enterVh) / (enterVh + 100);
     }
-    const vh = Number(config?.enterScrollVh) || 180;
+    const vh = enterVh;
     const innerH = typeof window !== 'undefined' ? window.innerHeight || 1 : 1;
     return (vh * innerH) / 100;
   }

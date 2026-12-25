@@ -58,7 +58,7 @@ function getAspect(camera, viewport) {
  * yaw 0 / pitch 0 looks straight at the front (+Z); pitch PI/2 looks straight down.
  * @param {THREE.Object3D} root
  * @param {THREE.PerspectiveCamera} camera
- * @param {{ width?: number, height?: number }} [viewport]
+ * @param {{ width?: number, height?: number, safeHeight?: number }} [viewport]
  * @param {{ yaw?: number, pitch?: number, zoom?: number }} [view]
  * @returns {{ position: THREE.Vector3, quaternion: THREE.Quaternion, target: THREE.Vector3 }}
  */
@@ -85,11 +85,14 @@ export function homePose(root, camera, viewport, { yaw = 0, pitch = 0, zoom = 1 
     const axis = new THREE.Vector3(x, y, z).applyQuaternion(quaternion);
     return Math.abs(axis.x) * half.x + Math.abs(axis.y) * half.y + Math.abs(axis.z) * half.z;
   };
-  const distV = extent(0, 1, 0) / (fill * tanHalfV);
+  const safe = (viewport?.safeHeight ?? 1) / (viewport?.safeHeight ? viewport.height : 1);
+  const distV = extent(0, 1, 0) / (fill * safe * tanHalfV);
   const distH = extent(1, 0, 0) / (fill * tanHalfH);
   const dist = Math.max(distV, distH, 0.02) + extent(0, 0, 1);
 
-  const position = new THREE.Vector3(0, 0, dist).applyQuaternion(quaternion).add(target);
+  // Centre it in the part the browser bars never cover.
+  const drop = (1 - safe) * tanHalfV * dist;
+  const position = new THREE.Vector3(0, -drop, dist).applyQuaternion(quaternion).add(target);
   return { position, quaternion, target };
 }
 

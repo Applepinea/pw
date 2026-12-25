@@ -172,7 +172,7 @@ export const config = {
 
 ### 5.4 核心模块
 
-- `renderer.js`：`createRenderer({ canvas, quality, bus })` → `{ renderer, scene, camera, requestRender(), addTicker(fn) → remove() }`。只有 `requestRender()` 或有 ticker 时才渲染一帧，画面不动不渲染。
+- `renderer.js`：`createRenderer({ canvas, quality, bus })` → `{ renderer, scene, camera, requestRender(), addTicker(fn) → remove() }`。只有 `requestRender()` 或有 ticker 时才渲染一帧，画面不动不渲染。画布高度固定为 `100lvh`，尺寸读 `canvas.clientWidth/Height`，不要用 `innerHeight`（手机地址栏收起时会变，画面会被拉伸）。
 - `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
 - `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
@@ -236,7 +236,8 @@ export default {
 | 贴图 | 主贴图最大 2048，其余 1024；每台 draw call ≤ 40 |
 | 首屏（iPod + JS + CSS） | ≤ 5 MB，目标 3 MB；JS gzip 后 ≤ 250 KB |
 | 帧率（iPhone 11 档） | 首页稳定 60 fps，推进动画 ≥ 50 fps |
-| low 档 | DPR 上限 1.5，关闭清漆层等昂贵材质特性 |
+| 清晰度 | high 档 DPR 上限 3、800 万像素；两档都开抗锯齿。iPhone 一律算 high |
+| low 档 | DPR 上限 2、200 万像素，关闭清漆层等昂贵材质特性 |
 
 超预算由 Claude 先压模型和贴图；还不够再在 HANDOFF 里和用户商量放宽。
 

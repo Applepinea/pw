@@ -57,11 +57,15 @@ const press = createPress({
   durationMs: config.pressDurationMs,
 });
 
+const safeProbe = document.createElement('div');
+safeProbe.className = 'safe-probe';
+document.body.append(safeProbe);
+
 function getViewport() {
-  return {
-    width: Math.max(window.innerWidth || 1, 1),
-    height: Math.max(window.innerHeight || 1, 1),
-  };
+  const width = Math.max(canvas.clientWidth || window.innerWidth || 1, 1);
+  const height = Math.max(canvas.clientHeight || window.innerHeight || 1, 1);
+  // The canvas also reaches behind the phone's browser bars; safeHeight is the part that always shows.
+  return { width, height, safeHeight: Math.min(safeProbe.offsetHeight || height, height) };
 }
 
 /** Camera pose around the device at progress p, before the push-in into the screen. */

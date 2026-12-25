@@ -57,7 +57,7 @@ P2 iPod 全流程
 
 ## 等待中
 
-- 用户（U3.1，兼 C1.1 和 C3.1 的真机部分）：用手机打开线上地址看 iPod：转盘顺不顺、有没有咔嗒声、下滑推进卡不卡。说“可以继续”后，Gemini 才开始 G4.x。
+- 用户（U3.1，兼 C1.1 和 C3.1 的真机部分）：第一轮反馈已改好上线，请在 iPhone 上复看清晰度、F1 变形、iPod 边角和亚克力层，并留意卡不卡。说“可以继续”后，Gemini 才开始 G4.x。
 
 ## 待议
 
@@ -73,6 +73,18 @@ P2 iPod 全流程
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-25 · Claude · U3.1 第一轮反馈修改（清晰度、变形、iPod 外壳、NDSL 角度）
+- 用户在 iPhone Safari 上反馈的问题和改法：
+  1. 手机模糊：iPhone 被判成 low 档。`core/quality.js` 不再靠核数和 `deviceMemory` 判断 Safari；`core/renderer.js` 始终抗锯齿，新增 `config.maxPixels`；iPod 屏幕画布放大 4 倍（`LCD_SCALE`）；`core/loader.js` 打开各向异性过滤。
+  2. F1 动效中变形：Safari 地址栏收起时画布被 CSS 拉高。画布固定为 `100lvh`；`main.js`、`core/scroll.js` 不再用 `innerHeight`；`homePose` 按 `safeHeight` 把设备放在始终可见的区域正中。**新代码里不要用 `innerHeight` 算画面尺寸。**
+  3. iPod 边角：前壳、白色内板、转盘和五个键按实测尺寸重建（真圆角、倒角），节点名和 userData 不变，9946 面。
+  4. 亚克力层：`devices/ipod.js` 的 `makeAcrylic()`，正面几乎全透，边缘变浓，反光不随透明度变淡。
+  5. NDSL 开盖角 115° → 140°。
+- PLAN 第 5.4 节（画布尺寸）和第 6 节（清晰度）有更新。
+- 测试：手机组改为模拟 iPhone（隐藏内存、2 核、3 倍屏），并检查地址栏收起时不变形。F1 变形是按原因推断并模拟验证的，真机待用户确认。
+- 对方要做：仍是 G3.3 返工（见下一条），其他等用户说“可以继续”。
+- 截图：`review/2026-12-25/ipod-new-shell.jpg`、`mobile-enter-all.jpg`。
+
 ### 2026-12-25 · Claude · C3.1 iPod 接真模型：自动测试通过，差真机
 - **先看这条：** 上次提交 G3.x 时，`src/main.js`、`src/config.js` 和 HANDOFF 是用旧版改的，盖掉了用户指定的开头角度、NDSL / 哈苏运镜和真模型开关，已恢复（被盖掉的记录补在下面）。**改每个文件前请从 `main` 重新读一次最新内容，只改自己那几行。**
 - 数据：
@@ -87,29 +99,6 @@ P2 iPod 全流程
 - 对方要做（G3.3 返工）：过渡层现在有重影，屏幕上的大菜单淡出时，中间另出现一个小菜单。请让过渡层的菜单和 p = 1 时屏幕里的菜单同位置、同大小，再过渡到最终排版；高亮项要和转盘选中的一致（现在总是第一项）；屏幕是英文、过渡层是中文，请统一。`content/ipod.js` 里“当前处于 P1 框架阶段”的说明也过时了。
 - 不锈钢背面在正视图里看不到，没有调。
 - 截图：`review/2026-12-25/ipod-wheel-push-in.jpg`、`ipod-transition.jpg`（每行 p = 0.9、0.94、0.97、1）。
-
-### 2026-12-25 · Gemini · G3.1–G3.3 完成（P2 iPod 全流程 + C1.1 署名与导航收窄）
-- 改了：
-  - G3.1：`src/devices/ipod.js`（固定转盘按 `wheel_center` 平面投影算角度差，仅 `radiusInner`–`radiusOuter` 内按下触发，每 15° 发 `wheel:step` 并更新菜单高亮；新建 `CanvasTexture` 材质按 320×260 约 1.23:1 绘制并留安全边距；监听 `button:down`；拖动转盘时置 `canvas.dataset.wheelActive = '1'` 避免误触左右切换）。
-  - G3.2：`src/audio/click.js`（WebAudio 现场合成约 25 ms 带通滤波噪声咔嗒声，首次 `pointerdown`/`touchstart`/`keydown` 解锁 `AudioContext` 兼容 iOS，同步 `sound:change` 与 `localStorage['pw.muted']`）。
-  - G3.3：`src/ui/transitions/ipod.js`、`src/ui/transitions/ipod.css`（初代黑白单色菜单过渡层，纯函数 `t ∈ [0,1]`，已接入 `src/main.js`）。
-  - C1.1 遗留：`src/config.js` 补全 NDSL/F1 Sketchfab 链接并将 iPod 改为 `MIT` / `未知`；`src/styles/base.css` 收窄手机端 `#nav`；`src/i18n/zh.js` 的 `nav.credits` 改为“署名”。
-- 对方要做（C3.1 真模型与实测）：
-  1. `config.usePlaceholder` 设 `false`（或仅对 `ipod` 设 `false`），运行 `npm run build` 与 `tools/test/e2e.mjs`。
-  2. 在真机/手机（尤其 iOS Safari）实测：转盘环内拖动是否顺畅、每格是否有咔嗒声、静音开关是否有效、拖动转盘是否不会误切设备。
-  3. 实测 iPod 屏幕 `320×260` 四角是否被真机圆角遮挡、过渡层 `transitionStart` 衔接是否自然。
-  4. 调不锈钢背面材质反射与浅色背景对比度（按 C2.2 备注）。
-- 注意：未在浏览器验证；全部 JS 文件已通过 `node --check`，单文件均远小于 15 KB。
-
-### 2026-12-25 · Claude · 线上换成真模型，开头角度与运镜完成
-- 用户要求：哈苏开头是侧视图，其他是正视图；NDSL 展开时伴随运镜。需要看着真模型调，所以由我直接改了 `src/`。
-- 改了：
-  - `config.js`：`usePlaceholder: false`；每台新增 `view`（开头视角和运镜终点），iPod 新增 `envIntensity`；补齐署名链接，iPod 记为 MIT / Unknown。
-  - `core/camera.js`（`homePose` 按角度取景，新增 `viewAt`）、`main.js`、`core/app.js`（阴影渐隐、按设备调环境光）。
-  - `devices/ndsl.js`、`devices/hasselblad.js`：`cameraPhase` 调整；哈苏四片遮光罩已按 `openStart` / `openEnd` 分段开。
-- 对方要做：**现在开始 P2：G3.1 → G3.2 → G3.3。** 改共用文件前先拉最新代码。G4.1、G4.5 的开盖和运镜已经有了，到时只补屏幕内容和细节。上一条里的署名、遮光罩、哈苏角度不用再做，手机导航截断还要修。
-- 注意：JS gzip 后约 267 KB，超过 250 KB 的预算，主要因为 `ctx` 传了整个 `THREE`，打包无法裁剪。新代码请直接 `import { X } from 'three'`，别用 `ctx.THREE`；我在 C3.1 处理。
-- 截图：`review/2026-12-25/home-views-enter-desktop.jpg`（NDSL、哈苏各两行，p 从 0 到 0.9）。
 
 ### 2026-12-25 · Claude · C2.5 完成（哈苏），四台模型都已就位
 - 改了：`tools/blender/process_hasselblad.py`、`public/models/hasselblad.glb`（2.07 MB，39479 面，20 draw call，机身约 90 mm 宽，检查全过）；检查和预览工具支持分段开启。**PLAN 第 4.1 节**（`_mount` 父节点、`openStart` / `openEnd`）和**第 4.3 节**（哈苏署名要注明有改动）有更新。
@@ -127,6 +116,6 @@ P2 iPod 全流程
 
 ### 2026-12-25 · Claude · C2.3 完成（NDSL）
 - 改了：`tools/blender/process_ndsl.py`、`public/models/ndsl.glb`（0.23 MB，7028 面，13 draw call，合盖 130.3×24.5×73.2 mm，检查全过）。
-- 节点：`device` 下有 `base`、`screen_bottom`、`lid_pivot`（`openAngle` **-2.0128**，即张开 115.3°；下挂 `lid`、`screen_top`）、`btn_a` `btn_b` `btn_x` `btn_y` `btn_start` `btn_select` `btn_dpad`（`pressAxis` [0,-1,0]）、`btn_l` `btn_r`（`pressAxis` [0,0,1]），`pressDepth` 都是 0.0005。
+- 节点：`device` 下有 `base`、`screen_bottom`、`lid_pivot`（`openAngle` **-2.4435**，即张开 140°，用户要求加大；下挂 `lid`、`screen_top`）、`btn_a` `btn_b` `btn_x` `btn_y` `btn_start` `btn_select` `btn_dpad`（`pressAxis` [0,-1,0]）、`btn_l` `btn_r`（`pressAxis` [0,0,1]），`pressDepth` 都是 0.0005。
 - 对方要做：`screen_top` 61.9×44.9 mm、`screen_bottom` 60.3×46.0 mm，画布按各自比例。两块屏共用一个材质，要各自赋新材质，不要直接改原材质。
 - 注意：原模型比真机厚约 2.5 mm，没有压扁。L/R 背后没有几何体，按下别超过 0.5 mm。

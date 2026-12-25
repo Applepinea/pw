@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Matrix4, MeshBasicMaterial, Plane, Quaternion, Raycaster, SRGBColorSpace, Vector2, Vector3,
+  CanvasTexture, DoubleSide, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Plane, Quaternion, Raycaster, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 
 /**
@@ -11,6 +11,7 @@ import {
 const MENU_ITEMS = ['Music', 'Projects', 'Notes', 'About', 'Settings'];
 const SCREEN_W = 320;
 const SCREEN_H = 260;
+const LCD_SCALE = 4; // the screen ends up filling the whole view
 
 /**
  * Normalize angle difference into (-PI, PI].
@@ -90,6 +91,31 @@ function drawLcd(ctx2d, state) {
   });
 }
 
+/**
+ * Clear acrylic without a transmission pass: almost invisible seen straight on, denser towards the rounded
+ * edges, and reflections stay at full strength instead of fading with the opacity.
+ * material.opacity (0..1) fades the whole layer.
+ * @param {import('three').Mesh} mesh
+ */
+function makeAcrylic(mesh) {
+  mesh.material?.dispose();
+  const mat = new MeshStandardMaterial({
+    color: 0xb4bcc4, roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1.5,
+    side: DoubleSide, // the inside of the side walls is what you see through the clear rim
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float edge = pow(1.0 - saturate(abs(dot(normalize(normal), normalize(vViewPosition)))), 1.5);
+      float body = 0.02 + 0.5 * edge;
+      vec3 shine = totalSpecular;
+      float a = clamp(body + max(shine.r, max(shine.g, shine.b)) * 0.8, 0.0, 1.0);
+      outgoingLight = (totalDiffuse * body + shine) / max(a, 0.001);
+      diffuseColor.a = a * opacity;
+      #include <opaque_fragment>`);
+  };
+  mesh.material = mat;
+}
+
 /** @type {import('./registry.js').DeviceDef} */
 export default {
   id: 'ipod',
@@ -99,7 +125,8 @@ export default {
   setup(root, ctx) {
     const { camera, bus, config, requestRender } = ctx;
     const glass = root.getObjectByName('front_glass');
-    const baseOpacity = glass?.material?.opacity ?? 0.12;
+    if (glass?.isMesh) makeAcrylic(glass);
+    const baseOpacity = glass?.material?.opacity ?? 1;
 
     const wheelCenter = root.getObjectByName('wheel_center');
     const radiusInner = Number(wheelCenter?.userData?.radiusInner) || 0.0077;
@@ -110,9 +137,10 @@ export default {
     // Assign a dedicated CanvasTexture material so we never mutate shared GLB materials
     const screenNode = root.getObjectByName('screen');
     const lcdCanvas = document.createElement('canvas');
-    lcdCanvas.width = SCREEN_W;
-    lcdCanvas.height = SCREEN_H;
+    lcdCanvas.width = SCREEN_W * LCD_SCALE;
+    lcdCanvas.height = SCREEN_H * LCD_SCALE;
     const lcdCtx = lcdCanvas.getContext('2d');
+    lcdCtx?.scale(LCD_SCALE, LCD_SCALE);
     const screenTex = new CanvasTexture(lcdCanvas);
     screenTex.colorSpace = SRGBColorSpace;
     screenTex.anisotropy = 4;

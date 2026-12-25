@@ -13,6 +13,7 @@ import numpy as np  # noqa: E402
 SCALE = 0.98 * 0.133 / 13.4
 SEAM = 0.02            # gap between closed lid rim and base, source units (0.2 mm)
 PRESS = 0.0005
+OPEN_DEG = 140
 LIFT = 0.0001          # screens sit this far above the removed faces, clear of the coplanar frame (m)
 
 src, out = script_args()
@@ -189,7 +190,8 @@ for name, o in buttons.items():
     button(o, name, (0, -1, 0) if name in ('btn_l', 'btn_r') else (0, 0, -1), PRESS)
 
 pivot = empty('lid_pivot', hinge)
-pivot['openAngle'] = round(open_angle, 5)
+# The source is posed at 115 degrees; the site opens it wider, closer to the real console's second click stop.
+pivot['openAngle'] = -round(math.radians(OPEN_DEG), 5)
 set_origin(lid, hinge)
 set_parent(lid, pivot)
 set_parent(top, pivot)

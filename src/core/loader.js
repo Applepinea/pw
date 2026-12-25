@@ -46,6 +46,11 @@ export function loadModel(url, onProgress, renderer) {
           reject(new Error(`[loader] no scene in ${url}`));
           return;
         }
+        // Keeps labels sharp on surfaces seen at an angle.
+        const anisotropy = Math.min(renderer?.capabilities.getMaxAnisotropy() ?? 1, 8);
+        root.traverse((o) => {
+          for (const v of Object.values(o.material || {})) if (v?.isTexture) v.anisotropy = anisotropy;
+        });
         resolve(root);
       },
       (event) => {

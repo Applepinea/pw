@@ -42,9 +42,14 @@ async function run(name) {
   let failed = 0;
   const check = (ok, msg) => { if (!ok) failed++; out.push(`${ok ? 'ok   ' : 'FAIL '} ${msg}`); };
   const context = await browser.newContext(mobile
-    ? { viewport: { width: 414, height: 896 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' }
+    ? { viewport: { width: 414, height: 896 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'zh-CN' }
     : { viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
   const page = await context.newPage();
+  // Phones are tested as an iPhone, which hides its memory and most cores.
+  if (mobile) await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => undefined });
+    Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 2 });
+  });
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     window.__clicks = 0;
@@ -144,6 +149,41 @@ async function run(name) {
     const f0 = await frames();
     await page.waitForTimeout(700);
     check((await frames()) - f0 === 0, `idle page renders no frames (${(await frames()) - f0})`);
+
+    if (mobile) {
+      const dpr = await page.evaluate(() => {
+        const { renderer } = window.__pw.rendererCtx;
+        return [renderer.getPixelRatio(), renderer.getContext().getContextAttributes().antialias];
+      });
+      check(dpr[0] === 3 && dpr[1], `phone renders at full resolution, antialiased (${dpr})`);
+      // Safari's address bar: innerHeight changes while scrolling, the canvas must keep its shape and the view.
+      await goto('f1');
+      const bar = await page.evaluate(async () => {
+        const { app, camera, THREE } = window.__pw;
+        const el = document.getElementById('scene');
+        const state = () => [el.width / el.height, el.clientWidth / el.clientHeight, camera.aspect, camera.position.z];
+        const full = innerHeight;
+        const frame = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+        const a = state();
+        const own = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+        Object.defineProperty(window, 'innerHeight', { value: full - 110, configurable: true });
+        document.querySelector('.safe-probe').style.height = `${full - 110}px`;
+        dispatchEvent(new Event('resize'));
+        await frame();
+        const b = state();
+        const mid = new THREE.Box3().setFromObject(app.getRoot(), true).getCenter(new THREE.Vector3()).project(camera);
+        const y = (1 - mid.y) / 2 * full;
+        Object.defineProperty(window, 'innerHeight', own);
+        document.querySelector('.safe-probe').style.height = '';
+        dispatchEvent(new Event('resize'));
+        await frame();
+        return { a, b, y, want: (full - 110) / 2 };
+      });
+      check(Math.abs(bar.b[0] - bar.b[1]) < 0.002 && Math.abs(bar.b[2] - bar.b[1]) < 0.002 && Math.abs(bar.a[0] - bar.b[0]) < 0.002,
+        `address bar does not stretch the picture (${bar.b.slice(0, 3).map((v) => v.toFixed(4))})`);
+      check(Math.abs(bar.y - bar.want) < 6, `device is centred in the part always visible (${bar.y.toFixed(0)} of ${bar.want})`);
+      await goto('ipod');
+    }
 
     // Switching
     if (mobile) {

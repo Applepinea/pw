@@ -12,10 +12,11 @@ import { config } from '../config.js';
  * }} opts
  */
 export function createRenderer({ canvas, quality, bus }) {
-  const maxDpr = config.maxDpr?.[quality] ?? (quality === 'high' ? 2 : 1.5);
+  const maxDpr = config.maxDpr?.[quality] ?? (quality === 'high' ? 3 : 2);
+  const maxPixels = config.maxPixels?.[quality] ?? (quality === 'high' ? 8e6 : 2e6);
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: quality === 'high',
+    antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   });
@@ -105,9 +106,10 @@ export function createRenderer({ canvas, quality, bus }) {
 
   function resize() {
     if (disposed) return;
-    const w = Math.max(window.innerWidth || 1, 1);
-    const h = Math.max(window.innerHeight || 1, 1);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    // The CSS size, not innerHeight: on phones that one changes while the address bar slides away.
+    const w = Math.max(canvas.clientWidth || window.innerWidth || 1, 1);
+    const h = Math.max(canvas.clientHeight || window.innerHeight || 1, 1);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h))));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

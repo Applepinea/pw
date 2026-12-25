@@ -115,12 +115,24 @@ button:focus-visible {
 /* Full-bleed WebGL stage */
 #scene {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  /* Constant height: with 100% Safari stretches the picture while its address bar slides away. */
+  height: 100vh;
+  height: 100lvh;
   display: block;
   z-index: 0;
   background-color: var(--bg);
+}
+
+/* Measures the height left with the browser bars showing */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  width: 0;
+  height: 100vh;
+  height: 100svh;
+  visibility: hidden;
 }
 
 /* Compact persistent floating navigation bar */
