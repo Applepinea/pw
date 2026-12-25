@@ -33,17 +33,17 @@ P3 另外三台（U3.1 用户已确认）
 | C2.5 | 处理哈苏 | Claude | 完成 | |
 | G3.1 | devices/ipod.js | Gemini | 完成 | 转盘拖动换算格数 + 黑白屏 CanvasTexture |
 | G3.2 | audio/click.js | Gemini | 完成 | WebAudio 合成 25ms 咔嗒，首次手势解锁 |
-| G3.3 | transitions/ipod | Gemini | 待办 | 返工：重影、高亮项、语言，见记录 |
+| G3.3 | transitions/ipod | Gemini | 完成 | 已返工：同比例去重影、同步高亮/语言 |
 | C3.1 | iPod 接真模型与实测 | Claude | 进行中 | 等 G3.3 返工后复测；真机帧率未测 |
 | U3.1 | 手机上看 iPod 效果 | 用户 | 完成 | 用户说可以了 |
-| G4.1 | devices/ndsl.js | Gemini | 待办 | |
-| G4.2 | transitions/ndsl | Gemini | 待办 | |
+| G4.1 | devices/ndsl.js | Gemini | 完成 | 双屏独立 CanvasTexture + 按键反馈 |
+| G4.2 | transitions/ndsl | Gemini | 完成 | #transition.transition-ndsl |
 | C4.1 | NDSL 接入与实测 | Claude | 待办 | |
-| G4.3 | devices/f1.js | Gemini | 待办 | |
-| G4.4 | transitions/f1 | Gemini | 待办 | |
+| G4.3 | devices/f1.js | Gemini | 完成 | 仪表屏 CanvasTexture + clone 玻璃材质 |
+| G4.4 | transitions/f1 | Gemini | 完成 | #transition.transition-f1 |
 | C4.2 | F1 接入与实测 | Claude | 待办 | |
-| G4.5 | devices/hasselblad.js | Gemini | 待办 | |
-| G4.6 | transitions/hasselblad | Gemini | 待办 | |
+| G4.5 | devices/hasselblad.js | Gemini | 完成 | 保留 4 片分段开盖 + 毛玻璃取景屏 |
+| G4.6 | transitions/hasselblad | Gemini | 完成 | #transition.transition-hasselblad |
 | C4.3 | 哈苏接入与实测 | Claude | 待办 | |
 | C5.1 | 全站截图 | Claude | 待办 | |
 | G5.1 | 看截图改问题 | Gemini | 待办 | |
@@ -72,6 +72,19 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Gemini · G3.3 返工 + P3 全部完成（G4.1–G4.6）
+- 改了：
+  - G3.3 返工：`src/devices/ipod.js`（随 `lang:change` 切换 3D 屏中英文并发 `ipod:state`）、`src/ui/transitions/ipod.{js,css}`（按 `320/260` 屏幕比例消除重影、同步选中项和播放图标、语言统一）、`src/i18n/{zh,en}.js`（更新过时的 `content.ipod.body2`）。
+  - G4.1–G4.2（NDSL）：`src/devices/ndsl.js`（保留 `lid_pivot` 和 `cameraPhase`，上下双屏各自新建 `CanvasTexture` + `MeshBasicMaterial({ toneMapped: false })` 并响应按键）、`src/ui/transitions/ndsl.{js,css}`。
+  - G4.3–G4.4（F1）：`src/devices/f1.js`（clone `screen_glass` 材质避免影响 `led_glass`，中央仪表屏 `384×228` 显示档位/转速/DRS/刹车平衡，响应拨片和按钮）、`src/ui/transitions/f1.{js,css}`。
+  - G4.5–G4.6（哈苏）：`src/devices/hasselblad.js`（保留四片分段 `openStart..openEnd` 和 `cameraPhase [0.42, 1]`，新增 54×54 mm 方形毛玻璃取景屏与快门闪烁/对焦切换）、`src/ui/transitions/hasselblad.{js,css}`。
+  - `src/main.js`：仅最小改动接入 4 个过渡层和 `*:state` 同步，未动 `safeProbe` / `arcPose` / `frameDevice` / `config.js`。
+- 对方要做（C3.1 复测 + C4.1–C4.3 实测）：
+  1. 运行 `npm run build` 与 `tools/test/e2e.mjs`。
+  2. 复测 G3.3 过渡层（`p = 0.92..1`）是否无重影、高亮项和语言是否与 iPod 3D 屏一致。
+  3. 依次检查 NDSL、F1、哈苏三台屏幕方向（`flipY`）、按键反馈、材质 clone 后玻璃淡出、以及 `#transition.transition-*` 过渡衔接。
+- 注意：未在浏览器验证；全部 JS 已过 `node --check`，单文件均 ≤ 15 KB。
 
 ### 2026-12-25 · Claude · U3.1 通过，Gemini 开始 P3
 - 对方要做，按这个顺序，一次一个任务：
@@ -116,16 +129,3 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：G4.5 必须按 `openStart` / `openEnd` 分段开，四片同时转会互相穿过。从上方推进时相机 up 要取 +Z，否则画面是倒的。
 - 四台预览图（屏幕上是方向测试卡）：`review/2026-12-25/` 下的 `ipod-model-dark.jpg`、`ndsl-model-open-light.jpg`、`f1-model-light.jpg`、`hasselblad-model-open-light.jpg`。
 - 注意：腰平取景器是自制的简化版，放大镜只是盖子内侧的一个圆片。
-
-### 2026-12-25 · Claude · C2.4 完成（F1）
-- 改了：`tools/blender/process_f1.py`、`public/models/f1.glb`（1.57 MB，48849 面，30 draw call，280×160.4×77.3 mm，检查全过）。
-- 可按节点：`btn_l1…l5`（上到下：−、OT、X、N、黑色白圈）、`btn_r1…r5`（+、PLS、红、蓝、ACS）、`knob_1…3`，都是 `pressAxis` [0,0,-1]、`pressDepth` 0.0008；`toggle_l` `toggle_r` 同向、0.001；`paddle_l` `paddle_r` 为 [0,0,1]、0.002。
-- 其他节点：`screen`（94.4×56.1 mm，约 1.68:1）、`screen_glass`、`leds_top`（15 颗）、`leds_left` `leds_right`（各 3 颗）、`led_glass`、`case` `grips` `rollers` `trim` `button_panels` `rear_paddles` `dials`（静态）。
-- 对方要做：按钮、LED、玻璃都和别的零件共用材质（`screen_glass` 和 `led_glass` 共用），改颜色、点亮或淡出前先 clone 材质。
-- 注意：背面的快拆接头删掉了，从背后看下方两片拨片是悬空的，镜头别转到背面。彩色滚轮是静态的。
-
-### 2026-12-25 · Claude · C2.3 完成（NDSL）
-- 改了：`tools/blender/process_ndsl.py`、`public/models/ndsl.glb`（0.23 MB，7028 面，13 draw call，合盖 130.3×24.5×73.2 mm，检查全过）。
-- 节点：`device` 下有 `base`、`screen_bottom`、`lid_pivot`（`openAngle` **-2.4435**，即张开 140°，用户要求加大；下挂 `lid`、`screen_top`）、`btn_a` `btn_b` `btn_x` `btn_y` `btn_start` `btn_select` `btn_dpad`（`pressAxis` [0,-1,0]）、`btn_l` `btn_r`（`pressAxis` [0,0,1]），`pressDepth` 都是 0.0005。
-- 对方要做：`screen_top` 61.9×44.9 mm、`screen_bottom` 60.3×46.0 mm，画布按各自比例。两块屏共用一个材质，要各自赋新材质，不要直接改原材质。
-- 注意：原模型比真机厚约 2.5 mm，没有压扁。L/R 背后没有几何体，按下别超过 0.5 mm。

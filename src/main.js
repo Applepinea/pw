@@ -16,6 +16,9 @@ import { createCredits } from './ui/credits.js';
 import { createNav } from './ui/nav.js';
 import { createClickAudio } from './audio/click.js';
 import ipodTransition from './ui/transitions/ipod.js';
+import ndslTransition from './ui/transitions/ndsl.js';
+import f1Transition from './ui/transitions/f1.js';
+import hasselbladTransition from './ui/transitions/hasselblad.js';
 import * as contentIpod from './content/ipod.js';
 import * as contentNdsl from './content/ndsl.js';
 import * as contentF1 from './content/f1.js';
@@ -23,6 +26,16 @@ import * as contentHasselblad from './content/hasselblad.js';
 
 const TRANSITIONS = {
   ipod: ipodTransition,
+  ndsl: ndslTransition,
+  f1: f1Transition,
+  hasselblad: hasselbladTransition,
+};
+
+const deviceStates = {
+  ipod: {},
+  ndsl: {},
+  f1: {},
+  hasselblad: {},
 };
 
 const CONTENT = {
@@ -127,7 +140,7 @@ function syncTransition(id, t) {
   }
   if (mod && mountedTransition !== mod) {
     mountedTransition?.unmount();
-    mod.mount(transitionEl, { lang: i18n.getLang(), t });
+    mod.mount(transitionEl, { lang: i18n.getLang(), t, ...(deviceStates[id] || {}) });
     mountedTransition = mod;
   } else if (!mod && mountedTransition) {
     mountedTransition.unmount();
@@ -234,6 +247,15 @@ createNav({
     }
     app.switchTo(id);
   },
+});
+
+['ipod', 'ndsl', 'f1', 'hasselblad'].forEach((id) => {
+  bus.on(`${id}:state`, (detail) => {
+    deviceStates[id] = { ...(deviceStates[id] || {}), ...(detail || {}) };
+    if (mountedTransition === TRANSITIONS[id]) {
+      mountedTransition?.setState?.(deviceStates[id]);
+    }
+  });
 });
 
 bus.on('enter:progress', ({ p }) => applyEnter(p));

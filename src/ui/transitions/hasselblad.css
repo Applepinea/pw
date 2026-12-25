@@ -1,0 +1,87 @@
+/* Hasselblad 500C/M square ground-glass viewfinder transition */
+
+#transition.transition-hasselblad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d8d7d1;
+  color: #1c1c1a;
+  font-family: var(--font-mono);
+}
+
+.hb-tr-frame {
+  position: relative;
+  width: min(100vw, 100lvh);
+  aspect-ratio: 1 / 1;
+  padding: 5.7%;
+  box-sizing: border-box;
+  background: radial-gradient(circle at center, rgba(255, 255, 250, 0.28) 0%, rgba(38, 38, 34, 0.16) 100%), #d8d7d1;
+}
+
+.hb-tr-grid {
+  position: absolute;
+  inset: 5.7%;
+  border: 1.5px solid rgba(28, 28, 26, 0.55);
+  background-image:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), rgba(28, 28, 26, 0.36) calc(33.333% - 0.5px), rgba(28, 28, 26, 0.36) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(28, 28, 26, 0.36) calc(66.666% - 0.5px), rgba(28, 28, 26, 0.36) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgba(28, 28, 26, 0.36) calc(33.333% - 0.5px), rgba(28, 28, 26, 0.36) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(28, 28, 26, 0.36) calc(66.666% - 0.5px), rgba(28, 28, 26, 0.36) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hb-tr-ring {
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  border: 2px solid rgba(24, 24, 22, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hb-tr-split {
+  width: 48%;
+  height: 48%;
+  border-radius: 50%;
+  border: 1px solid rgba(24, 24, 22, 0.65);
+  position: relative;
+}
+
+.hb-tr-split::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(24, 24, 22, 0.65);
+}
+
+.hb-tr-top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding: 2.5% 3%;
+  font-size: clamp(11px, 2vmin, 15px);
+  font-weight: 600;
+  color: rgba(24, 24, 22, 0.78);
+}
+
+.hb-tr-bottom {
+  position: absolute;
+  left: 5.7%;
+  right: 5.7%;
+  bottom: 7.5%;
+  text-align: center;
+  font-size: clamp(12px, 2.2vmin, 16px);
+  font-weight: 600;
+  color: rgba(24, 24, 22, 0.78);
+}
+
+.hb-tr-hint {
+  margin: 6px 0 0;
+  font-size: clamp(11px, 1.8vmin, 13px);
+  font-weight: 500;
+  opacity: 0;
+}
