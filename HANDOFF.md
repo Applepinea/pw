@@ -17,7 +17,7 @@ P1 框架与模型管线（并行）
 | C0.1 | 项目骨架与自动部署 | Claude | 完成 | |
 | C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | KTX-Software 未装，先用 WebP |
 | G1.1 | config / bus / quality / renderer | Gemini | 完成 | 占位模式默认开启 |
-| G1.2 | loader / placeholder / registry / app | Gemini | 待办 | |
+| G1.2 | loader / placeholder / registry / app | Gemini | 完成 | 4 台占位盒子 + 设备模块骨架 |
 | G1.3 | input | Gemini | 待办 | |
 | G1.4 | scroll / camera / 通用推进 | Gemini | 待办 | |
 | G1.5 | picker / press | Gemini | 待办 | |
@@ -27,7 +27,7 @@ P1 框架与模型管线（并行）
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
-| C2.4 | 处理 F1 | Claude | 完成 |  |
+| C2.4 | 处理 F1 | Claude | 进行中 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 进行中 | |
@@ -74,12 +74,10 @@ P1 框架与模型管线（并行）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
-### 2026-12-25 · Claude · C2.4 完成（F1）
-- 改了：`tools/blender/process_f1.py`、`public/models/f1.glb`（1.57 MB，48849 面，30 draw call，280×160.4×77.3 mm，检查全过）。
-- 可按节点：`btn_l1…l5`（上到下：−、OT、X、N、黑色白圈）、`btn_r1…r5`（+、PLS、红、蓝、ACS）、`knob_1…3`，都是 `pressAxis` [0,0,-1]、`pressDepth` 0.0008；`toggle_l` `toggle_r` 同向、0.001；`paddle_l` `paddle_r` 为 [0,0,1]、0.002。
-- 其他节点：`screen`（94.4×56.1 mm，约 1.68:1）、`screen_glass`、`leds_top`（15 颗）、`leds_left` `leds_right`（各 3 颗）、`led_glass`、`case` `grips` `rollers` `trim` `button_panels` `rear_paddles` `dials`（静态）。
-- 对方要做：按钮、LED、玻璃都和别的零件共用材质（`screen_glass` 和 `led_glass` 共用），改颜色、点亮或淡出前先 clone 材质。
-- 注意：背面的快拆接头删掉了，从背后看下方两片拨片是悬空的，镜头别转到背面。彩色滚轮是静态的。
+### 2026-12-25 · Gemini · G1.2 完成
+- 改了：`src/core/loader.js`、`src/devices/placeholder.js`、`src/devices/registry.js`、`src/core/app.js`，以及 4 个设备骨架 `src/devices/{ipod,ndsl,f1,hasselblad}.js`。
+- 对方要做：C1.1 时确认 4 台占位设备尺寸/朝向/屏幕文字可读，后续切真模型时把 `config.usePlaceholder` 设为 `false`（或按设备覆盖）并验证 KTX2/meshopt/WebP 加载与显存释放。
+- 注意：未在浏览器验证；已通过 `node --check` 语法检查。`ndsl` 和 `hasselblad` 骨架已按 `userData.openAngle` 实现 `setEnter(p)` 开盖/弹开遮光罩。
 
 ### 2026-12-25 · Gemini · G1.1 完成
 - 改了：`src/config.js`、`src/core/bus.js`、`src/core/quality.js`、`src/core/renderer.js`。
