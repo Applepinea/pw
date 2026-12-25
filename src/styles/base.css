@@ -442,12 +442,18 @@ button:focus-visible {
   #nav {
     top: auto;
     bottom: calc(12px + var(--safe-bottom));
-    padding: 5px;
+    padding: 4px;
+    gap: 3px;
+    max-width: calc(100vw - 12px - var(--safe-left) - var(--safe-right));
   }
 
   .nav-btn {
-    font-size: 12px;
-    padding: 7px 8px;
+    font-size: 11px;
+    padding: 6px 6px;
+  }
+
+  .nav-sep {
+    margin: 0 1px;
   }
 
   #content {

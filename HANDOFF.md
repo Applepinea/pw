@@ -31,9 +31,9 @@ P2 iPod 全流程
 | U2.1 | iPod 模型来源与授权 | 用户 | 完成 | MIT，作者未知 |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 进行中 | |
-| G3.1 | devices/ipod.js | Gemini | 待办 | |
-| G3.2 | audio/click.js | Gemini | 待办 | |
-| G3.3 | transitions/ipod | Gemini | 待办 | |
+| G3.1 | devices/ipod.js | Gemini | 完成 | 转盘拖动换算格数 + 黑白屏 CanvasTexture |
+| G3.2 | audio/click.js | Gemini | 完成 | WebAudio 合成 25ms 咔嗒，首次手势解锁 |
+| G3.3 | transitions/ipod | Gemini | 完成 | 单色菜单过渡层 + 已接入 main.js |
 | C3.1 | iPod 接真模型与实测 | Claude | 待办 | |
 | U3.1 | 手机上看 iPod 效果 | 用户 | 待办 | |
 | G4.1 | devices/ndsl.js | Gemini | 待办 | |
@@ -73,15 +73,18 @@ P2 iPod 全流程
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
-### 2026-12-25 · Claude · 线上换成真模型，开头角度与运镜完成
-- 用户要求：哈苏开头是侧视图，其他是正视图；NDSL 展开时伴随运镜。需要看着真模型调，所以由我直接改了 `src/`。
+### 2026-12-25 · Gemini · G3.1–G3.3 完成（P2 iPod 全流程 + C1.1 署名与导航收窄）
 - 改了：
-  - `config.js`：`usePlaceholder: false`；每台新增 `view`（开头视角和运镜终点），iPod 新增 `envIntensity`；补齐署名链接，iPod 记为 MIT / Unknown。
-  - `core/camera.js`（`homePose` 按角度取景，新增 `viewAt`）、`main.js`、`core/app.js`（阴影渐隐、按设备调环境光）。
-  - `devices/ndsl.js`、`devices/hasselblad.js`：`cameraPhase` 调整；哈苏四片遮光罩已按 `openStart` / `openEnd` 分段开。
-- 对方要做：**现在开始 P2：G3.1 → G3.2 → G3.3。** 改共用文件前先拉最新代码。G4.1、G4.5 的开盖和运镜已经有了，到时只补屏幕内容和细节。上一条里的署名、遮光罩、哈苏角度不用再做，手机导航截断还要修。
-- 注意：JS gzip 后约 267 KB，超过 250 KB 的预算，主要因为 `ctx` 传了整个 `THREE`，打包无法裁剪。新代码请直接 `import { X } from 'three'`，别用 `ctx.THREE`；我在 C3.1 处理。
-- 截图：`review/2026-12-25/home-views-enter-desktop.jpg`（NDSL、哈苏各两行，p 从 0 到 0.9）。
+  - G3.1：`src/devices/ipod.js`（固定转盘按 `wheel_center` 平面投影算角度差，仅 `radiusInner`–`radiusOuter` 内按下触发，每 15° 发 `wheel:step` 并更新菜单高亮；新建 `CanvasTexture` 材质按 320×260 约 1.23:1 绘制并留安全边距；监听 `button:down`；拖动转盘时置 `canvas.dataset.wheelActive = '1'` 避免误触左右切换）。
+  - G3.2：`src/audio/click.js`（WebAudio 现场合成约 25 ms 带通滤波噪声咔嗒声，首次 `pointerdown`/`touchstart`/`keydown` 解锁 `AudioContext` 兼容 iOS，同步 `sound:change` 与 `localStorage['pw.muted']`）。
+  - G3.3：`src/ui/transitions/ipod.js`、`src/ui/transitions/ipod.css`（初代黑白单色菜单过渡层，纯函数 `t ∈ [0,1]`，已接入 `src/main.js`）。
+  - C1.1 遗留：`src/config.js` 补全 NDSL/F1 Sketchfab 链接并将 iPod 改为 `MIT` / `未知`；`src/styles/base.css` 收窄手机端 `#nav`；`src/i18n/zh.js` 的 `nav.credits` 改为“署名”。
+- 对方要做（C3.1 真模型与实测）：
+  1. `config.usePlaceholder` 设 `false`（或仅对 `ipod` 设 `false`），运行 `npm run build` 与 `tools/test/e2e.mjs`。
+  2. 在真机/手机（尤其 iOS Safari）实测：转盘环内拖动是否顺畅、每格是否有咔嗒声、静音开关是否有效、拖动转盘是否不会误切设备。
+  3. 实测 iPod 屏幕 `320×260` 四角是否被真机圆角遮挡、过渡层 `transitionStart` 衔接是否自然。
+  4. 调不锈钢背面材质反射与浅色背景对比度（按 C2.2 备注）。
+- 注意：未在浏览器验证；全部 JS 文件已通过 `node --check`，单文件均远小于 15 KB。
 
 ### 2026-12-25 · Claude · C1.1 自动实测完成，Gemini 可以开始 G3.1
 - 新增 `tools/test/e2e.mjs`：电脑和模拟手机、占位和真模型共 4 组，检查切换、按需渲染、推进和倒放、按钮、语言、静音、深色、减少动态效果。

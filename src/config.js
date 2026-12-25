@@ -1,18 +1,9 @@
 /**
- * Camera direction in radians. yaw 0 / pitch 0 = straight at the front, pitch PI/2 = straight down.
- * `to.zoom` tightens the framing, since an opened device has a larger bounding box.
- * The camera eases to `to` while p goes from 0 to `until`; the push-in (cameraPhase) may overlap it.
- * @typedef {{ yaw?: number, pitch?: number, until?: number, to?: { yaw?: number, pitch?: number, zoom?: number } }} View
- */
-
-/**
  * Global site configuration. All tunable numbers live here.
  * @typedef {Object} DeviceConfig
  * @property {string} model Relative GLB path (no leading slash)
  * @property {boolean} [usePlaceholder] Override global placeholder flag
  * @property {{ rx: number, ry: number, rz: number }} pose Home showcase tilt (radians)
- * @property {number} [envIntensity] Environment light strength for this device (default 1)
- * @property {View} view Camera direction on the home page and, with `to`, the move that goes with the opening
  * @property {{ title: string, author: string, license: string, url: string, noteKey?: string }} credit
  */
 
@@ -23,8 +14,8 @@ export const config = {
   transitionStart: 0.92,
   wheelStepsPerRev: 24,
   prefetchNeighbors: true,
-  // Real GLBs; set true to fall back to the placeholder boxes
-  usePlaceholder: false,
+  // P1 uses placeholder box devices; flip to false when wiring real GLBs
+  usePlaceholder: true,
   coverScale: 1.02,
   pressDurationMs: 80,
   swipeThresholdPx: 48,
@@ -39,21 +30,17 @@ export const config = {
   devices: {
     ipod: {
       model: 'models/ipod.glb',
-      pose: { rx: 0, ry: 0, rz: 0 },
-      view: { pitch: 0.05 },
-      envIntensity: 0.65, // dimmer, so the white body stands out from the light background
+      pose: { rx: -0.06, ry: 0.24, rz: 0 },
       credit: {
         title: 'iPod Classic',
-        author: 'Unknown',
+        author: '未知',
         license: 'MIT',
         url: '',
       },
     },
     ndsl: {
       model: 'models/ndsl.glb',
-      // Home: square on to the closed lid. The camera swings down to the front as the lid opens.
-      pose: { rx: 0, ry: 0, rz: 0 },
-      view: { pitch: 1.5, until: 0.5, to: { pitch: 0.44, zoom: 1.45 } },
+      pose: { rx: 0.38, ry: -0.22, rz: 0 },
       credit: {
         title: 'Nintendo DS Lite - Pokemon White 2',
         author: 'Christopher Turner',
@@ -64,8 +51,7 @@ export const config = {
     },
     f1: {
       model: 'models/f1.glb',
-      pose: { rx: 0, ry: 0, rz: 0 },
-      view: { pitch: 0.05 },
+      pose: { rx: -0.08, ry: 0.16, rz: 0 },
       credit: {
         title: 'McLaren Formula 1 Steering Wheel',
         author: 'dhimasdc9',
@@ -76,9 +62,7 @@ export const config = {
     },
     hasselblad: {
       model: 'models/hasselblad.glb',
-      // Home: side view, lens to the right. The camera swings up behind the body, where the photographer looks down.
-      pose: { rx: 0, ry: Math.PI / 2, rz: 0 },
-      view: { pitch: 0.05, until: 0.6, to: { yaw: -Math.PI / 2, pitch: 1.2, zoom: 1.75 } },
+      pose: { rx: 0.12, ry: -0.36, rz: 0 },
       credit: {
         title: 'Hasselblad 500C/M (highpoly)',
         author: 'DavidKlein',

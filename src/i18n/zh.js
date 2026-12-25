@@ -11,7 +11,7 @@ export default {
   'nav.sound': '音效',
   'nav.langLabel': '切换语言',
   'nav.lang': 'EN',
-  'nav.credits': '关于 / 署名',
+  'nav.credits': '署名',
   'nav.scrollHint': '向下滚动进入 · 左右切换设备',
   'loading.label': '正在加载…',
   'loading.device': '正在加载 {name}…',

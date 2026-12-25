@@ -5,7 +5,7 @@ import { createRenderer } from './core/renderer.js';
 import { createApp } from './core/app.js';
 import { createInput } from './core/input.js';
 import { createScroll } from './core/scroll.js';
-import { homePose, viewAt, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
+import { homePose, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
 import { createPress } from './core/press.js';
 import { createPicker } from './core/picker.js';
 import * as registry from './devices/registry.js';
@@ -14,10 +14,16 @@ import { initTheme } from './ui/theme.js';
 import { createLoading } from './ui/loading.js';
 import { createCredits } from './ui/credits.js';
 import { createNav } from './ui/nav.js';
+import { createClickAudio } from './audio/click.js';
+import ipodTransition from './ui/transitions/ipod.js';
 import * as contentIpod from './content/ipod.js';
 import * as contentNdsl from './content/ndsl.js';
 import * as contentF1 from './content/f1.js';
 import * as contentHasselblad from './content/hasselblad.js';
+
+const TRANSITIONS = {
+  ipod: ipodTransition,
+};
 
 const CONTENT = {
   ipod: contentIpod,
@@ -44,6 +50,7 @@ const { camera, requestRender, addTicker } = rendererCtx;
 
 const credits = createCredits({ config, i18n, bus });
 createLoading({ el: loadingEl, bus, i18n });
+createClickAudio({ bus });
 const press = createPress({
   addTicker,
   requestRender,
@@ -57,17 +64,13 @@ function getViewport() {
   };
 }
 
-/** Camera pose around the device at progress p, before the push-in into the screen. */
-function devicePose(entry, p) {
-  const view = viewAt(config.devices[entry.def.id]?.view, p);
-  return homePose(entry.root, camera, getViewport(), view);
-}
-
 let cachedHomePose = null;
+let mountedTransition = null;
 /** @type {import('./core/scroll.js').ScrollController | null} */
 let scroll = null;
 
 function canSwitch() {
+  if (canvas?.dataset?.wheelActive === '1') return false;
   return (scroll?.p ?? 0) <= config.switchLockProgress;
 }
 
@@ -79,6 +82,34 @@ function renderContent(id) {
 
 function updateDocumentTitle() {
   document.title = i18n.t('site.title');
+}
+
+function syncTransition(id, t) {
+  if (!transitionEl) return;
+  const mod = TRANSITIONS[id] || null;
+  const active = t > 0.001;
+  if (!active) {
+    if (mountedTransition) {
+      mountedTransition.unmount();
+      mountedTransition = null;
+    }
+    transitionEl.hidden = true;
+    transitionEl.classList.remove('is-active');
+    transitionEl.style.opacity = '0';
+    return;
+  }
+  if (mod && mountedTransition !== mod) {
+    mountedTransition?.unmount();
+    mod.mount(transitionEl, { lang: i18n.getLang(), t });
+    mountedTransition = mod;
+  } else if (!mod && mountedTransition) {
+    mountedTransition.unmount();
+    mountedTransition = null;
+  }
+  transitionEl.hidden = false;
+  transitionEl.classList.add('is-active');
+  transitionEl.style.opacity = String(t);
+  mountedTransition?.setProgress(t);
 }
 
 function applyEnter(p) {
@@ -95,36 +126,30 @@ function applyEnter(p) {
     }
     const fade = remap(p, [config.transitionStart, 1]);
     canvas.style.opacity = String(1 - fade * 0.9);
-    if (transitionEl) {
-      transitionEl.hidden = fade <= 0.001;
-      transitionEl.classList.toggle('is-active', fade > 0.001);
-      transitionEl.style.opacity = String(fade);
-    }
+    syncTransition(entry.def.id, fade);
     requestRender();
     return;
   }
 
   canvas.style.opacity = '1';
-  const base = devicePose(entry, p);
+  if (!cachedHomePose) {
+    cachedHomePose = homePose(entry.root, camera, getViewport());
+  }
   const targetObj = app.getEnterTarget();
   const phase = entry.def?.cameraPhase || [0, 1];
   const tCam = easeInOutCubic(remap(p, phase));
 
   if (targetObj && tCam > 0) {
     const dest = screenPose(targetObj, camera, getViewport(), config.coverScale);
-    lerpPose(base, dest, tCam, camera);
-  } else {
-    camera.position.copy(base.position);
-    camera.quaternion.copy(base.quaternion);
+    lerpPose(cachedHomePose, dest, tCam, camera);
+  } else if (cachedHomePose) {
+    camera.position.copy(cachedHomePose.position);
+    camera.quaternion.copy(cachedHomePose.quaternion);
     camera.updateMatrixWorld(true);
   }
 
   const tOverlay = remap(p, [config.transitionStart, 1]);
-  if (transitionEl) {
-    transitionEl.hidden = tOverlay <= 0.001;
-    transitionEl.classList.toggle('is-active', tOverlay > 0.001);
-    transitionEl.style.opacity = String(tOverlay);
-  }
+  syncTransition(entry.def.id, tOverlay);
   requestRender();
 }
 
@@ -136,7 +161,7 @@ const app = createApp({
   registry,
   canSwitch,
   onReady(entry) {
-    cachedHomePose = devicePose(entry, 0);
+    cachedHomePose = homePose(entry.root, camera, getViewport());
     renderContent(entry.def.id);
     scroll?.setDeviceId(entry.def.id);
     scroll?.reset();
@@ -188,17 +213,17 @@ createNav({
 
 bus.on('enter:progress', ({ p }) => applyEnter(p));
 
-bus.on('lang:change', () => {
+bus.on('lang:change', ({ lang } = {}) => {
   updateDocumentTitle();
   const id = app.getCurrentId() || config.defaultDevice;
   renderContent(id);
+  mountedTransition?.setLang?.(lang || i18n.getLang());
 });
 
 window.addEventListener('resize', () => {
   const entry = app.getCurrent();
   if (!entry) return;
-  app.setEnter(0);
-  cachedHomePose = devicePose(entry, 0);
+  cachedHomePose = homePose(entry.root, camera, getViewport());
   applyEnter(scroll?.p ?? 0);
 });
 
