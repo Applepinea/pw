@@ -14,6 +14,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -36,8 +37,6 @@ function testCard() {
 }
 
 window.renderModel = async (p) => {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const { scene: model } = await loader.loadAsync(p.model);
   const views = (p.views || 'front,iso,top,back').split(',');
   const tile = Number(p.tile || 700);
   const cols = Math.min(views.length, 2);
@@ -46,6 +45,9 @@ window.renderModel = async (p) => {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(cols * tile, rows * tile);
+  const ktx2 = new KTX2Loader().setTranscoderPath('/public/basis/').detectSupport(renderer);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+  const { scene: model } = await loader.loadAsync(p.model);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setScissorTest(true);
   document.body.append(renderer.domElement);

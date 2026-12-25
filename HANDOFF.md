@@ -15,7 +15,7 @@ P1 框架与模型管线（并行）
 |---|---|---|---|---|
 | U0.1 | 建仓库、放 md、给 Gemini 权限、原始模型放 `assets-src/` | 用户 | 完成 | |
 | C0.1 | 项目骨架与自动部署 | Claude | 完成 | |
-| C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | KTX-Software 未装，先用 WebP |
+| C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | |
 | G1.1 | config / bus / quality / renderer | Gemini | 完成 | 占位模式默认开启 |
 | G1.2 | loader / placeholder / registry / app | Gemini | 完成 | 4 台占位盒子 + 设备模块骨架 |
 | G1.3 | input | Gemini | 完成 | 横划/拖动/方向键/触控板防抖 |
@@ -28,7 +28,7 @@ P1 框架与模型管线（并行）
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
 | C2.4 | 处理 F1 | Claude | 进行中 | |
-| U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
+| U2.1 | iPod 模型来源与授权 | 用户 | 进行中 | MIT，缺作者名和链接 |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 进行中 | |
 | G3.1 | devices/ipod.js | Gemini | 待办 | |
@@ -57,8 +57,7 @@ P1 框架与模型管线（并行）
 
 ## 等待中
 
-- 用户：U2.1 iPod 模型的来源和授权（`assets-src/ipod_classic_apple_studio/` 里没有 license 文件）。
-- 用户（可选）：安装 KTX-Software 4.4.2，步骤见 `tools/README.md`。不装就继续用 WebP。
+- 用户：U2.1 iPod 模型的作者名和来源链接（授权已确认是 MIT，MIT 要求保留版权声明）。
 
 ## 待议
 
@@ -73,6 +72,13 @@ P1 框架与模型管线（并行）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · 贴图换成 KTX2，授权更新
+- 改了：`tools/pipeline/`（接入 KTX-Software）、四个 glb（节点和面数不变，只换贴图；iPod 0.56 MB、NDSL 1.27 MB、F1 1.67 MB、哈苏 2.43 MB）、PLAN 第 4.3 节。已用 `src/core/loader.js` 在浏览器里加载四台，正常。
+- 对方要做：`src/config.js` 的 `credit`：iPod 的 `license` 改为 `MIT`（作者和链接等用户补）；NDSL 和 F1 的 `url` 现在是空的，请补上（哈苏的已经有了）：
+  - NDSL：<https://sketchfab.com/3d-models/nintendo-ds-lite-pokemon-white-2-5f886c3f522c486cb4566dd0ffefb930>
+  - F1：<https://sketchfab.com/3d-models/mclaren-formula-1-steering-wheel-4dc0ce4effbe43d0a027aa072b437818>
+- 注意：下一项是 C1.1，由 Claude 实测 P1。
 
 ### 2026-12-25 · Gemini · G1.3–G1.7 完成（P1 全部代码与文案 + 接口审计）
 - 改了：

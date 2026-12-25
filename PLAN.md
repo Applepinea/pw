@@ -127,7 +127,8 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 - NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/nds_lite_ice_blue_studio/license.txt`。
 - F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/mclaren_f1_wheel_studio/license.txt`。
 - 哈苏：“Hasselblad 500C/M (highpoly)” by DavidKlein，**CC BY-NC 4.0（不可商用）**，署名里要注明有改动（取景器换成自制腰平取景器，模型已简化），<https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1>。
-- iPod：等用户补来源和授权。
+- iPod：MIT（用户 2026-12-25 确认）。MIT 要求保留原作者的版权声明，作者名和来源链接等用户补。
+- 网站不商用（用户 2026-12-25 确认），所以哈苏的 NC 授权可用。
 
 ## 5. 代码接口
 

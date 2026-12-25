@@ -8,17 +8,11 @@
 | Blender | 4.2+ | 5.3.1 ✓（Steam 版，不在 PATH，脚本里写了路径） |
 | `@gltf-transform/cli` | 4+ | 4.5.1 ✓（项目依赖，用 `npx gltf-transform`） |
 | Playwright | — | 1.66.1 ✓（项目依赖，用本机 Chrome，不用另下浏览器） |
-| KTX-Software | 4.3+ | ✗ 未安装，暂时用 WebP |
+| KTX-Software | 4.3+ | 4.4.2 ✓（不在 PATH，脚本里写了路径） |
 
-## 安装缺的工具
+## 换电脑
 
-KTX-Software（只影响贴图格式，不装也能继续）：
-
-1. 打开 <https://github.com/KhronosGroup/KTX-Software/releases/tag/v4.4.2>，下载 `KTX-Software-4.4.2-Windows-x64.exe`（约 6 MB）。
-2. 安装时勾选加入 PATH。
-3. 重开终端，运行 `ktx --version` 确认。
-
-换电脑时：`npm ci` 装好全部 npm 工具；Blender 从 <https://www.blender.org/download/> 或 Steam 装。Blender 不在默认位置时，设环境变量 `BLENDER` 为 `blender.exe` 的完整路径。
+`npm ci` 装好全部 npm 工具；Blender 从 <https://www.blender.org/download/> 或 Steam 装。Blender 不在默认位置时，设环境变量 `BLENDER` 为 `blender.exe` 的完整路径。KTX-Software 从 <https://github.com/KhronosGroup/KTX-Software/releases> 下载 Windows-x64 安装包，不在默认位置时设环境变量 `KTX`。没装时给 `optimize.mjs` 加 `--texture webp`。
 
 ## 命令
 
@@ -56,4 +50,4 @@ node tools/viewer/render.mjs <模型> <out.jpg> [选项]             # 用 three
 - 预览常用选项：`--views front,back,top,iso`、`--open 1`（开盖）、`--press 1`（按下全部按钮）、`--focus <节点>`、`--only a,b`、`--color`（每个零件一种颜色）、`--test-screens`（检查屏幕方向和镜像）。完整说明在文件开头。
 - 每台的规则（面数、大小、必需节点、屏幕朝向）在 `tools/pipeline/devices.mjs`。
 - `tools/blender/common.py` 是共用函数；坐标换算说明在文件开头。
-- 不用 `gltf-transform optimize`：它会拍平层级、合并网格并量化位置，破坏 `*_pivot`、`wheel_center` 和按钮原点。`optimize.mjs` 保留层级，位置不量化，用 meshopt 压缩，贴图转 WebP。
+- 不用 `gltf-transform optimize`：它会拍平层级、合并网格并量化位置，破坏 `*_pivot`、`wheel_center` 和按钮原点。`optimize.mjs` 保留层级，位置不量化，用 meshopt 压缩，贴图转 KTX2（法线用 UASTC，其余默认 ETC1S）。每台的参数在 `devices.mjs` 的 `optimize`。

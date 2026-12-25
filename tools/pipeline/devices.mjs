@@ -9,18 +9,25 @@ export const BLENDER = [
   'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe',
 ].find((p) => p && existsSync(p)) ?? 'blender';
 
+export const KTX = [
+  process.env.KTX,
+  'C:/Program Files/KTX-Software/bin/ktx.exe',
+].find((p) => p && existsSync(p)) ?? 'ktx';
+
 const btns = (s) => s.split(' ').map((n) => `btn_${n}`);
 
 export const devices = {
   ipod: {
     source: 'assets-src/ipod_classic_apple_studio/iPod.gltf',
     maxTris: 10_000, maxBytes: 1.2e6, size: [0.062, 0.102, 0.020],
+    optimize: ['--color-codec', 'uastc'],
     required: ['screen', 'wheel', 'wheel_center', ...btns('menu prev next play select')],
     screens: { screen: { normal: [0, 0, 1], up: [0, 1, 0] } },
   },
   ndsl: {
     source: 'assets-src/nds_lite_ice_blue_studio/scene.gltf',
     maxTris: 15_000, maxBytes: 1.5e6, size: [0.133, 0.022, 0.074],
+    optimize: ['--color-codec', 'uastc'],
     required: ['base', 'lid_pivot', 'lid', 'screen_top', 'screen_bottom',
       ...btns('a b x y dpad start select l r')],
     under: { lid: 'lid_pivot', screen_top: 'lid_pivot' },
@@ -39,7 +46,7 @@ export const devices = {
   hasselblad: {
     source: 'assets-src/hasselblad_500cm_studio/scene.gltf',
     maxTris: 40_000, maxBytes: 2.5e6, size: [null, null, null],
-    optimize: ['--main', '^(Lens|body_baseColor)'],
+    optimize: ['--main', '^Lens_baseColor', '--normal-codec', 'etc1s'],
     required: ['screen', 'hood_lid_pivot', 'btn_shutter'],
     // The photographer stands behind the camera (-Z) looking down: the picture's top points at the lens (+Z).
     screens: { screen: { normal: [0, 1, 0], up: [0, 0, 1] } },
