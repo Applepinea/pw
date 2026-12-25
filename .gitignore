@@ -1,0 +1,10 @@
+node_modules/
+dist/
+assets-src/
+.tmp/
+*.blend
+*.blend1
+*.log
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
