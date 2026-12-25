@@ -16,7 +16,7 @@ P1 框架与模型管线（并行）
 | U0.1 | 建仓库、放 md、给 Gemini 权限、原始模型放 `assets-src/` | 用户 | 完成 | |
 | C0.1 | 项目骨架与自动部署 | Claude | 完成 | |
 | C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | KTX-Software 未装，先用 WebP |
-| G1.1 | config / bus / quality / renderer | Gemini | 待办 | |
+| G1.1 | config / bus / quality / renderer | Gemini | 完成 | 占位模式默认开启 |
 | G1.2 | loader / placeholder / registry / app | Gemini | 待办 | |
 | G1.3 | input | Gemini | 待办 | |
 | G1.4 | scroll / camera / 通用推进 | Gemini | 待办 | |
@@ -74,6 +74,11 @@ P1 框架与模型管线（并行）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-25 · Gemini · G1.1 完成
+- 改了：`src/config.js`、`src/core/bus.js`、`src/core/quality.js`、`src/core/renderer.js`。
+- 对方要做：C1.1 时验证 `RoomEnvironment` 在浅/深色背景下的材质反光和按需渲染（空闲时无多余帧）。
+- 注意：未在浏览器验证；已通过 `node --check` 语法检查。`config.usePlaceholder` 目前为 `true`，接真模型时可全局或按设备设为 `false`。
+
 ### 2026-12-25 · Claude · C2.3 完成（NDSL）
 - 改了：`tools/blender/process_ndsl.py`、`public/models/ndsl.glb`（0.23 MB，7028 面，13 draw call，合盖 130.3×24.5×73.2 mm，检查全过）。
 - 节点：`device` 下有 `base`、`screen_bottom`、`lid_pivot`（`openAngle` **-2.0128**，即张开 115.3°；下挂 `lid`、`screen_top`）、`btn_a` `btn_b` `btn_x` `btn_y` `btn_start` `btn_select` `btn_dpad`（`pressAxis` [0,-1,0]）、`btn_l` `btn_r`（`pressAxis` [0,0,1]），`pressDepth` 都是 0.0005。
@@ -94,4 +99,4 @@ P1 框架与模型管线（并行）
 ### 2026-12-25 · Claude · C0.1、C0.2 完成，Gemini 可以开始 P1
 - 改了：`package.json`（three 0.188、vite 8.4）、`vite.config.js`、`.github/workflows/deploy.yml`、`public/basis/`、`tools/README.md`、`tools/screenshot.mjs`、PLAN 第 4.3 节（加哈苏署名）。线上能看到转动的方块，无报错。
 - 对方要做：**Gemini 从 G1.1 开始，按 GEMINI.md 的顺序做完 P1。** `index.html`、`src/main.js`、`src/styles/base.css` 只是我放的占位，直接整份替换。各目录里的 `.gitkeep` 有了真文件后可删。
-- 注意：贴图暂时是 WebP，`loader.js` 仍按 PLAN 同时配好 meshopt 和 KTX2，以后换格式不用改代码。解码器路径用相对路径 `basis/`，模型用 `models/<id>.glb`，不要以 `/` 开头，否则子路径下会 404。
+- 注意：贴图暂时是 WebP，`loader.js` 仍按 PLAN 同时配好 meshopt 和 KTX2，以后换格式不用改代码。解码器路径用相对路径 `basis/`，模型用 `models/<id>.glb`，不要以 `/` 开头，否则子路径下会404。

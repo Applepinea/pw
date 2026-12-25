@@ -1,0 +1,137 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { config } from '../config.js';
+
+/**
+ * Create an on-demand Three.js renderer, scene, and camera.
+ * Renders a frame only when requestRender() is called or a ticker is active.
+ * @param {{
+ *   canvas: HTMLCanvasElement,
+ *   quality: 'high' | 'low',
+ *   bus: import('./bus.js').EventBus,
+ * }} opts
+ */
+export function createRenderer({ canvas, quality, bus }) {
+  const maxDpr = config.maxDpr?.[quality] ?? (quality === 'high' ? 2 : 1.5);
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: quality === 'high',
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+
+  const scene = new THREE.Scene();
+  const isDark = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const initialBg = isDark ? config.bg.dark : config.bg.light;
+  scene.background = new THREE.Color(initialBg);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envRoom = new RoomEnvironment();
+  const envRT = pmrem.fromScene(envRoom, 0.04);
+  scene.environment = envRT.texture;
+  envRoom.dispose();
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 10);
+  camera.position.set(0, 0, 0.4);
+
+  /** @type {Set<(dt: number, now: number) => any>} */
+  const tickers = new Set();
+  let rafId = 0;
+  let dirty = true;
+  let lastTime = 0;
+  let disposed = false;
+
+  function renderFrame() {
+    dirty = false;
+    renderer.render(scene, camera);
+  }
+
+  function loop(now) {
+    rafId = 0;
+    if (disposed) return;
+
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 1 / 60;
+    lastTime = now;
+
+    if (tickers.size > 0) {
+      for (const fn of Array.from(tickers)) {
+        try {
+          if (fn(dt, now) === false) tickers.delete(fn);
+        } catch (err) {
+          console.error('[renderer] ticker error:', err);
+          tickers.delete(fn);
+        }
+      }
+      dirty = true;
+    }
+
+    if (dirty) renderFrame();
+
+    if (tickers.size > 0 || dirty) {
+      rafId = requestAnimationFrame(loop);
+    } else {
+      lastTime = 0;
+    }
+  }
+
+  function requestRender() {
+    if (disposed) return;
+    dirty = true;
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+
+  /**
+   * Register a per-frame ticker. Returning false removes it automatically.
+   * @param {(dt: number, now: number) => any} fn
+   * @returns {() => void}
+   */
+  function addTicker(fn) {
+    tickers.add(fn);
+    if (!rafId && !disposed) rafId = requestAnimationFrame(loop);
+    return () => {
+      tickers.delete(fn);
+    };
+  }
+
+  function setBackground(color) {
+    scene.background = new THREE.Color(color);
+    requestRender();
+  }
+
+  function resize() {
+    if (disposed) return;
+    const w = Math.max(window.innerWidth || 1, 1);
+    const h = Math.max(window.innerHeight || 1, 1);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    requestRender();
+  }
+
+  const offRender = bus.on('render:request', requestRender);
+  const offTheme = bus.on('theme:change', ({ mode } = {}) => {
+    setBackground(mode === 'dark' ? config.bg.dark : config.bg.light);
+  });
+  window.addEventListener('resize', resize);
+  resize();
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    offRender();
+    offTheme();
+    window.removeEventListener('resize', resize);
+    tickers.clear();
+    envRT.dispose();
+    renderer.dispose();
+  }
+
+  return { renderer, scene, camera, requestRender, addTicker, setBackground, resize, dispose };
+}
