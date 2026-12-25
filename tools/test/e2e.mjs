@@ -45,6 +45,11 @@ async function run(name) {
     ? { viewport: { width: 414, height: 896 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' }
     : { viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    window.__clicks = 0;
+    AudioBufferSourceNode.prototype.start = function (...a) { window.__clicks++; return start.apply(this, a); };
+  });
   page.setDefaultTimeout(5000);
   const problems = new Set();
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())
@@ -67,8 +72,9 @@ async function run(name) {
   };
   const shot = (label) => page.screenshot({ path: `${shots}/${name}-${label}.jpg`, type: 'jpeg', quality: 80 });
   const cdp = await context.newCDPSession(page);
+  // Starts in the empty area under the device: on the iPod wheel a drag turns the wheel instead.
   const swipe = async (dx, dy = 0) => {
-    const [x, y] = mobile ? [207, 450] : [720, 450];
+    const [x, y] = mobile ? [207, 780] : [720, 450];
     const at = (t) => [{ x: x + dx * t, y: y + dy * t }];
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
     for (let i = 1; i <= 6; i++) {
@@ -76,6 +82,55 @@ async function run(name) {
       await page.waitForTimeout(16);
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  // iPod wheel: a clockwise half turn, starting between two buttons (the placeholder has them on the ring)
+  const wheel = async () => {
+    const pts = await page.evaluate(() => {
+      const { app, camera, THREE, bus } = window.__pw;
+      const o = app.getRoot().getObjectByName('wheel_center');
+      const r = (o.userData.radiusInner + o.userData.radiusOuter) / 2;
+      window.__steps = [];
+      window.__offW?.();
+      window.__offW = bus.on('wheel:step', (d) => window.__steps.push(d.dir));
+      window.__clicks = 0;
+      return Array.from({ length: 25 }, (_, i) => {
+        const a = Math.PI / 4 - (i / 24) * (Math.PI + 0.05);
+        const v = o.localToWorld(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)).project(camera);
+        return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+      });
+    });
+    const drag = async (list) => {
+      if (mobile) {
+        for (const [i, [x, y]] of list.entries()) {
+          await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] });
+          await page.waitForTimeout(12);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.mouse.move(...list[0]);
+        await page.mouse.down();
+        for (const pt of list) await page.mouse.move(...pt);
+        await page.mouse.up();
+      }
+      await page.waitForTimeout(120);
+      return page.evaluate(() => {
+        const r = [window.__steps.length, window.__steps.reduce((a, b) => a + b, 0), window.__clicks, scrollY];
+        window.__steps = [];
+        window.__clicks = 0;
+        return r;
+      });
+    };
+    const a = await drag(pts);
+    check(a[0] === 12 && a[1] === 12, `wheel half turn clockwise gives 12 steps down (${a[0]}, sum ${a[1]})`);
+    check(a[2] === 12, `every wheel step clicks (${a[2]})`);
+    const b = await drag([...pts].reverse());
+    check(b[1] === -12, `turning back gives 12 steps up (${b[1]})`);
+    check(a[3] === 0 && b[3] === 0 && await current() === 'ipod', `turning the wheel neither scrolls (${a[3]}, ${b[3]}) nor switches`);
+    await page.evaluate(() => window.__pw.bus.emit('sound:change', { muted: true }));
+    const c = await drag(pts);
+    check(c[0] === 12 && c[2] === 0, `muted wheel is silent (${c[2]} clicks)`);
+    await page.evaluate(() => window.__pw.bus.emit('sound:change', { muted: false }));
+    await shot('ipod-wheel');
   };
   const camState = () => page.evaluate(() => [...window.__pw.camera.position.toArray(), ...window.__pw.camera.quaternion.toArray()]);
 
@@ -147,7 +202,17 @@ async function run(name) {
       });
       check(Math.max(...box) < 1, `${id} fits the view (${box.map((v) => v.toFixed(2))})`);
 
-      const btn = BUTTON[id];
+      const dir = await page.evaluate(() => {
+        const { app, camera, THREE } = window.__pw;
+        const v = camera.getWorldDirection(new THREE.Vector3()).negate();
+        return v.applyQuaternion(app.getRoot().quaternion.clone().invert()).toArray();
+      });
+      const want = { ipod: 2, ndsl: 1, f1: 2, hasselblad: 0 }[id];
+      check(Math.abs(dir[want]) > 0.98, `${id} home view is ${['the side', 'the closed lid', 'the front'][want]} (${dir.map((v) => v.toFixed(2))})`);
+
+      if (id === 'ipod') await wheel();
+      // The placeholder shutter is hidden in the side view; only the real model has it in reach.
+      const btn = kind === 'placeholder' && id === 'hasselblad' ? null : BUTTON[id];
       if (btn) {
         const pt = await page.evaluate((n) => {
           const { app, camera, THREE, bus } = window.__pw;

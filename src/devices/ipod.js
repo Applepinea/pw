@@ -1,3 +1,7 @@
+import {
+  CanvasTexture, Matrix4, MeshBasicMaterial, Plane, Quaternion, Raycaster, SRGBColorSpace, Vector2, Vector3,
+} from 'three';
+
 /**
  * iPod Classic (1st gen) device module.
  * Fixed click wheel emits wheel:step on angular drag inside [radiusInner, radiusOuter].
@@ -93,7 +97,7 @@ export default {
   enterTarget: 'screen',
   cameraPhase: [0, 1],
   setup(root, ctx) {
-    const { THREE, camera, bus, config, requestRender } = ctx;
+    const { camera, bus, config, requestRender } = ctx;
     const glass = root.getObjectByName('front_glass');
     const baseOpacity = glass?.material?.opacity ?? 0.12;
 
@@ -109,11 +113,18 @@ export default {
     lcdCanvas.width = SCREEN_W;
     lcdCanvas.height = SCREEN_H;
     const lcdCtx = lcdCanvas.getContext('2d');
-    const screenTex = new THREE.CanvasTexture(lcdCanvas);
-    screenTex.colorSpace = THREE.SRGBColorSpace;
+    const screenTex = new CanvasTexture(lcdCanvas);
+    screenTex.colorSpace = SRGBColorSpace;
+    screenTex.anisotropy = 4;
     let screenMat = null;
     if (screenNode && screenNode.isMesh) {
-      screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
+      // glTF UVs start at the top-left, three's own geometry (placeholder) at the bottom-left.
+      const { uv, position } = screenNode.geometry.attributes;
+      let top = 0;
+      for (let i = 1; i < position.count; i += 1) if (position.getY(i) > position.getY(top)) top = i;
+      screenTex.flipY = uv.getY(top) > 0.5;
+      // Not tone mapped, so the colours match the CSS transition layer.
+      screenMat = new MeshBasicMaterial({ map: screenTex, toneMapped: false });
       screenNode.material = screenMat;
     }
 
@@ -139,16 +150,17 @@ export default {
     redraw();
 
     // Pointer projection onto wheel_center local plane
-    const raycaster = new THREE.Raycaster();
-    const ndc = new THREE.Vector2();
-    const worldPos = new THREE.Vector3();
-    const worldQuat = new THREE.Quaternion();
-    const worldNormal = new THREE.Vector3();
-    const invMatrix = new THREE.Matrix4();
-    const hitWorld = new THREE.Vector3();
-    const hitLocal = new THREE.Vector3();
-    const plane = new THREE.Plane();
+    const raycaster = new Raycaster();
+    const ndc = new Vector2();
+    const worldPos = new Vector3();
+    const worldQuat = new Quaternion();
+    const worldNormal = new Vector3();
+    const invMatrix = new Matrix4();
+    const hitWorld = new Vector3();
+    const hitLocal = new Vector3();
+    const plane = new Plane();
 
+    let enterP = 0;
     /** @type {{ pointerId: number, lastAngle: number, accum: number } | null} */
     let wheelDrag = null;
 
@@ -206,7 +218,9 @@ export default {
     }
 
     function onPointer(e) {
-      if (!wheelCenter || e.type !== 'pointerdown') return;
+      if (!wheelCenter || e.type !== 'pointerdown' || wheelDrag) return;
+      // Once the push-in has started the wheel fills the view; leave the gesture to scrolling.
+      if (enterP > config.switchLockProgress) return;
       const hit = projectToWheel(e);
       if (!hit) return;
       if (hit.r < radiusInner || hit.r > radiusOuter) return;
@@ -217,6 +231,14 @@ export default {
       window.addEventListener('pointerup', endWheelDrag);
       window.addEventListener('pointercancel', endWheelDrag);
     }
+
+    // On touch screens the browser would take over a vertical move as a scroll and cancel the drag.
+    // pointerdown comes before touchstart, so wheelDrag is already set here.
+    const sceneEl = document.getElementById('scene');
+    const keepTouch = (e) => {
+      if (wheelDrag && e.cancelable) e.preventDefault();
+    };
+    sceneEl?.addEventListener('touchstart', keepTouch, { passive: false });
 
     const offBtn = bus.on('button:down', (detail) => {
       if (detail?.device !== 'ipod') return;
@@ -248,6 +270,7 @@ export default {
 
     return {
       setEnter(p) {
+        enterP = p;
         if (glass?.material) {
           const fade = Math.max(0, Math.min(1, (p - 0.78) / 0.18));
           glass.material.opacity = baseOpacity * (1 - fade);
@@ -258,6 +281,7 @@ export default {
       onPointer,
       dispose() {
         endWheelDrag();
+        sceneEl?.removeEventListener('touchstart', keepTouch);
         offBtn();
         screenTex.dispose();
         if (screenMat) screenMat.dispose();

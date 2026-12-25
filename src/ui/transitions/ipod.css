@@ -1,6 +1,7 @@
 /* 1st-gen iPod monochrome LCD transition style */
 
-.transition-ipod {
+/* The id is needed to beat the default background of #transition. */
+#transition.transition-ipod {
   display: flex;
   align-items: center;
   justify-content: center;

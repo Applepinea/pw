@@ -23,7 +23,6 @@ export function createClickAudio({ bus, initialMuted } = {}) {
   let audioCtx = null;
   /** @type {AudioBuffer | null} */
   let noiseBuf = null;
-  let unlocked = false;
   let disposed = false;
 
   function ensureContext() {
@@ -47,21 +46,20 @@ export function createClickAudio({ bus, initialMuted } = {}) {
   }
 
   function unlock() {
-    if (disposed || unlocked) return;
+    if (disposed) return;
     const ctx = ensureContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    unlocked = true;
+    // Not only 'suspended': iOS uses 'interrupted' after a call or an app switch.
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   }
 
   function play() {
     if (disposed || muted) return;
     const ctx = ensureContext();
     if (!ctx || !noiseBuf) return;
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
+      // Skip this click: sources queued on a stopped context all fire at once when it resumes.
       ctx.resume().catch(() => {});
+      return;
     }
 
     try {
@@ -88,12 +86,11 @@ export function createClickAudio({ bus, initialMuted } = {}) {
     }
   }
 
+  // For touch, only the end of a gesture counts as a user activation, so listen to both ends and
+  // keep listening: the context can be stopped again later.
+  const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
   const onGesture = () => unlock();
-  if (typeof window !== 'undefined') {
-    window.addEventListener('pointerdown', onGesture, { once: true, passive: true });
-    window.addEventListener('touchstart', onGesture, { once: true, passive: true });
-    window.addEventListener('keydown', onGesture, { once: true, passive: true });
-  }
+  GESTURES.forEach((t) => window.addEventListener(t, onGesture, { capture: true, passive: true }));
 
   const offStep = bus?.on('wheel:step', () => play()) || (() => {});
   const offSound = bus?.on('sound:change', (detail) => {
@@ -105,11 +102,7 @@ export function createClickAudio({ bus, initialMuted } = {}) {
     disposed = true;
     offStep();
     offSound();
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerdown', onGesture);
-      window.removeEventListener('touchstart', onGesture);
-      window.removeEventListener('keydown', onGesture);
-    }
+    GESTURES.forEach((t) => window.removeEventListener(t, onGesture, { capture: true }));
     if (audioCtx) {
       audioCtx.close().catch(() => {});
       audioCtx = null;

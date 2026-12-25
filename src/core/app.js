@@ -68,7 +68,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
   function loadRawRoot(def, onProgress) {
     if (usePlaceholderFor(def.id)) {
       onProgress?.(1);
-      return Promise.resolve(buildPlaceholder(def, THREE));
+      return Promise.resolve(buildPlaceholder(def));
     }
     const existing = inflight.get(def.id);
     if (existing) return existing;
@@ -76,7 +76,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     const promise = loadModel(url, onProgress, renderer)
       .catch((err) => {
         console.warn(`[app] failed to load ${url}, falling back to placeholder:`, err);
-        return buildPlaceholder(def, THREE);
+        return buildPlaceholder(def);
       })
       .finally(() => inflight.delete(def.id));
     inflight.set(def.id, promise);
@@ -134,7 +134,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
           root.visible = false;
           applyHomePose(root, id);
           scene.add(root);
-          const ctx = { THREE, scene, camera, bus, quality, config, requestRender };
+          const ctx = { scene, camera, bus, quality, config, requestRender };
           const instance = def.setup(root, ctx);
           cache.set(id, { root, instance, def });
         }).catch(() => {});
@@ -152,7 +152,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     applyHomePose(root, def.id);
     root.visible = false;
     scene.add(root);
-    const ctx = { THREE, scene, camera, bus, quality, config, requestRender };
+    const ctx = { scene, camera, bus, quality, config, requestRender };
     const instance = def.setup(root, ctx);
     const entry = { root, instance, def };
     cache.set(def.id, entry);

@@ -5,7 +5,7 @@ import { createRenderer } from './core/renderer.js';
 import { createApp } from './core/app.js';
 import { createInput } from './core/input.js';
 import { createScroll } from './core/scroll.js';
-import { homePose, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
+import { homePose, viewAt, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
 import { createPress } from './core/press.js';
 import { createPicker } from './core/picker.js';
 import * as registry from './devices/registry.js';
@@ -62,6 +62,12 @@ function getViewport() {
     width: Math.max(window.innerWidth || 1, 1),
     height: Math.max(window.innerHeight || 1, 1),
   };
+}
+
+/** Camera pose around the device at progress p, before the push-in into the screen. */
+function devicePose(entry, p) {
+  const view = viewAt(config.devices[entry.def.id]?.view, p);
+  return homePose(entry.root, camera, getViewport(), view);
 }
 
 let cachedHomePose = null;
@@ -132,19 +138,17 @@ function applyEnter(p) {
   }
 
   canvas.style.opacity = '1';
-  if (!cachedHomePose) {
-    cachedHomePose = homePose(entry.root, camera, getViewport());
-  }
+  const base = devicePose(entry, p);
   const targetObj = app.getEnterTarget();
   const phase = entry.def?.cameraPhase || [0, 1];
   const tCam = easeInOutCubic(remap(p, phase));
 
   if (targetObj && tCam > 0) {
     const dest = screenPose(targetObj, camera, getViewport(), config.coverScale);
-    lerpPose(cachedHomePose, dest, tCam, camera);
-  } else if (cachedHomePose) {
-    camera.position.copy(cachedHomePose.position);
-    camera.quaternion.copy(cachedHomePose.quaternion);
+    lerpPose(base, dest, tCam, camera);
+  } else {
+    camera.position.copy(base.position);
+    camera.quaternion.copy(base.quaternion);
     camera.updateMatrixWorld(true);
   }
 
@@ -161,7 +165,7 @@ const app = createApp({
   registry,
   canSwitch,
   onReady(entry) {
-    cachedHomePose = homePose(entry.root, camera, getViewport());
+    cachedHomePose = devicePose(entry, 0);
     renderContent(entry.def.id);
     scroll?.setDeviceId(entry.def.id);
     scroll?.reset();
@@ -223,7 +227,8 @@ bus.on('lang:change', ({ lang } = {}) => {
 window.addEventListener('resize', () => {
   const entry = app.getCurrent();
   if (!entry) return;
-  cachedHomePose = homePose(entry.root, camera, getViewport());
+  app.setEnter(0);
+  cachedHomePose = devicePose(entry, 0);
   applyEnter(scroll?.p ?? 0);
 });
 

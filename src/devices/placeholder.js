@@ -1,3 +1,34 @@
+import {
+  BoxGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  SRGBColorSpace,
+} from 'three';
+
+// Only what is used here: handing the whole namespace around would stop tree-shaking.
+const KIT = {
+  BoxGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  SRGBColorSpace,
+};
+
 /**
  * Build placeholder 3D box devices obeying PLAN.md section 4 node conventions.
  * Real GLBs can replace these directly without changing device modules.
@@ -273,10 +304,10 @@ const BUILDERS = {
 /**
  * Create a placeholder device matching PLAN.md section 4.
  * @param {{ id: string }} def
- * @param {typeof import('three')} THREE
  * @returns {import('three').Group}
  */
-export function buildPlaceholder(def, THREE) {
+export function buildPlaceholder(def) {
+  const THREE = KIT;
   const builder = BUILDERS[def?.id];
   if (!builder) {
     const group = new THREE.Group();

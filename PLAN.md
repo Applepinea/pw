@@ -189,7 +189,7 @@ export default {
   placeholder: { /* 给 placeholder.js 的尺寸和零件位置 */ },
   enterTarget: 'screen',
   cameraPhase: [0, 1],          // p 在这段里镜头推进；NDSL 例如 [0.35, 1]
-  setup(root, ctx) {            // ctx = { THREE, scene, camera, bus, quality, config, requestRender }
+  setup(root, ctx) {            // 需要的类直接 import { X } from 'three'；ctx = { scene, camera, bus, quality, config, requestRender }
     return {
       setEnter(p) {},           // 设备自己的动画（开盖、遮光罩弹开），只依赖 p
       onPointer(e) {},          // 可选：iPod 转盘拖动
