@@ -224,6 +224,7 @@ createPicker({
   bus,
   getRoot: () => app.getRoot(),
   getDeviceId: () => app.getCurrentId(),
+  getInstance: () => app.getCurrent()?.instance,
   press,
   onPointerFallback: (e) => {
     app.getCurrent()?.instance?.onPointer?.(e);
@@ -243,6 +244,9 @@ createNav({
     app.switchTo(id);
   },
 });
+
+// A button that a device kept pressed (Hasselblad T catch)
+bus.on('button:release', ({ name }) => press.up(app.getRoot()?.getObjectByName(name)));
 
 bus.on('enter:progress', ({ p }) => applyEnter(p));
 

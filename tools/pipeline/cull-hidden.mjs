@@ -112,22 +112,17 @@ async function look([width, height]) {
       shoot();
       if (k % 8 === 0) { press(true); shoot(); press(false); }
     }
-    // Knobs and cranks in every position, seen from the first half of the way in
-    const turning = (entry.instance.turns ?? []).map(([name, axis]) => {
-      const o = root.getObjectByName(name);
-      return [o, o.quaternion.clone(), new THREE.Vector3(...axis)];
-    });
-    if (turning.length) {
+    // Knobs, rings, cranks and paddles in every position, seen from the first half of the way in
+    const { motion } = entry.instance;
+    if (motion) {
       for (const p of [0, 0.2, 0.4]) {
         bus.emit('enter:progress', { p });
-        for (let k = 1; k < 30; k++) {
-          for (const [o, base, axis] of turning) o.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(axis, (k / 30) * Math.PI * 2));
-          root.updateMatrixWorld(true);
+        for (let k = 0; k <= 30; k++) {
+          motion.pose(k / 30);
           shoot();
         }
       }
-      for (const [o, base] of turning) o.quaternion.copy(base);
-      root.updateMatrixWorld(true);
+      motion.pose(null);
     }
     bus.emit('enter:progress', { p: 0 });
     // The slide: the camera swings round the device, a little further than core/carousel.js goes

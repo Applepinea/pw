@@ -83,7 +83,8 @@ for (const [child, parent] of Object.entries(def?.under ?? {})) {
 for (const n of nodes) {
   const name = n.getName();
   const x = n.getExtras();
-  if (/^(btn|knob|toggle|paddle)_/.test(name) && n.getMesh()) {
+  if (x.turnAxis) check(near(Math.hypot(...x.turnAxis), 1, 0.01), `${name}.turnAxis is a unit vector ${JSON.stringify(x.turnAxis)}`);
+  if (/^(btn|knob|toggle|paddle)_/.test(name) && n.getMesh() && !x.turnAxis) {
     const a = x.pressAxis;
     check(Array.isArray(a) && a.length === 3 && near(Math.hypot(...a), 1, 0.01), `${name}.pressAxis is a unit vector ${JSON.stringify(a)}`);
     check(x.pressDepth > 0 && x.pressDepth < 0.01, `${name}.pressDepth ${x.pressDepth} m`);

@@ -93,6 +93,7 @@ export function createClickAudio({ bus, initialMuted } = {}) {
   GESTURES.forEach((t) => window.addEventListener(t, onGesture, { capture: true, passive: true }));
 
   const offStep = bus?.on('wheel:step', () => play()) || (() => {});
+  const offControl = bus?.on('control:step', () => play()) || (() => {});
   const offSound = bus?.on('sound:change', (detail) => {
     if (typeof detail?.muted === 'boolean') muted = detail.muted;
   }) || (() => {});
@@ -101,6 +102,7 @@ export function createClickAudio({ bus, initialMuted } = {}) {
     if (disposed) return;
     disposed = true;
     offStep();
+    offControl();
     offSound();
     GESTURES.forEach((t) => window.removeEventListener(t, onGesture, { capture: true }));
     if (audioCtx) {

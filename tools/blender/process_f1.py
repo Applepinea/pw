@@ -3,6 +3,7 @@
 Source: 332k tris, 4.15 units wide, already upright and front-facing (Blender -Y).
 """
 import os
+import numpy
 import subprocess
 import sys
 from array import array
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
 
 WIDTH = 0.280
-FRONT, BACK = (0, 1, 0), (0, -1, 0)     # push away from the driver / pull towards the driver
+FRONT = (0, 1, 0)     # push away from the driver
 
 src, out = script_args()
 load(src)
@@ -182,7 +183,32 @@ def cut_disc(obj, cx, cz, radius, front_of):
     return split_faces(obj, [inside, rest])
 
 
+def symmetry_axis(obj):
+    """(point, direction) of a thumb wheel's axis, from its two flat ends: no other direction has as much flat area."""
+    faces = [(p.area, p.normal.copy(), p.center.copy()) for p in obj.data.polygons]
+    sums = {}
+    for area, n, _ in faces:
+        n = n if (n.x + 2 * n.z) >= 0 else -n
+        key = tuple(round(c * 25) for c in n)
+        sums[key] = sums.get(key, 0) + area
+    guess = Vector(max(sums, key=sums.get)).normalized()
+    axis = Vector()
+    for area, n, _ in faces:
+        d = n.dot(guess)
+        if abs(d) > 0.997:
+            axis += n * area * (1 if d > 0 else -1)
+    axis.normalize()
+    # Middle of the widest slice across the axis, which is the rim.
+    co = numpy.array([v.co[:] for v in obj.data.vertices])
+    u = axis.orthogonal().normalized()
+    w = axis.cross(u)
+    middle = [(max(co @ numpy.array(d)) + min(co @ numpy.array(d))) / 2 for d in (axis, u, w)]
+    print('ROLLER', [round(c, 4) for c in axis])
+    return axis * middle[0] + u * middle[1] + w * middle[2], axis
+
+
 statics = []
+turning = []  # (object, name, a point on its axis, axis), in source units
 
 # Rear quick-release: never visible from the front.
 for name in ('Circle.004_connector_0', 'Circle.004_connector2_0'):
@@ -225,7 +251,7 @@ for i, names in enumerate((('Circle.007_knob_0', 'Circle.007_knob_purple'), ('Ci
         o = take(n)
         recolor(o, satin)
         parts.append(reduce(o, 1600 if o.name.endswith('knob_0') else 300))
-    pressables.append((join(parts, f'knob_{i}'), f'knob_{i}', FRONT, 0.0008))
+    turning.append((join(parts, f'knob_{i}'), f'knob_{i}', None, FRONT))
 
 # --- toggles: the purple lever moves, the collar stays ------------------------------------------------
 satin_static = []
@@ -233,7 +259,7 @@ for side, lever, collar in (('l', 'Plane.012_toggle2', 'Plane.012_toggle_0'), ('
     a, b = take(lever), take(collar)
     recolor(a, satin)
     recolor(b, satin)
-    pressables.append((reduce(a, 300), f'toggle_{side}', FRONT, 0.001))
+    turning.append((reduce(a, 300), f'toggle_{side}', center(b), (1, 0, 0)))  # tips up and down in its collar
     satin_static.append(reduce(b, 200))
 for n, t in (('Plane.009_toggle_back_0', 300), ('Plane.009_toggle_back2', 300), ('Plane.010_screen_frame', 2800)):
     o = take(n)
@@ -241,11 +267,17 @@ for n, t in (('Plane.009_toggle_back_0', 300), ('Plane.009_toggle_back2', 300), 
     satin_static.append(reduce(o, t))
 statics.append(join(satin_static, 'trim'))
 
-# --- shift paddles (upper rear pair) and the static ones -----------------------------------------------
-for p in loose_parts(take('Plane.006_gray'), 1e-5):
-    side = 'l' if center(p).x < 0 else 'r'
-    pressables.append((reduce(p, 800), f'paddle_{side}', BACK, 0.002))
-statics.append(join([reduce(take('Plane.007_gray'), 1100), reduce(take('Plane.008_gray'), 900)], 'rear_paddles'))
+# --- paddles, three pairs: upper (free to assign), middle (gears), lower (clutch) ----------------------------
+# Each is hinged at its inner end; pulled towards the driver, so both turn about the vertical.
+for n, t in (('Plane.006_gray', 800), ('Plane.007_gray', 550), ('Plane.008_gray', 450)):
+    for p in loose_parts(take(n), 1e-5):
+        lo, hi = bounds(p)
+        c, size = (lo + hi) / 2, hi - lo
+        left = c.x < 0
+        kind = 'paddle_top' if n == 'Plane.006_gray' else 'clutch' if size.z > 0.3 * size.x else 'paddle'
+        hinge = hi.x if left else lo.x
+        root_y = max((v.co.y if abs(v.co.x - hinge) < 0.05 * size.x else -9) for v in p.data.vertices)
+        turning.append((reduce(p, t), f"{kind}_{'l' if left else 'r'}", Vector((hinge, root_y, c.z)), (0, 0, 1 if left else -1)))
 
 # --- grips, stickers, thumb rollers ----------------------------------------------------------------------
 grips = []
@@ -256,8 +288,20 @@ for n, t in (('Plane.001_handle', 2400), ('Plane.002_handle2', 2500), ('Plane.00
 use_vertex_color(alcantara)
 use_vertex_color(satin)
 statics.append(join(grips, 'grips'))
-statics.append(join([reduce(take('Circle_rotary_sticker'), 1300)], 'dials'))
-statics.append(join([reduce(p, 900) for p in loose_parts(take('Cylinder.004_rotarywheel'), 1e-5)], 'rollers'))
+stickers = [(reduce(p, 433), center(p)) for p in loose_parts(take('Circle_rotary_sticker'), 1e-5)]
+turning = [(o, n, min((c for _, c in stickers), key=lambda c: abs(c.x - center(o).x)) if at is None else at, axis)
+           for o, n, at, axis in turning]
+statics.append(join([o for o, _ in stickers], 'dials'))
+sides = {'l': [], 'r': []}
+for p in loose_parts(take('Cylinder.004_rotarywheel'), 1e-5):
+    sides['l' if center(p).x < 0 else 'r'].append(p)
+for side, wheels in sides.items():
+    for i, p in enumerate(sorted(wheels, key=lambda p: -center(p).z), 1):
+        at, axis = symmetry_axis(p)
+        # Turning by a positive angle brings the next higher number to the front.
+        up = abs(axis.z) > abs(axis.x)
+        want = Vector((0, 0, -1 if side == 'l' else 1)) if up else Vector((1, 0, 0))
+        turning.append((reduce(p, 900), f'roller_{side}{i}', at, axis if axis.dot(want) > 0 else -axis))
 
 # --- LEDs: three separate meshes, so the site can light them --------------------------------------------------
 for src_name, name in (('Circle.003_led', 'leds_top'), ('Circle.009_led', 'leds_left'), ('Circle.008_led', 'leds_right')):
@@ -284,9 +328,12 @@ statics.append(quad('screen_glass', lo.y - 0.006, glass))
 # --- scale, name, export ------------------------------------------------------------------------------------------
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 a, b = bounds(meshes)
-transform_all(meshes, Matrix.Scale(WIDTH / (b.x - a.x), 4))
+scale = WIDTH / (b.x - a.x)
+transform_all(meshes, Matrix.Scale(scale, 4))
 for ob, name, axis, depth in pressables:
     button(ob, name, axis, depth)
+for ob, name, at, axis in turning:
+    pivot_part(ob, name, at * scale, axis)
 for ob in meshes:
     print('PART', ob.name, tri_count(ob), [m.name for m in ob.data.materials])
 finish(meshes, out)

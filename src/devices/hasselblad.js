@@ -1,5 +1,5 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
-import { createTurner } from './turn.js';
+import { createMotion } from './motion.js';
 
 /**
  * Hasselblad 500C/M device module.
@@ -9,9 +9,30 @@ import { createTurner } from './turn.js';
 
 const SCREEN_SIZE = 384;
 const LCD_SCALE = 3;
-const FOCUS_STEPS = ['1.2m', '2.0m', '5.0m', '∞'];
 const FRAMES = 12; // on a roll of 120 film
-const EXPOSURES = ['1/250  f/5.6', '1/125  f/8', '1/500  f/4', '1/60  f/11'];
+const DEG = Math.PI / 180;
+const TURN = Math.PI * 2;
+
+// The scales are printed on the rings at uneven distances, so every click stop has its own angle, in degrees from the
+// setting in the model (1/250, f/4), left to right as seen from behind the camera's index line.
+const SPEEDS = [['B', 51.1], ['1', 45.7], ['1/2', 41.2], ['1/4', 36.2], ['1/8', 31.5], ['1/15', 26.2], ['1/30', 20.4],
+  ['1/60', 14.4], ['1/125', 7.7], ['1/250', 0], ['1/500', -8.2]];
+const APERTURES = [['22', 46.1], ['16', 37.7], ['11', 29.9], ['8', 23.4], ['5.6', 16.3], ['4', 9.1], ['2.8', 1.5]]
+  .map(([f, a]) => [f, a - 9.1]);
+/** Distance scale: metres and the angle that brings them to the index line. The model starts at about 1.2 m. */
+const DISTANCES = [[Infinity, -163], [20, -154], [10, -139], [7, -125], [5, -110.5], [4, -95], [3, -81], [2.5, -66], [2, -52],
+  [1.7, -36.5], [1.5, -22], [1.3, -5], [1, 10], [0.9, 26]];
+const FILM_TURNS = 10; // from an empty spool to the first frame
+
+function distanceText(angle) {
+  const a = angle / DEG;
+  const i = Math.max(1, DISTANCES.findIndex(([, at]) => at >= a - 1e-6));
+  const [[far, from], [near, to]] = [DISTANCES[i - 1], DISTANCES[i]];
+  const t = Math.min(1, Math.max(0, (a - from) / (to - from)));
+  const m = 1 / ((1 - t) / far + t / near);
+  if (m > 40) return '∞';
+  return `${m >= 10 ? m.toFixed(0) : m.toFixed(1)}m`;
+}
 
 function detectDocLang() {
   const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
@@ -69,11 +90,11 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.fillText('6×6  80mm', inset + 10, inset + 16);
   ctx2d.fillText(`${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
   ctx2d.textAlign = 'right';
-  ctx2d.fillText(FOCUS_STEPS[state.focusIdx], s - inset - 10, inset + 16);
+  ctx2d.fillText(state.distance, s - inset - 10, inset + 16);
 
   ctx2d.textAlign = 'center';
   ctx2d.font = `600 14px ${font}`;
-  ctx2d.fillText(EXPOSURES[(state.frame - 1) % EXPOSURES.length], s / 2, s - inset - 16);
+  ctx2d.fillText(`${SPEEDS[state.speed][0]}  f/${APERTURES[state.aperture][0]}`, s / 2, s - inset - 16);
 }
 
 /** Vignette towards the corners; it fades out as the screen turns into the page, which has a plain background. */
@@ -105,13 +126,20 @@ export default {
       .filter(Boolean);
 
     const state = {
-      focusIdx: 0,
+      distance: '1.2m',
+      speed: 9,
+      aperture: 5,
+      linked: false, // speed and aperture rings coupled
+      wound: false, // the crank is locked until the next release
+      windBase: 0,
+      filmBase: 0,
+      timeLock: false, // T: the release stays in once pressed
+      held: false, // release pressed
       frame: 1,
       blink: false,
       lang: detectDocLang(),
     };
     let blinkTimer = 0;
-    const turner = createTurner(requestRender);
 
     const screen = createDeviceScreen(root.getObjectByName('screen'), {
       w: SCREEN_SIZE,
@@ -137,9 +165,100 @@ export default {
       }
     });
 
+    const angles = (list) => list.map(([, a]) => a * DEG);
+    /** How far a ring can go: when coupled, both have to stay on their scale. */
+    const ringLimits = (own, other, ownList, otherList) => () => {
+      const last = ownList.length - 1;
+      let [from, to] = [0, last];
+      if (state.linked) {
+        from = Math.max(0, state[own] - state[other]);
+        to = Math.min(last, state[own] + otherList.length - 1 - state[other]);
+      }
+      return [ownList[to][1] * DEG, ownList[from][1] * DEG];
+    };
+    const ringStep = (own, other, otherRing) => (k) => {
+      const by = k - state[own];
+      state[own] = k;
+      if (state.linked) {
+        state[other] += by;
+        motion.set(otherRing, state[other]);
+      }
+      redraw();
+    };
+
+    const motion = createMotion({
+      root, device: 'hasselblad', bus, requestRender,
+      parts: {
+        // One full turn clockwise winds the film and cocks the shutter; then it is locked until the next release.
+        crank: {
+          kind: 'turn',
+          max: 9,
+          limits: () => [state.windBase, state.windBase + (state.wound || state.held ? 0 : TURN)],
+          onTurn(angle) {
+            if (state.wound || state.held || angle < state.windBase + TURN - 0.02) return;
+            state.wound = true;
+            state.windBase += TURN;
+            state.frame = (state.frame % FRAMES) + 1;
+            bus.emit('control:step', { device: 'hasselblad', name: 'crank', dir: 1 });
+            redraw();
+          },
+        },
+        // Film magazine: clockwise until it stops at the first frame, then back until the handle is home.
+        crank_film: {
+          kind: 'turn',
+          max: 9,
+          tap: TURN,
+          limits: () => [Math.floor((filmAngle + 0.01) / TURN) * TURN, state.filmBase + FILM_TURNS * TURN],
+          onTurn(angle, done) {
+            const back = angle < filmAngle;
+            filmAngle = angle;
+            if (back && done && Math.abs(angle / TURN - Math.round(angle / TURN)) < 0.01) state.filmBase = angle;
+          },
+        },
+        ring_shutter: {
+          kind: 'turn', stops: angles(SPEEDS), limits: ringLimits('speed', 'aperture', SPEEDS, APERTURES), onStep: ringStep('speed', 'aperture', 'ring_aperture'),
+        },
+        ring_aperture: {
+          kind: 'turn', stops: angles(APERTURES), limits: ringLimits('aperture', 'speed', APERTURES, SPEEDS), onStep: ringStep('aperture', 'speed', 'ring_shutter'),
+        },
+        // Smooth, no click stops; ends at infinity and at 0.9 m.
+        knob_focus: {
+          kind: 'turn',
+          tap: -30 * DEG,
+          limits: () => [DISTANCES[0][1] * DEG, DISTANCES[DISTANCES.length - 1][1] * DEG],
+          onTurn(angle) {
+            const text = distanceText(angle);
+            if (text === state.distance) return;
+            state.distance = text;
+            redraw();
+          },
+        },
+        // The catch around the release button: O = normal, T = the release stays in until it is pushed back.
+        lever_time: {
+          kind: 'turn',
+          stops: [0, 46 * DEG],
+          travel: 26,
+          reach: 46 * DEG,
+          limits: () => [0, 46 * DEG],
+          onStep(k) {
+            state.timeLock = k === 1;
+            if (state.timeLock || !state.held || fingerOn) return;
+            state.held = false;
+            bus.emit('button:release', { device: 'hasselblad', name: 'btn_shutter' });
+          },
+        },
+      },
+    });
+    let filmAngle = 0;
+    let fingerOn = false;
+
     const offBtn = bus.on('button:down', (detail) => {
       if (detail?.device !== 'hasselblad') return;
       if (detail.name === 'btn_shutter') {
+        fingerOn = true;
+        if (state.held) return;
+        state.held = true;
+        state.wound = false;
         if (blinkTimer) window.clearTimeout(blinkTimer);
         state.blink = true;
         redraw();
@@ -148,21 +267,21 @@ export default {
           blinkTimer = 0;
           redraw();
         }, 120);
-      } else if (detail.name === 'knob_focus') {
-        state.focusIdx = (state.focusIdx + 1) % FOCUS_STEPS.length;
-        turner.turn(root.getObjectByName('knob_focus'), [0, 0, 1], Math.PI / 5);
-        redraw();
-      } else if (detail.name === 'crank') {
-        // One full turn winds the film on to the next frame.
-        state.frame = (state.frame % FRAMES) + 1;
-        turner.turn(root.getObjectByName('crank'), [1, 0, 0], Math.PI * 2);
-        redraw();
+      } else if (detail.name === 'btn_link') {
+        state.linked = !state.linked;
       }
+    });
+    const offUp = bus.on('button:up', (detail) => {
+      if (detail?.device !== 'hasselblad' || detail.name !== 'btn_shutter') return;
+      fingerOn = false;
+      if (!state.timeLock) state.held = false;
     });
 
     return {
       screen,
-      turns: [['knob_focus', [0, 0, 1]], ['crank', [1, 0, 0]]], // for tools/pipeline/cull-hidden.mjs
+      motion,
+      /** Buttons that stay in after the finger has gone. */
+      latched: (name) => (name === 'btn_link' && state.linked) || (name === 'btn_shutter' && state.timeLock),
       setEnter(p) {
         const h = Math.max(0, Math.min(1, p / 0.5));
         for (const pivot of pivots) {
@@ -176,7 +295,8 @@ export default {
         if (blinkTimer) window.clearTimeout(blinkTimer);
         offLang();
         offBtn();
-        turner.dispose();
+        offUp();
+        motion.dispose();
         screen.dispose();
       },
     };

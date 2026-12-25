@@ -102,7 +102,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 ### 4.1 通用
 
-- 看不见的面已由 `tools/pipeline/cull-hidden.mjs` 删除（按真实镜头路线判断），不透明材质全部改成单面。会转的零件写在设备模块的 `turns` 里（`devices/turn.js`），新加时也要重跑。**改了 `view`、运镜、切换时的转动幅度或开盖角，要对受影响的设备重跑 `node tools/pipeline/build.mjs <id> --skip-blender`，否则可能露出缺口。**
+- 看不见的面已由 `tools/pipeline/cull-hidden.mjs` 删除（按真实镜头路线判断），不透明材质全部改成单面。会转的零件写在设备模块的 `motion` 里（`devices/motion.js`），新加或改行程时也要重跑。**改了 `view`、运镜、切换时的转动幅度或开盖角，要对受影响的设备重跑 `node tools/pipeline/build.mjs <id> --skip-blender`，否则可能露出缺口。**
 
 - 格式 `.glb`；Y 轴朝上；设备正面（使用者看的那面）朝 +Z；单位米，按真实尺寸。
 - 根节点叫 `device`，原点在静止姿态包围盒的中心。
@@ -120,8 +120,8 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 |---|---|---|---|
 | `ipod` | 102×62×20 mm | `screen`；`wheel`（转盘本体，不可按）；`wheel_center`（空物体，在转盘圆心，本地 Z = 转盘法线，`userData.radiusInner` / `radiusOuter` 米）；`btn_menu`（上）`btn_prev`（左）`btn_next`（右）`btn_play`（下）`btn_select`（中） | `screen` |
 | `ndsl` | 合盖 133×74×22 mm | `base`；`lid_pivot`（铰链轴，带 `openAngle`）及其下的 `lid`；`screen_top`（在 lid 里）、`screen_bottom`；`btn_a` `btn_b` `btn_x` `btn_y` `btn_dpad` `btn_start` `btn_select` `btn_l` `btn_r` | `screen_top` |
-| `f1` | 约 280×150 mm | `screen`、`screen_glass`；按钮 `btn_l1…btn_lN`、`btn_r1…btn_rN`（各侧从上到下编号）；`knob_1…knob_3`（可按）；`toggle_l` `toggle_r`；有拨片的话 `paddle_l` `paddle_r` | `screen` |
-| `hasselblad` | 机身约 90 mm 方 + 镜头 | `screen`（毛玻璃方形，法线 +Y）；`hood_lid_pivot`（遮光罩顶盖）；可选 `hood_side_l_pivot` `hood_side_r_pivot` `hood_back_pivot`；`btn_shutter`；可选 `crank` `knob_focus`。镜头朝 +Z | `screen` |
+| `f1` | 约 280×150 mm | `screen`、`screen_glass`；按钮 `btn_l1…btn_lN`、`btn_r1…btn_rN`（各侧从上到下编号）；`knob_1…3`、拨轮 `roller_l1…l3` `roller_r1…r3`、拨杆 `toggle_l` `toggle_r`、背后拨片从上到下 `paddle_top_l/r`、`paddle_l/r`（换挡）、`clutch_l/r`（离合），都带 `turnAxis` | `screen` |
+| `hasselblad` | 机身约 90 mm 方 + 镜头 | `screen`（毛玻璃方形，法线 +Y）；`hood_lid_pivot`（遮光罩顶盖）；可选 `hood_side_l_pivot` `hood_side_r_pivot` `hood_back_pivot`；`btn_shutter` `btn_mirror`（预释放）`btn_link`（在 `ring_aperture` 下，联动钮）；带 `turnAxis` 的 `crank` `crank_film` `ring_shutter` `ring_aperture` `knob_focus` `lever_time`。镜头朝 +Z | `screen` |
 
 - NDSL 方向：底座平放在 XZ 平面，按键面朝 +Y，铰链在 -Z 一侧沿 X 轴。
 - F1 的四颗 LED 节点（`Circle.003/008/009`）缩放异常，处理时把变换应用掉。
@@ -171,6 +171,8 @@ export const config = {
 | `enter:progress` | `{ id, p }` | scroll |
 | `enter:done` / `enter:back` | `{ id }` | scroll（p 到 1 / 从 1 回落） |
 | `button:down` / `button:up` | `{ device, name, point }`（`point` 只有 down 有：点中的位置，按钮本地坐标） | picker |
+| `button:release` | `{ device, name }`：设备让一直按着的按钮弹起（哈苏 T 锁） | devices |
+| `control:step` | `{ device, name, dir }`：旋钮、拨轮、环、拨杆、拨片过了一格 | devices/motion |
 | `wheel:step` | `{ dir: 1 | -1 }` | ipod |
 | `lang:change` | `{ lang: 'zh' | 'en' }` | i18n |
 | `theme:change` | `{ mode: 'light' | 'dark' }` | theme |
@@ -185,6 +187,8 @@ export const config = {
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
 - `app.js`：只加载当前设备；切换时先显示加载动画，加载完由 `carousel.js` 滑入（两台同帧渲染，拖动时跟手，松手滑完或弹回；减少动态效果时直接切换）；空闲时逐台加载、预编译着色器、上传贴图并试画一次（`warmUp`），画面在动时后台工作暂停；`keepAll` 关闭时才释放离开超过一台的设备。p > 0.02 时禁止左右切换。
 - `picker.js` + `press.js`：点中 `btn_*`、`paddle_*`、`knob_*`、`toggle_*`、`crank` 就发（触屏会找手指周围 16 px 内最近的按钮；在按钮上起手滑动不算按） `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
+- 会转的零件：模型写 `turnAxis`（单位向量，零件本地轴），设备模块用 `createMotion()`（`devices/motion.js`）登记卡位、限位、回弹，并在返回值里带上 `motion`；`picker.js` 负责跟手（`core/grab.js`）。有 `turnAxis` 的不用写 `pressAxis`。返回值里可选 `latched(name)`：为真时松手后按钮不弹起。
+- 帧率面板 `ui/fps.js`：地址加 `?fps` 才加载；`?dpr=2`、`?aa=0` 用来对比清晰度和抗锯齿的开销。
 
 ### 5.5 设备模块（devices/<id>.js）
 

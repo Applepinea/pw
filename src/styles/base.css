@@ -123,6 +123,9 @@ button:focus-visible {
   display: block;
   z-index: 0;
   touch-action: pan-y; /* sideways drags switch devices */
+  -webkit-user-select: none; /* paddles are held down */
+  user-select: none;
+  -webkit-touch-callout: none;
   background-color: var(--bg);
 }
 

@@ -346,22 +346,113 @@ async function run(name) {
       }
 
       if (kind === 'real' && (id === 'f1' || id === 'hasselblad')) {
-        // Knobs turn, and the screen says what the control does.
-        const used = await page.evaluate(async (dev) => {
-          const { app, bus } = window.__pw;
-          const names = dev === 'f1' ? ['knob_1', 'knob_2', 'knob_3'] : ['knob_focus'];
-          const image = () => app.getCurrent().instance.screen.mesh.material.map.image.toDataURL();
-          const res = [];
-          for (const n of names) {
-            const o = app.getRoot().getObjectByName(n);
-            const [q, before] = [o.quaternion.clone(), image()];
-            bus.emit('button:down', { device: dev, name: n });
-            await new Promise((r) => { setTimeout(r, 700); });
-            res.push(o.quaternion.angleTo(q) * 57.3, image() !== before);
-          }
-          return res;
-        }, id);
-        check(used.every((v) => v === true || (v > 20 && v < 40)), `${id} knobs turn and show on the screen (${used.map((v) => (v === true ? 'yes' : v && v.toFixed(0)))})`);
+        // Dials, levers and paddles, moved with a real mouse or finger.
+        const middle = (n) => page.evaluate((name) => {
+          const { app, camera, THREE } = window.__pw;
+          const o = app.getRoot().getObjectByName(name);
+          const px = (v) => { v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+          // The visible spot closest to its middle
+          const b = new THREE.Box3().setFromObject(o, true);
+          const xy = Array.from({ length: 8 }, (_, i) => px(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)));
+          const [x0, x1, y0, y1] = [Math.min(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[1]))];
+          const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+          const ray = new THREE.Raycaster();
+          const spots = Array.from({ length: 81 }, (_, i) => [x0 + (x1 - x0) * ((i % 9) + 0.5) / 9, y0 + (y1 - y0) * (Math.floor(i / 9) + 0.5) / 9])
+            .sort((p, q) => Math.hypot(p[0] - cx, p[1] - cy) - Math.hypot(q[0] - cx, q[1] - cy));
+          const hit = spots.find(([x, y]) => {
+            ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera);
+            let h = ray.intersectObject(app.getRoot(), true).find((k) => !k.object.name.endsWith('_glass'))?.object;
+            while (h && h !== o) h = h.parent;
+            return h;
+          });
+          return [hit ?? [cx, cy], px(o.getWorldPosition(new THREE.Vector3()))];
+        }, n);
+        const angle = (n) => page.evaluate((name) => {
+          const o = window.__pw.app.getRoot().getObjectByName(name);
+          return o.quaternion.angleTo(o.userData.restQuaternion) * 57.3;
+        }, n);
+        const point = async (type, x, y) => {
+          if (mobile) await cdp.send('Input.dispatchTouchEvent', { type: { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[type], touchPoints: type === 'up' ? [] : [{ x, y }] });
+          else if (type === 'move') await page.mouse.move(x, y);
+          else { await page.mouse.move(x, y); await page.mouse[type](); }
+        };
+        const drag = async (from, path) => {
+          await point('down', ...from);
+          for (const [dx, dy] of path) { await point('move', from[0] + dx, from[1] + dy); await page.waitForTimeout(16); }
+          await page.waitForTimeout(250);
+        };
+        const line = (dx, dy) => Array.from({ length: 8 }, (_, i) => [dx * (i + 1) / 8, dy * (i + 1) / 8]);
+        const scrolled = await page.evaluate(() => scrollY);
+        const result = [];
+        const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
+        if (id === 'f1') {
+          const [wheel] = await middle('roller_l2');
+          await drag(wheel, line(0, 24));
+          await point('up', wheel[0], wheel[1] + 24);
+          await page.waitForTimeout(500);
+          const rolled = await angle('roller_l2');
+          result.push([`roller stops at a click (${rolled.toFixed(1)})`, rolled > 30 && near(rolled % 40 > 20 ? 40 - (rolled % 40) : rolled % 40, 0)]);
+          const [lever] = await middle('toggle_r');
+          await drag(lever, line(0, 12));
+          const tipped = await angle('toggle_r');
+          await point('up', lever[0], lever[1] + 12);
+          await page.waitForTimeout(500);
+          result.push([`toggle tips and springs back (${tipped.toFixed(1)})`, tipped > 10 && near(await angle('toggle_r'), 0, 0.1)]);
+          const [clutch] = await middle('clutch_l');
+          await drag(clutch, []);
+          const pulled = await angle('clutch_l');
+          await drag2(clutch);
+          const half = await angle('clutch_l');
+          await point('up', clutch[0], clutch[1] - 40);
+          await page.waitForTimeout(500);
+          result.push([`clutch pulls, eases and lets go (${pulled.toFixed(1)}, ${half.toFixed(1)})`, pulled > 9 && half < 8 && half > 3 && near(await angle('clutch_l'), 0, 0.1)]);
+          async function drag2([x, y]) { for (const k of [10, 20, 30, 40]) { await point('move', x, y - k); await page.waitForTimeout(16); } await page.waitForTimeout(250); }
+        } else {
+          const [, hub] = await middle('crank');
+          const r = mobile ? 16 : 45;
+          const arc = (from, to) => Array.from({ length: 24 }, (_, i) => { const a = from + (to - from) * (i + 1) / 24; return [r * Math.cos(a) - r, r * Math.sin(a)]; });
+          await drag([hub[0] + r, hub[1]], arc(0, 7.5)); // more than a full turn
+          await point('up', hub[0], hub[1]);
+          await page.waitForTimeout(400);
+          const one = await angle('crank');
+          await drag([hub[0] + r, hub[1]], arc(0, 1));
+          await point('up', hub[0], hub[1]);
+          await page.waitForTimeout(400);
+          result.push([`crank stops after one turn and locks (${one.toFixed(1)}, ${(await angle('crank')).toFixed(1)})`, near(one, 0) && near(await angle('crank'), 0)]);
+          const [release] = await middle('btn_shutter');
+          await drag(release, []);
+          await point('up', ...release);
+          await page.waitForTimeout(200);
+          await drag([hub[0] + r, hub[1]], arc(0, 1.5));
+          await point('up', hub[0], hub[1]);
+          await page.waitForTimeout(300);
+          result.push([`crank turns again after the release (${(await angle('crank')).toFixed(0)})`, near(await angle('crank'), 86, 12)]);
+          const [ring] = await middle('ring_aperture');
+          await drag(ring, line(0, mobile ? 12 : 40));
+          await point('up', ring[0], ring[1] + (mobile ? 12 : 40));
+          await page.waitForTimeout(400);
+          const [a, s] = [await angle('ring_aperture'), await angle('ring_shutter')];
+          const [catchAt] = await middle('lever_time');
+          await point('down', ...catchAt);
+          await point('up', ...catchAt);
+          await page.waitForTimeout(400);
+          const t = await angle('lever_time');
+          const [again] = await middle('btn_shutter');
+          const depth = () => page.evaluate(() => window.__pw.app.getRoot().getObjectByName('btn_shutter').position.z);
+          const out = await depth();
+          await drag(again, []);
+          await point('up', ...again);
+          await page.waitForTimeout(300);
+          const stays = Math.abs(await depth() - out);
+          const [back] = await middle('lever_time');
+          await point('down', ...back);
+          await point('up', ...back);
+          await page.waitForTimeout(400);
+          result.push([`T catch keeps the release in until it is pushed back (${t.toFixed(0)}, ${(stays * 1000).toFixed(1)} mm)`, near(t, 46) && stays > 0.001 && Math.abs(await depth() - out) < 1e-5]);
+          result.push([`aperture ring turns alone (${a.toFixed(1)}, ${s.toFixed(1)})`, a > 5 && near(s, 0, 0.1)]);
+        }
+        result.push(['the page stays put', await page.evaluate(() => scrollY) === scrolled && await current() === id]);
+        for (const [text, ok] of result) check(ok, `${id} ${text}`);
       }
       if (mobile && kind === 'real' && id === 'f1') {
         // Fingers: a near miss still presses the small button, a swipe that starts on it does not.

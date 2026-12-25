@@ -40,14 +40,17 @@ export const devices = {
   f1: {
     source: 'assets-src/mclaren_f1_wheel_studio/scene.gltf',
     maxTris: 50_000, maxBytes: 2.5e6, size: [0.280, null, null],
-    required: ['screen', 'screen_glass', 'btn_l1', 'btn_r1', 'knob_1', 'knob_2', 'knob_3', 'toggle_l', 'toggle_r'],
+    required: ['screen', 'screen_glass', 'btn_l1', 'btn_r1', 'knob_1', 'knob_2', 'knob_3', 'toggle_l', 'toggle_r',
+      'paddle_l', 'paddle_r', 'paddle_top_l', 'paddle_top_r', 'clutch_l', 'clutch_r',
+      ...['l1', 'l2', 'l3', 'r1', 'r2', 'r3'].map((n) => `roller_${n}`)],
     screens: { screen: { normal: [0, 0, 1], up: [0, 1, 0] } },
   },
   hasselblad: {
     source: 'assets-src/hasselblad_500cm_studio/scene.gltf',
     maxTris: 40_000, maxBytes: 2.5e6, size: [null, null, null],
     optimize: ['--main', '^Lens_baseColor', '--normal-codec', 'etc1s'],
-    required: ['screen', 'hood_lid_pivot', 'btn_shutter'],
+    required: ['screen', 'hood_lid_pivot', 'btn_shutter', 'btn_mirror', 'btn_link', 'crank', 'crank_film', 'ring_shutter',
+      'ring_aperture', 'knob_focus', 'lever_time'],
     // The photographer stands behind the camera (-Z) looking down: the picture's top points at the lens (+Z).
     screens: { screen: { normal: [0, 1, 0], up: [0, 0, 1] } },
   },

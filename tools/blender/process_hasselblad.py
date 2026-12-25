@@ -50,6 +50,12 @@ def knob_rule(c, s):
         return None  # a pin that belonged to the prism finder
     if c.x < -28 and c.y < -44 and 5 < s.y:  # long plunger inside the release collar
         return 'btn_shutter' if c.z < 10 and s.x < 6 else 'trim'
+    if c.x < -43 and c.y > 48 and 25 < c.z < 60:
+        return 'crank_film'  # winding crank of the film magazine
+    if -37 < c.x < -30 and -46 < c.y < -38 and 11.5 < c.z < 19:
+        return 'lever_time'  # T/O catch around the release button
+    if c.x < -41 and abs(c.y - 4.5) < 5 and 20 < c.z < 34:
+        return 'btn_mirror'  # pre-release catch under the winding crank
     if c.x < -48.5 and c.y < 31:
         return 'crank'
     return 'trim'
@@ -64,10 +70,7 @@ logos.name = logos.data.name = 'logos'
 
 
 
-def reduce(obj, tris, sharp=35):
-    """Decimate, then rebuild shading: collapse scrambles the imported normals, and copying them back from the
-    dense mesh puts bevel normals on the corners of big flat faces. Area-weighted normals keep flats flat."""
-    before, after = tri_count(obj), decimate(obj, tris)
+def shade(obj, sharp=35):
     select_only([obj])
     if obj.data.has_custom_normals:
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
@@ -78,11 +81,57 @@ def reduce(obj, tris, sharp=35):
     w.weight = 60
     w.keep_sharp = True
     bpy.ops.object.modifier_apply(modifier=w.name)
+
+
+def reduce(obj, tris):
+    """Decimate, then rebuild shading: collapse scrambles the imported normals, and copying them back from the
+    dense mesh puts bevel normals on the corners of big flat faces. Area-weighted normals keep flats flat."""
+    before, after = tri_count(obj), decimate(obj, tris)
+    shade(obj)
     print('DECIMATE', obj.name, before, '->', after)
 
 
-for obj, tris in ((body, 9500), (lens, 15400), (focus, 3600), (trim, 4000), (crank, 1700), (shutter, 300), (logos, 3300)):
+for obj, tris in ((body, 9500), (lens, 15400), (focus, 3600), (trim, 3000), (crank, 1700), (k['crank_film'], 700),
+                  (k['lever_time'], 160), (k['btn_mirror'], 90), (shutter, 300), (logos, 3300)):
     reduce(obj, tris)
+
+
+# --- lens rings. The scales are printed on the rings, so they turn with them. ---
+# From the front: shutter speed ring (ribbed, with speeds and EV numbers), aperture ring (with the coupling button),
+# the fixed barrel with the index line, focusing ring (rubber, with the distance scale).
+SPEED_FRONT, SPEED_BACK = -99.7 * MM, -91.0 * MM
+AXIS = Vector((0.3, 0, 41.3)) * MM
+groups = {'lens': [], 'ring_shutter': [], 'ring_aperture': [], 'btn_link': [], 'knob_focus': [focus]}
+for p in loose_parts(lens, 1e-5):
+    lo, hi = bounds(p)
+    c, size = (lo + hi) / 2 / MM, (hi - lo) / MM
+    if size.x < 12 and c.z > 68 and c.x < -5:
+        groups['btn_link'].append(p)
+    elif abs(c.y + 100.1) < 2 and size.y < 7:
+        groups['ring_shutter'].append(p)
+    elif abs(c.y + 68.6) < 2 and size.y > 12:
+        groups['knob_focus'].append(p)
+    elif size.y > 25:
+        select_only([p])
+        if p.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        cut(p, (0, SPEED_FRONT, 0), (0, 1, 0))
+        cut(p, (0, SPEED_BACK, 0), (0, 1, 0))
+
+        def band(c, n):
+            if c.y < SPEED_FRONT or math.hypot(c.x - AXIS.x, c.z - AXIS.z) < 27 * MM:
+                return 'lens'
+            return 'ring_shutter' if c.y < SPEED_BACK else 'ring_aperture'
+        for name, part in split_by(p, band).items():
+            shade(part)
+            groups[name].append(part)
+    else:
+        groups['lens'].append(p)
+print('RINGS', {n: [tri_count(o) for o in v] for n, v in groups.items()})
+rings_of = {n: join(v, n) for n, v in groups.items()}
+lens, focus = rings_of['lens'], rings_of['knob_focus']
+# The source shows no distance at all under the index line. Start at about 1.2 m, as src/devices/hasselblad.js says.
+focus.data.transform(Matrix.Translation(AXIS) @ Matrix.Rotation(math.radians(222.6), 4, (0, -1, 0)) @ Matrix.Translation(-AXIS))
 
 
 # --- waist-level finder ---
@@ -262,7 +311,16 @@ glass_obj.data.shade_smooth()
 
 # --- controls ---
 button(shutter, 'btn_shutter', (0, 1, 0), 0.0015)
-button(focus, 'knob_focus', (0, 1, 0), 0.0005)
-set_origin(crank, Vector((-50, -12.5, 54)) * MM)
+FRONT = (0, -1, 0)
+for name in ('ring_shutter', 'ring_aperture', 'knob_focus'):
+    ring = rings_of[name]
+    pivot_part(ring, name, Vector((AXIS.x, center(ring).y, AXIS.z)), FRONT)
+link = button(rings_of['btn_link'], 'btn_link', (12, 0, -31.5), 0.0006)
+set_parent(link, rings_of['ring_aperture'])
+pivot_part(k['lever_time'], 'lever_time', center(shutter), FRONT)
+button(k['btn_mirror'], 'btn_mirror', (0, 0, 1), 0.0022)
+pivot_part(crank, 'crank', Vector((-50, -12.5, 54)) * MM, (1, 0, 0))
+pivot_part(k['crank_film'], 'crank_film', Vector((-47, 58.7, 41.7)) * MM, (1, 0, 0))
 
-finish([body, lens, glass_obj, trim, crank, shutter, focus, logos, frame, screen, *mounts], out)
+finish([body, lens, glass_obj, trim, crank, shutter, focus, rings_of['ring_shutter'], rings_of['ring_aperture'],
+        k['crank_film'], k['lever_time'], k['btn_mirror'], logos, frame, screen, *mounts], out)

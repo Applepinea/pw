@@ -57,7 +57,7 @@ P3 另外三台（U3.1 用户已确认）
 
 ## 等待中
 
-- 用户：在 iPhone 上看设备大小和流畅度，以及左右滑动切换、四台滑到底的一镜到底、iPod 像素屏、NDSL 十字键；之后补充内容需求。
+- 用户：在 iPhone 上看设备大小和流畅度，F1 和哈苏的拨轮、拨杆；打开 <https://applepinea.github.io/pw/?fps> 录屏发来；之后补充内容需求。
 
 ## 待议
 
@@ -72,6 +72,17 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · 用户要求：F1 和哈苏的拨轮拨杆照实物操作，加帧率面板
+- 模型：两台重拆（节点见 `PLAN.md` 4.2）。F1 换挡从最上层改到中层拨片，之前接错了
+- 改了 `src/`（用户点名）：新增 `devices/motion.js`、`core/grab.js`、`ui/fps.js`，删 `devices/turn.js`；改 `core/picker.js`、`core/renderer.js`、`devices/f1.js`、`devices/hasselblad.js`、`audio/click.js`、`main.js`、`config.js`、`styles/base.css`（长按不选字）
+- F1：旋钮、拨轮一格一格转；拨杆上下拨、松手回中；拨片按住拉起；离合按住后手指上移可慢慢松
+- 哈苏：过片摇把转满一圈锁住，按快门才能再转；片匣摇把最多 10 圈；快门环、光圈环按刻度卡位，联动钮按下后一起转；对焦环无卡位、两端限位；T/O 拨杆在 T 时快门不弹起
+- 帧率：地址加 `?fps`，平时不加载
+- 实测：e2e 四组通过（加了真实鼠标和触摸操作的检查）；手机尺寸拖环时页面不滚、横划照样切换；没有在真机上看过
+- 改了 `PLAN.md`：3、4.2、5.3、5.4 的相关行
+- 截图：`review/2026-12-26/` 的 `f1-controls-1440-light.jpg`、`hasselblad-controls-1440-light.jpg`、`fps-panel-390-light.jpg`
+- Gemini：新加会转的零件照 `devices/f1.js` 里 `createMotion` 的写法；没有要你马上做的
 
 ### 2026-12-25 · Claude · C4.2、C4.3 完成（F1、哈苏）
 - 逐个点过两台所有控件，看过深浅色、中英文、开盖过程。修了：

@@ -1,5 +1,5 @@
 import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
-import { createTurner } from './turn.js';
+import { createMotion } from './motion.js';
 
 /**
  * McLaren F1 steering wheel device module.
@@ -14,12 +14,18 @@ const GEARS = ['N', '1', '2', '3', '4', '5', '6', '7', '8'];
 const PIT_SPEED = 80;
 const MESSAGE_MS = 1800;
 const DIAL_STEP = (Math.PI * 2) / 15; // 14 positions and one gap for the label
+const DIAL_START = { knob_1: 9, knob_2: 1, knob_3: 9 }; // where they point in the model
+const ROLLER_STEP = (Math.PI * 2) / 9; // numbered 1 to 9
+/** Paddles, from the top: free to assign, gears, clutch. All are pulled towards the driver and spring back. */
+const PADDLE = { kind: 'hold', reach: 0.07 };
+const CLUTCH = { kind: 'hold', reach: 0.2, modulate: true, max: 1.6 };
+const TOGGLE = { kind: 'spring', reach: 0.42, travel: 14 };
 /** The rotary switches: what they are called on the display. */
 const DIALS = { knob_1: 'DIFF', knob_2: 'STRAT', knob_3: 'ENGINE' };
 /** What the display says for each control; the wheel's own labels where it has some (OT, N, PLS, ACS). */
 const LABELS = {
   btn_l1: 'BBAL -', btn_r1: 'BBAL +', btn_l3: 'CANCEL', btn_l4: 'NEUTRAL', btn_l5: 'RADIO', btn_r4: 'DRINK', btn_r5: 'ACS',
-  paddle_l: 'SHIFT DOWN', paddle_r: 'SHIFT UP', toggle_l: 'MARK', toggle_r: 'DISPLAY',
+  paddle_l: 'SHIFT DOWN', paddle_r: 'SHIFT UP',
 };
 
 function detectDocLang() {
@@ -133,7 +139,7 @@ export default {
       drs: false,
       overtake: false,
       limiter: false,
-      dials: { knob_1: 9, knob_2: 1, knob_3: 9 },
+      dials: { ...DIAL_START },
       message: '',
       lang: detectDocLang(),
     };
@@ -157,7 +163,6 @@ export default {
       }
     });
 
-    const turner = createTurner(requestRender);
     let messageTimer = 0;
 
     function say(text) {
@@ -181,12 +186,6 @@ export default {
       if (detail?.device !== 'f1') return;
       const name = String(detail.name || '');
       say(LABELS[name] || '');
-      if (name in DIALS) {
-        const last = state.dials[name] === 14;
-        state.dials[name] = last ? 1 : state.dials[name] + 1;
-        turner.turn(root.getObjectByName(name), [0, 0, -1], DIAL_STEP * (last ? 2 : 1));
-        say(`${DIALS[name]} ${state.dials[name]}`);
-      }
       switch (name) {
         case 'paddle_r':
           shift(1);
@@ -226,9 +225,30 @@ export default {
       redraw();
     });
 
+    const dial = (name) => {
+      const slot = (k) => (((k + DIAL_START[name] - 1) % 15) + 15) % 15;
+      return {
+        kind: 'turn',
+        step: DIAL_STEP,
+        skip: (k) => slot(k) === 14, // the label sits there
+        onStep(k) {
+          state.dials[name] = slot(k) + 1;
+          say(`${DIALS[name]} ${state.dials[name]}`);
+          redraw();
+        },
+      };
+    };
+    const parts = {
+      paddle_l: PADDLE, paddle_r: PADDLE, paddle_top_l: PADDLE, paddle_top_r: PADDLE,
+      clutch_l: CLUTCH, clutch_r: CLUTCH, toggle_l: TOGGLE, toggle_r: TOGGLE,
+    };
+    for (const name of Object.keys(DIALS)) parts[name] = dial(name);
+    for (const side of ['l', 'r']) for (let i = 1; i <= 3; i += 1) parts[`roller_${side}${i}`] = { kind: 'turn', step: ROLLER_STEP };
+    const motion = createMotion({ root, device: 'f1', bus, requestRender, parts });
+
     return {
       screen,
-      turns: Object.keys(DIALS).map((name) => [name, [0, 0, -1]]), // for tools/pipeline/cull-hidden.mjs
+      motion,
       setEnter(p) {
         if (glassMat) {
           const fade = Math.max(0, Math.min(1, (p - 0.6) / 0.3));
@@ -241,7 +261,7 @@ export default {
         offLang();
         offBtn();
         window.clearTimeout(messageTimer);
-        turner.dispose();
+        motion.dispose();
         screen.dispose();
         glassMat?.dispose();
       },

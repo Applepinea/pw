@@ -181,6 +181,23 @@ def set_parent(child, parent):
     bpy.context.view_layer.update()
 
 
+def pivot_part(obj, name, origin, axis):
+    """Name a part that turns: origin on its axis, turnAxis (given in Blender world axes) for src/devices/motion.js."""
+    obj.name = obj.data.name = name
+    set_origin(obj, origin)
+    obj['turnAxis'] = to_gltf(Vector(axis).normalized())
+    return obj
+
+
+def cut(obj, point, normal):
+    """Insert an edge loop where the plane crosses obj. Clear custom normals first."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=point, plane_no=normal)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def button(obj, name, axis, depth):
     """Name a button, centre its origin, write pressAxis (given in Blender world axes) and pressDepth (m)."""
     obj.name = obj.data.name = name
