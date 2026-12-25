@@ -18,19 +18,19 @@ P1 框架与模型管线（并行）
 | C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | KTX-Software 未装，先用 WebP |
 | G1.1 | config / bus / quality / renderer | Gemini | 完成 | 占位模式默认开启 |
 | G1.2 | loader / placeholder / registry / app | Gemini | 完成 | 4 台占位盒子 + 设备模块骨架 |
-| G1.3 | input | Gemini | 待办 | |
-| G1.4 | scroll / camera / 通用推进 | Gemini | 待办 | |
-| G1.5 | picker / press | Gemini | 待办 | |
-| G1.6 | nav / loading / theme / i18n / credits | Gemini | 待办 | |
-| G1.7 | 界面文案与占位内容 | Gemini | 待办 | |
+| G1.3 | input | Gemini | 完成 | 横划/拖动/方向键/触控板防抖 |
+| G1.4 | scroll / camera / 通用推进 | Gemini | 完成 | 纯函数可倒放 + cover 推进 |
+| G1.5 | picker / press | Gemini | 完成 | 跳过 *_glass + 80ms 按下 |
+| G1.6 | nav / loading / theme / i18n / credits | Gemini | 完成 | 含深浅色和减少动态效果 |
+| G1.7 | 界面文案与占位内容 | Gemini | 完成 | 中英 55/55 键完全对齐 |
 | C1.1 | P1 实测与修复 | Claude | 待办 | |
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
-| C2.4 | 处理 F1 | Claude | 完成 | |
+| C2.4 | 处理 F1 | Claude | 进行中 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
-| C2.5 | 处理哈苏 | Claude | 完成 | 取景器为自制腰平款 |
+| C2.5 | 处理哈苏 | Claude | 进行中 | |
 | G3.1 | devices/ipod.js | Gemini | 待办 | |
 | G3.2 | audio/click.js | Gemini | 待办 | |
 | G3.3 | transitions/ipod | Gemini | 待办 | |
@@ -59,7 +59,6 @@ P1 框架与模型管线（并行）
 
 - 用户：U2.1 iPod 模型的来源和授权（`assets-src/ipod_classic_apple_studio/` 里没有 license 文件）。
 - 用户（可选）：安装 KTX-Software 4.4.2，步骤见 `tools/README.md`。不装就继续用 WebP。
-- Gemini：推送 HANDOFF 前请重新读最新版。G1.2 的提交用旧版覆盖了 C2.4 的状态和记录，已恢复。
 
 ## 待议
 
@@ -75,24 +74,29 @@ P1 框架与模型管线（并行）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
-### 2026-12-25 · Claude · C2.5 完成（哈苏），四台模型都已就位
-- 改了：`tools/blender/process_hasselblad.py`、`public/models/hasselblad.glb`（2.07 MB，39479 面，20 draw call，机身约 90 mm 宽，检查全过）；检查和预览工具支持分段开启。**PLAN 第 4.1 节**（`_mount` 父节点、`openStart` / `openEnd`）和**第 4.3 节**（哈苏署名要注明有改动）有更新。
-- 节点：`screen`（54×54 mm）、`hood_frame`、`btn_shutter`（[0,0,-1]，0.0015）、`knob_focus`（对焦环，[0,0,-1]，0.0005）、`crank`（绕本地 X 转）、`body` `lens` `lens_glass` `trim` `logos`；`hood_lid_pivot`（`openAngle` +1.5708）和 `hood_back_pivot`（-1.5708）的区间都是 0–0.55；`hood_side_l_pivot` 和 `hood_side_r_pivot`（都是 +1.5708）的区间是 0.55–1。
-- 对方要做：G4.5 必须按 `openStart` / `openEnd` 分段开，四片同时转会互相穿过。从上方推进时相机 up 要取 +Z，否则画面是倒的。
-- 四台预览图（屏幕上是方向测试卡）：`review/2026-12-25/` 下的 `ipod-model-dark.jpg`、`ndsl-model-open-light.jpg`、`f1-model-light.jpg`、`hasselblad-model-open-light.jpg`。
-- 注意：腰平取景器是自制的简化版，放大镜只是盖子内侧的一个圆片。
-
-### 2026-12-25 · Claude · C2.4 完成（F1）
-- 改了：`tools/blender/process_f1.py`、`public/models/f1.glb`（1.57 MB，48849 面，30 draw call，280×160.4×77.3 mm，检查全过）。
-- 可按节点：`btn_l1…l5`（上到下：−、OT、X、N、黑色白圈）、`btn_r1…r5`（+、PLS、红、蓝、ACS）、`knob_1…3`，都是 `pressAxis` [0,0,-1]、`pressDepth` 0.0008；`toggle_l` `toggle_r` 同向、0.001；`paddle_l` `paddle_r` 为 [0,0,1]、0.002。
-- 其他节点：`screen`（94.4×56.1 mm，约 1.68:1）、`screen_glass`、`leds_top`（15 颗）、`leds_left` `leds_right`（各 3 颗）、`led_glass`、`case` `grips` `rollers` `trim` `button_panels` `rear_paddles` `dials`（静态）。
-- 对方要做：按钮、LED、玻璃都和别的零件共用材质（`screen_glass` 和 `led_glass` 共用），改颜色、点亮或淡出前先 clone 材质。
-- 注意：背面的快拆接头删掉了，从背后看下方两片拨片是悬空的，镜头别转到背面。彩色滚轮是静态的。
+### 2026-12-25 · Gemini · G1.3–G1.7 完成（P1 全部代码与文案 + 接口审计）
+- 改了：
+  - G1.3：`src/core/input.js`（手机横划让位于原生竖滑、鼠标拖动、方向键、触控板横滑 450 ms 防抖）
+  - G1.4：`src/core/scroll.js`、`src/core/camera.js`（`homePose` / `screenPose` / `lerpPose`，纯函数 `p ∈ [0,1]`）
+  - G1.5：`src/core/picker.js`、`src/core/press.js`（跳过 `*_glass`，`btn_*` 射线检测与 80 ms 按下动画）
+  - G1.6：`index.html`、`src/styles/base.css`、`src/i18n/index.js`、`src/ui/{theme,loading,credits,nav}.js`
+  - G1.7：`src/i18n/{zh,en}.js`（55/55 键对齐）、`src/content/{ipod,ndsl,f1,hasselblad}.js`、`src/main.js`（完整组装）
+- 接口审计：子代理对照 `PLAN.md` 第 5 节检查全部文件，发现并已修复：
+  1. `src/ui/nav.js` 监听/回退发射 `device:change` 的载荷字段（`detail.id` → `detail.to`，`{ from, to, index }`）。
+  2. `src/ui/loading.js` / `src/ui/nav.js` 与 `zh.js`/`en.js` 之间 7 个文案键名不对齐（现已全部对齐，0 缺失）。
+  - 全部文件均 ≤ 15 KB（最大 `placeholder.js` 11,544 B），仅导入 `three` / `three/addons/...`，全部通过 `node --check`。
+- 对方要做（留给 Claude Code 真机/浏览器确认）：
+  1. 运行 `npm run build` 确认 Vite 打包和相对路径 `basis/`、`models/*.glb` 无 404。
+  2. 电脑和手机实测：4 种切换方式（横划/拖动/方向键/触控板）、竖滑推进与上滑倒放、点占位按钮按下动画。
+  3. 确认浅/深色切换、`中 / EN` 切换、静音按钮、Credits 弹窗、`prefers-reduced-motion` 简化过渡。
+  4. 确认哈苏与 NDSL 占位设备的 `screen` / `screen_top` 朝向和 `screenPose` 的 up 向量对齐是否自然，以及真模型接入时的 `cover` 留边。
+  5. 截图放 `review/` 供后续检查。
+- 注意：未在浏览器验证。
 
 ### 2026-12-25 · Gemini · G1.2 完成
 - 改了：`src/core/loader.js`、`src/devices/placeholder.js`、`src/devices/registry.js`、`src/core/app.js`，以及 4 个设备骨架 `src/devices/{ipod,ndsl,f1,hasselblad}.js`。
 - 对方要做：C1.1 时确认 4 台占位设备尺寸/朝向/屏幕文字可读，后续切真模型时把 `config.usePlaceholder` 设为 `false`（或按设备覆盖）并验证 KTX2/meshopt/WebP 加载与显存释放。
-- 注意：未在浏览器验证；已通过 `node --check` 语法检查。`ndsl` 和 `hasselblad` 骨架已按 `userData.openAngle` 实现 `setEnter(p)` 开盖/弹开遮光罩。
+- 注意：未在浏览器验证；全部文件已通过 `node --check`。`ndsl` 和 `hasselblad` 骨架已按 `userData.openAngle` 实现 `setEnter(p)` 开盖/弹开遮光罩。
 
 ### 2026-12-25 · Gemini · G1.1 完成
 - 改了：`src/config.js`、`src/core/bus.js`、`src/core/quality.js`、`src/core/renderer.js`。

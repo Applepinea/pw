@@ -1,33 +1,206 @@
-// Scaffold only (C0.1): a spinning cube proving the build and deploy work. Gemini replaces this in P1.
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { config } from './config.js';
+import { createBus } from './core/bus.js';
+import { detectQuality, isReducedMotion, watchReducedMotion } from './core/quality.js';
+import { createRenderer } from './core/renderer.js';
+import { createApp } from './core/app.js';
+import { createInput } from './core/input.js';
+import { createScroll } from './core/scroll.js';
+import { homePose, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
+import { createPress } from './core/press.js';
+import { createPicker } from './core/picker.js';
+import * as registry from './devices/registry.js';
+import { createI18n } from './i18n/index.js';
+import { initTheme } from './ui/theme.js';
+import { createLoading } from './ui/loading.js';
+import { createCredits } from './ui/credits.js';
+import { createNav } from './ui/nav.js';
+import * as contentIpod from './content/ipod.js';
+import * as contentNdsl from './content/ndsl.js';
+import * as contentF1 from './content/f1.js';
+import * as contentHasselblad from './content/hasselblad.js';
 
-const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-const scene = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const CONTENT = {
+  ipod: contentIpod,
+  ndsl: contentNdsl,
+  f1: contentF1,
+  hasselblad: contentHasselblad,
+};
 
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10);
-camera.position.z = 4;
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('scene'));
+const navEl = document.getElementById('nav');
+const loadingEl = document.getElementById('loading');
+const transitionEl = document.getElementById('transition');
+const spacerEl = document.getElementById('spacer');
+const contentEl = document.getElementById('content');
 
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0x4a7dff, metalness: 0.3, roughness: 0.35 }),
-);
-scene.add(cube);
+const bus = createBus();
+const quality = detectQuality();
+let reducedMotion = isReducedMotion();
 
-function resize() {
-  const { innerWidth: w, innerHeight: h } = window;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
+const i18n = createI18n({ bus });
+initTheme({ bus });
+const rendererCtx = createRenderer({ canvas, quality, bus });
+const { camera, requestRender, addTicker } = rendererCtx;
 
-renderer.setAnimationLoop((ms) => {
-  cube.rotation.set(ms * 0.0004, ms * 0.0007, 0);
-  renderer.render(scene, camera);
+const credits = createCredits({ config, i18n, bus });
+createLoading({ el: loadingEl, bus, i18n });
+const press = createPress({
+  addTicker,
+  requestRender,
+  durationMs: config.pressDurationMs,
 });
+
+function getViewport() {
+  return {
+    width: Math.max(window.innerWidth || 1, 1),
+    height: Math.max(window.innerHeight || 1, 1),
+  };
+}
+
+let cachedHomePose = null;
+/** @type {import('./core/scroll.js').ScrollController | null} */
+let scroll = null;
+
+function canSwitch() {
+  return (scroll?.p ?? 0) <= config.switchLockProgress;
+}
+
+function renderContent(id) {
+  if (!contentEl) return;
+  const mod = CONTENT[id] || CONTENT[config.defaultDevice];
+  contentEl.innerHTML = mod?.render ? mod.render(i18n.t) : '';
+}
+
+function updateDocumentTitle() {
+  document.title = i18n.t('site.title');
+}
+
+function applyEnter(p) {
+  const entry = app.getCurrent();
+  if (!entry) return;
+
+  app.setEnter(p);
+
+  if (reducedMotion) {
+    if (cachedHomePose) {
+      camera.position.copy(cachedHomePose.position);
+      camera.quaternion.copy(cachedHomePose.quaternion);
+      camera.updateMatrixWorld(true);
+    }
+    const fade = remap(p, [config.transitionStart, 1]);
+    canvas.style.opacity = String(1 - fade * 0.9);
+    if (transitionEl) {
+      transitionEl.hidden = fade <= 0.001;
+      transitionEl.classList.toggle('is-active', fade > 0.001);
+      transitionEl.style.opacity = String(fade);
+    }
+    requestRender();
+    return;
+  }
+
+  canvas.style.opacity = '1';
+  if (!cachedHomePose) {
+    cachedHomePose = homePose(entry.root, camera, getViewport());
+  }
+  const targetObj = app.getEnterTarget();
+  const phase = entry.def?.cameraPhase || [0, 1];
+  const tCam = easeInOutCubic(remap(p, phase));
+
+  if (targetObj && tCam > 0) {
+    const dest = screenPose(targetObj, camera, getViewport(), config.coverScale);
+    lerpPose(cachedHomePose, dest, tCam, camera);
+  } else if (cachedHomePose) {
+    camera.position.copy(cachedHomePose.position);
+    camera.quaternion.copy(cachedHomePose.quaternion);
+    camera.updateMatrixWorld(true);
+  }
+
+  const tOverlay = remap(p, [config.transitionStart, 1]);
+  if (transitionEl) {
+    transitionEl.hidden = tOverlay <= 0.001;
+    transitionEl.classList.toggle('is-active', tOverlay > 0.001);
+    transitionEl.style.opacity = String(tOverlay);
+  }
+  requestRender();
+}
+
+const app = createApp({
+  rendererCtx,
+  bus,
+  config,
+  quality,
+  registry,
+  canSwitch,
+  onReady(entry) {
+    cachedHomePose = homePose(entry.root, camera, getViewport());
+    renderContent(entry.def.id);
+    scroll?.setDeviceId(entry.def.id);
+    scroll?.reset();
+    applyEnter(0);
+  },
+});
+
+scroll = createScroll({
+  bus,
+  config,
+  getDeviceId: () => app.getCurrentId(),
+  spacerEl,
+});
+
+createInput({
+  target: canvas,
+  bus,
+  config,
+  onPrev: () => app.prev(),
+  onNext: () => app.next(),
+  canSwitch,
+});
+
+createPicker({
+  canvas,
+  camera,
+  bus,
+  getRoot: () => app.getRoot(),
+  getDeviceId: () => app.getCurrentId(),
+  press,
+  onPointerFallback: (e) => {
+    app.getCurrent()?.instance?.onPointer?.(e);
+  },
+});
+
+createNav({
+  el: navEl,
+  bus,
+  config,
+  i18n,
+  credits,
+  onSelect: (id) => {
+    if (!canSwitch() && scroll) {
+      scroll.reset();
+    }
+    app.switchTo(id);
+  },
+});
+
+bus.on('enter:progress', ({ p }) => applyEnter(p));
+
+bus.on('lang:change', () => {
+  updateDocumentTitle();
+  const id = app.getCurrentId() || config.defaultDevice;
+  renderContent(id);
+});
+
+window.addEventListener('resize', () => {
+  const entry = app.getCurrent();
+  if (!entry) return;
+  cachedHomePose = homePose(entry.root, camera, getViewport());
+  applyEnter(scroll?.p ?? 0);
+});
+
+watchReducedMotion((reduced) => {
+  reducedMotion = reduced;
+  applyEnter(scroll?.p ?? 0);
+});
+
+updateDocumentTitle();
+app.switchTo(config.defaultDevice);
