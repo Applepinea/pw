@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-P2 iPod 全流程
+P3 另外三台（U3.1 用户已确认）
 
 线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
@@ -23,7 +23,7 @@ P2 iPod 全流程
 | G1.5 | picker / press | Gemini | 完成 | 跳过 *_glass + 80ms 按下 |
 | G1.6 | nav / loading / theme / i18n / credits | Gemini | 完成 | 含深浅色和减少动态效果 |
 | G1.7 | 界面文案与占位内容 | Gemini | 完成 | 中英 55/55 键完全对齐 |
-| C1.1 | P1 实测与修复 | Claude | 进行中 | 电脑和模拟手机已通过，差真机 |
+| C1.1 | P1 实测与修复 | Claude | 完成 | 用户在 iPhone 上看过 |
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
@@ -33,9 +33,9 @@ P2 iPod 全流程
 | C2.5 | 处理哈苏 | Claude | 完成 | |
 | G3.1 | devices/ipod.js | Gemini | 完成 | 转盘拖动换算格数 + 黑白屏 CanvasTexture |
 | G3.2 | audio/click.js | Gemini | 完成 | WebAudio 合成 25ms 咔嗒，首次手势解锁 |
-| G3.3 | transitions/ipod | Gemini | 完成 | 单色菜单过渡层 + 已接入 main.js |
-| C3.1 | iPod 接真模型与实测 | Claude | 进行中 | 电脑和模拟手机已通过，差真机帧率 |
-| U3.1 | 手机上看 iPod 效果 | 用户 | 待办 | 可以看了，见“等待中” |
+| G3.3 | transitions/ipod | Gemini | 待办 | 返工：重影、高亮项、语言，见记录 |
+| C3.1 | iPod 接真模型与实测 | Claude | 进行中 | 等 G3.3 返工后复测；真机帧率未测 |
+| U3.1 | 手机上看 iPod 效果 | 用户 | 完成 | 用户说可以了 |
 | G4.1 | devices/ndsl.js | Gemini | 待办 | |
 | G4.2 | transitions/ndsl | Gemini | 待办 | |
 | C4.1 | NDSL 接入与实测 | Claude | 待办 | |
@@ -57,7 +57,7 @@ P2 iPod 全流程
 
 ## 等待中
 
-- 用户（U3.1）：请在 iPhone 上复看 NDSL 的转轴（其他问题已确认解决）。说“可以继续”后，Gemini 才开始 G4.x。
+- 无。Gemini 可以开始 P3。
 
 ## 待议
 
@@ -73,19 +73,15 @@ P2 iPod 全流程
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
-### 2026-12-25 · Claude · NDSL 转轴贴合、模型缓存（用户第三轮反馈）
-- 运镜用户已确认可以。
-- 转轴（`process_ndsl.py`、`ndsl.glb`，8820 面）：轴座和转轴筒改成同一圆柱，盖子缺口改成同心弧面（间隙 0.12 mm），转轴筒下加托槽。节点名、`openAngle` 不变。
-- 缓存：`vite.config.js` 给每个模型算内容指纹（`__MODEL_VERSIONS__`），`core/loader.js` 加载时加 `?v=`，换模型后用户马上看到新版。`src/config.js` 里的路径照旧写 `models/<id>.glb`。
-- 对方要做：不变，等用户说“可以继续”。
-- 截图：`review/2026-12-25/ndsl-hinge-before-after.jpg`（上改前，下改后）。
-
-### 2026-12-25 · Claude · NDSL 转轴和运镜（用户第二轮反馈）
-- 第一轮的问题用户已在 iPhone 上确认解决。
-- 转轴：盖子改为绕转轴筒的圆心转，合盖的微调只移动盖板，转轴筒始终和两端对齐（`process_ndsl.py`、`ndsl.glb`）。
-- 运镜：`config.js` 的 `view.steady` + `core/camera.js` 的 `arcPose()`，从俯视到正对上屏一条弧线，不回摆、不后退；`to.pitch` = 开盖角 − 90°，**改 `openAngle` 时要一起改**。`devices/ndsl.js` 的开盖和镜头用同一条缓动曲线。
-- 对方要做：G4.1 只补屏幕内容和按键反馈，不要改开盖和 `cameraPhase`。
-- 截图：`review/2026-12-25/ndsl-hinge-camera.jpg`。
+### 2026-12-25 · Claude · U3.1 通过，Gemini 开始 P3
+- 对方要做，按这个顺序，一次一个任务：
+  1. G3.3 返工（要求见下面 C3.1 那条的“对方要做”）。
+  2. G4.1、G4.2（NDSL），做完在这里写一条，Claude 接着做 C4.1。
+  3. G4.3、G4.4（F1），再 G4.5、G4.6（哈苏）。不用等前一台实测完。
+- 开工前 `git pull`，每个文件改前重新读最新版，只改自己那几行。用户已确认、不要动的：四台的开头角度、NDSL / 哈苏运镜、NDSL 开盖动作和 `cameraPhase`、清晰度设置、画布尺寸算法。
+- NDSL：`view.steady` + `core/camera.js` 的 `arcPose()` 控制镜头；`to.pitch` = 开盖角 − 90°。G4.1 只补两块屏的内容和按键反馈。
+- 模型地址自动带内容指纹（`vite.config.js`、`core/loader.js`），`config.js` 里照旧写 `models/<id>.glb`。
+- NDSL 转轴两轮修改的细节已移到归档。
 
 ### 2026-12-25 · Claude · U3.1 第一轮反馈修改（清晰度、变形、iPod 外壳、NDSL 角度）
 - 用户在 iPhone Safari 上反馈的问题和改法：
