@@ -57,6 +57,7 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
   let last = 0;
   let drawn = stats.frames;
   let moving = false;
+  let drawnAt = 0;
   let shownAt = 0;
 
   const action = () => (isSliding() ? 'slide' : getP() > 0.001 && performance.now() - scrolledAt < 200 ? 'scroll' : 'still');
@@ -117,10 +118,12 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
         beat = gaps.sort((a, b) => a - b)[22];
         gaps = [];
       }
-      // Both ends drawn: the time in between belongs to one movement.
-      if (fresh && moving) record(ms);
+      // The time since the last new picture, also when frames went by without one: a picture that only moves every
+      // 100 ms looks like 10 fps, however often the page could have drawn. Longer than 200 ms: it was at rest.
+      if (fresh && time - drawnAt < 200) record(time - drawnAt);
     }
-    moving = fresh;
+    if (fresh) drawnAt = time;
+    moving = time - drawnAt < 200;
     draw(time);
     requestAnimationFrame(loop);
   }

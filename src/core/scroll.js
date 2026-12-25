@@ -1,9 +1,18 @@
+import { createFollow } from './follow.js';
+
 /**
  * Scroll-driven progress controller for the enter animation.
  * Maps vertical scroll position purely to p in [0, 1] so scrolling up reverses naturally.
+ * The progress sent out follows the scroll position smoothly (core/follow.js).
  */
 
 const DONE_THRESHOLD = 0.999;
+
+/**
+ * How far p must be at least for a scroll position (1 = the content begins to come in). From there on the device's
+ * screen moves with the page, so it has to have arrived by then (TAKE_OVER in ui/screenlayer.js).
+ */
+const leastFor = (raw) => (raw >= 1 ? Math.min(1, 0.97 + (raw - 1) * 0.6) : raw - (raw > 0.7 ? 0.03 + (1 - raw) * 0.9 : 0.3));
 
 /**
  * Clamp a number to [min, max].
@@ -23,9 +32,11 @@ function clamp(v, min, max) {
  *   config?: { enterScrollVh?: number },
  *   getDeviceId?: () => string | null | undefined,
  *   spacerEl?: HTMLElement | null,
+ *   addTicker: (fn: (dt: number, now: number) => any) => () => void,
  * }} opts
  * @returns {{
- *   readonly p: number,
+ *   readonly p: number, as shown
+ *   readonly target: number, where the page is scrolled to
  *   reset: () => void,
  *   setEnabled: (enabled: boolean) => void,
  *   setDeviceId: (id: string | null) => void,
@@ -33,14 +44,16 @@ function clamp(v, min, max) {
  *   dispose: () => void,
  * }}
  */
-export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
+export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTicker }) {
   let progress = 0;
   let wasDone = false;
   let enabled = true;
   let disposed = false;
   /** @type {string | null} */
   let deviceIdOverride = null;
-  let rafId = 0;
+  /** @type {(() => void) | null} */
+  let stop = null;
+  const follow = createFollow();
 
   function resolveDeviceId() {
     if (deviceIdOverride !== null) return deviceIdOverride;
@@ -87,18 +100,28 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
     }
   }
 
-  function readScroll(force = false) {
-    rafId = 0;
-    if (disposed || !enabled) return;
-    const scrollY = typeof window !== 'undefined' ? window.scrollY || window.pageYOffset || 0 : 0;
-    const height = Math.max(1, getEnterDistance());
-    const nextP = clamp(scrollY / height, 0, 1);
-    emitProgress(nextP, force);
+  /** Scroll position: 0 = top, 1 = the content begins to come in, more = further down the page */
+  function readScroll() {
+    return Math.max(0, window.scrollY || 0) / Math.max(1, getEnterDistance());
+  }
+
+  // Runs in the render loop, right before the frame is drawn.
+  function tick(dt, now) {
+    if (disposed || !enabled) {
+      stop = null;
+      return false;
+    }
+    const raw = readScroll();
+    follow.aim(clamp(raw, 0, 1), now);
+    const moving = follow.step(dt, leastFor(raw));
+    emitProgress(follow.value);
+    if (!moving) stop = null;
+    return moving;
   }
 
   function scheduleRead() {
-    if (disposed || !enabled || rafId) return;
-    rafId = requestAnimationFrame(() => readScroll(false));
+    if (disposed || !enabled || stop) return;
+    stop = addTicker(tick);
   }
 
   function onScroll() {
@@ -111,10 +134,8 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
   }
 
   function reset() {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    stop?.();
+    stop = null;
     if (typeof window !== 'undefined') {
       try {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -124,6 +145,7 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
     }
     const id = resolveDeviceId();
     const prevWasDone = wasDone;
+    follow.jump(0);
     progress = 0;
     wasDone = false;
     bus.emit('enter:progress', { id, p: 0 });
@@ -137,9 +159,9 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
     const next = Boolean(bool);
     if (next === enabled) return;
     enabled = next;
-    if (!enabled && rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
+    if (!enabled) {
+      stop?.();
+      stop = null;
     }
   }
 
@@ -150,10 +172,8 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
   function dispose() {
     if (disposed) return;
     disposed = true;
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    stop?.();
+    stop = null;
     if (typeof window !== 'undefined') {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
@@ -169,6 +189,9 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
   return {
     get p() {
       return progress;
+    },
+    get target() {
+      return clamp(readScroll(), 0, 1);
     },
     reset,
     setEnabled,

@@ -71,6 +71,7 @@
    │  ├─ input.js                       横划 / 拖动 / 方向键 / 触控板
    │  ├─ scroll.js                      竖向滚动 → 进入进度 p
    │  ├─ picker.js                      射线检测按钮
+   │  ├─ follow.js                      平滑追赶滚动位置
    │  └─ press.js                       通用按下动画
    ├─ devices/
    │  ├─ registry.js                    按 config.order 导出设备
@@ -189,6 +190,7 @@ export const config = {
 - `picker.js` + `press.js`：点中 `btn_*`、`paddle_*`、`knob_*`、`toggle_*`、`crank` 就发（触屏会找手指周围 16 px 内最近的按钮；在按钮上起手滑动不算按） `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
 - 会转的零件：模型写 `turnAxis`（单位向量，零件本地轴），设备模块用 `createMotion()`（`devices/motion.js`）登记卡位、限位、回弹，并在返回值里带上 `motion`；`picker.js` 负责跟手（`core/grab.js`）。有 `turnAxis` 的不用写 `pressAxis`。返回值里可选 `latched(name)`：为真时松手后按钮不弹起。
 - `renderer.js`：画布尺寸没变就不重设（重设会让浏览器重建整块画布）；`pace.js` 只在连续约 45 帧都慢时才降清晰度，降了没明显变快就恢复并不再尝试。监听 `resize` 时要先判断画布尺寸真的变了，手机地址栏伸缩也会触发。
+- `scroll.js`：下滑进度不直接等于滚动位置，而是由 `follow.js` 平滑追赶（iPhone 手指按着拖时约 100 ms 才报一次位置）。`scroll.p` 是画面上的进度，`scroll.target` 是页面真实位置；`enter:progress` 发的是前者。内容页开始进入时镜头必须已到位（`leastFor`）。
 - 帧率面板 `ui/fps.js`：地址加 `?fps` 才加载；`?dpr=2`、`?aa=0` 用来对比清晰度和抗锯齿的开销。
 
 ### 5.5 设备模块（devices/<id>.js）

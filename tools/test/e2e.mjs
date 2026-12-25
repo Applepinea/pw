@@ -74,7 +74,7 @@ async function run(name) {
   };
   const scrollP = async (p) => {
     await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
-    await page.waitForFunction((v) => Math.abs(window.__pw.scroll.p - v) < 0.005, p, { timeout: 3000 }).catch(() => {});
+    await page.waitForFunction((v) => Math.abs(window.__pw.scroll.p - v) < 0.005 && window.__pw.scroll.p === window.__pw.scroll.target, p, { timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(80);
   };
   const shot = (label) => page.screenshot({ path: `${shots}/${name}-${label}.jpg`, type: 'jpeg', quality: 80 });
@@ -619,6 +619,37 @@ async function run(name) {
     }), 'content is readable and on top after the push-in');
     await page.locator('#nav button[data-device=ipod]').click();
     check(await settle('ipod') && await page.evaluate(() => scrollY) === 0, 'nav jumps out of the content back to a device');
+
+    // Safari tells the page only every 100 ms where it is while a finger scrolls. The camera must not move in steps.
+    const steps = await page.evaluate(async () => {
+      const { scroll } = window.__pw;
+      const far = (document.getElementById('spacer').offsetHeight - innerHeight) * 0.6;
+      const start = performance.now();
+      let [last, before, moved, stuck] = [-1, scroll.p, 0, 0];
+      await new Promise((done) => {
+        const frame = () => {
+          const t = performance.now() - start;
+          if (Math.floor(t / 100) !== last) {
+            last = Math.floor(t / 100);
+            window.scrollTo(0, far * Math.min(1, last / 10));
+          }
+          if (t > 200 && t < 950) scroll.p > before ? moved++ : stuck++;
+          before = scroll.p;
+          if (t < 1600) requestAnimationFrame(frame); else done();
+        };
+        requestAnimationFrame(frame);
+      });
+      const end = scroll.p - scroll.target;
+      // A quick flick into the content: the picture has arrived when the page starts to move on.
+      window.scrollTo(0, document.body.scrollHeight);
+      await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); });
+      const flick = scroll.p;
+      window.scrollTo(0, 0);
+      await new Promise((r) => { setTimeout(r, 900); });
+      return { moved, stuck, end, flick, home: scroll.p };
+    });
+    check(steps.moved > 20 && steps.stuck <= steps.moved * 0.05 && Math.abs(steps.end) < 1e-6 && steps.home === 0, `camera glides between sparse scroll reports (${steps.moved} frames moved, ${steps.stuck} did not)`);
+    check(steps.flick > 0.96 && steps.flick <= 1, `a flick into the content does not outrun the camera (p ${steps.flick.toFixed(3)})`);
 
     // A phone's address bar moving is a resize event, but the canvas keeps its size: no rebuild, no cut-off slide.
     const bar = await page.evaluate(async () => {

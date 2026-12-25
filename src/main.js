@@ -114,7 +114,7 @@ let scroll = null;
 
 function canSwitch() {
   if (canvas?.dataset?.wheelActive === '1') return false;
-  return (scroll?.p ?? 0) <= config.switchLockProgress;
+  return !scroll || Math.max(scroll.p, scroll.target) <= config.switchLockProgress;
 }
 
 function renderContent(id) {
@@ -210,6 +210,7 @@ scroll = createScroll({
   config,
   getDeviceId: () => app.getCurrentId(),
   spacerEl,
+  addTicker: rendererCtx.addTicker,
 });
 
 createInput({
