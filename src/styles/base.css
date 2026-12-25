@@ -86,6 +86,8 @@
 
 html,
 body {
+  /* A swipe to the previous device must not trigger the browser's back gesture. */
+  overscroll-behavior-x: none;
   margin: 0;
   padding: 0;
   min-height: 100%;
@@ -293,9 +295,13 @@ button:focus-visible {
 }
 
 /* Content reading column */
+/* Above #transition (20) and opaque: it slides over the full-screen device screen once p = 1. */
 #content {
   position: relative;
-  z-index: 10;
+  z-index: 25;
+  background: var(--bg);
+  box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
   width: 100%;
   max-width: 720px;
   margin: 0 auto;

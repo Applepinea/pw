@@ -1,0 +1,296 @@
+// Usage: node tools/test/e2e.mjs [--only desktop-real,mobile-placeholder,...] [--shots <dir>]
+// Drives the site in the installed Chrome (desktop and emulated phone, placeholder and real models) and checks
+// PLAN.md behaviour. All runs go in parallel against one dev server. Exit code 1 when a check fails.
+// The page is served as is, except that main.js also exposes its internals as window.__pw.
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const args = process.argv.slice(2);
+const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
+const shots = opt('shots', '.tmp/shots');
+mkdirSync(shots, { recursive: true });
+
+const IDS = ['ipod', 'ndsl', 'f1', 'hasselblad'];
+const BUTTON = { ipod: 'btn_menu', ndsl: null, f1: 'btn_l2', hasselblad: 'btn_shutter' };
+const runs = ['desktop-placeholder', 'desktop-real', 'mobile-placeholder', 'mobile-real']
+  .filter((r) => !opt('only') || opt('only').split(',').includes(r));
+
+const server = await createServer({
+  server: { port: 5210, hmr: false, watch: null },
+  logLevel: 'error',
+  plugins: [{
+    name: 'pw-test-hooks',
+    transform(code, id) {
+      if (id.endsWith('/src/main.js')) {
+        return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, THREE: await import('three') };`;
+      }
+      if (id.endsWith('/src/config.js')) {
+        return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');`;
+      }
+    },
+  }],
+});
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+
+async function run(name) {
+  const [form, kind] = name.split('-');
+  const mobile = form === 'mobile';
+  const out = [];
+  let failed = 0;
+  const check = (ok, msg) => { if (!ok) failed++; out.push(`${ok ? 'ok   ' : 'FAIL '} ${msg}`); };
+  const context = await browser.newContext(mobile
+    ? { viewport: { width: 414, height: 896 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' }
+    : { viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const problems = new Set();
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())
+    && problems.add(`${m.type()}: ${m.text().slice(0, 220)}`));
+  page.on('framenavigated', (f) => f === page.mainFrame() && out.push(`      navigated: ${f.url()}`));
+  page.on('pageerror', (e) => problems.add(`pageerror: ${e.message}`));
+  page.on('response', (r) => r.status() >= 400 && problems.add(`HTTP ${r.status()} ${r.url()}`));
+
+  const current = () => page.evaluate(() => window.__pw.app.getCurrentId());
+  const settle = (id) => page.waitForFunction((want) => window.__pw?.app.getCurrentId() === want
+    && document.getElementById('loading').hidden, id, { timeout: 15000 }).then(() => true, () => false);
+  const goto = async (id) => {
+    await page.evaluate((x) => { window.__pw.scroll.reset(); return window.__pw.app.switchTo(x); }, id);
+    return settle(id);
+  };
+  const scrollP = async (p) => {
+    await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
+    await page.waitForFunction((v) => Math.abs(window.__pw.scroll.p - v) < 0.005, p, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(80);
+  };
+  const shot = (label) => page.screenshot({ path: `${shots}/${name}-${label}.jpg`, type: 'jpeg', quality: 80 });
+  const cdp = await context.newCDPSession(page);
+  const swipe = async (dx, dy = 0) => {
+    const [x, y] = mobile ? [207, 450] : [720, 450];
+    const at = (t) => [{ x: x + dx * t, y: y + dy * t }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 6) });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const camState = () => page.evaluate(() => [...window.__pw.camera.position.toArray(), ...window.__pw.camera.quaternion.toArray()]);
+
+  try {
+    await page.goto(`${base}${kind === 'real' ? '?real' : ''}`);
+    check(await settle('ipod'), 'loads and shows ipod first');
+    await page.waitForTimeout(400);
+
+    // On-demand rendering
+    const frames = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.render.frame);
+    const f0 = await frames();
+    await page.waitForTimeout(700);
+    check((await frames()) - f0 === 0, `idle page renders no frames (${(await frames()) - f0})`);
+
+    // Switching
+    if (mobile) {
+      await swipe(-180);
+      check(await settle('ndsl'), `swipe left -> ndsl (${await current()})`);
+      await swipe(180);
+      check(await settle('ipod'), `swipe right -> ipod (${await current()})`);
+      await swipe(-20, -300);
+      await page.waitForTimeout(300);
+      const [y, id] = [await page.evaluate(() => scrollY), await current()];
+      check(y > 50 && id === 'ipod', `vertical swipe scrolls (${Math.round(y)} px) and does not switch`);
+      await page.waitForTimeout(700);
+      await page.evaluate(() => window.__pw.scroll.reset());
+    } else {
+      await page.keyboard.press('ArrowRight');
+      check(await settle('ndsl'), `ArrowRight -> ndsl (${await current()})`);
+      await page.keyboard.press('ArrowLeft');
+      check(await settle('ipod'), `ArrowLeft -> ipod (${await current()})`);
+      await page.mouse.move(1000, 820);
+      await page.mouse.down();
+      await page.mouse.move(700, 825, { steps: 5 });
+      await page.mouse.up();
+      check(await settle('ndsl'), `mouse drag left -> ndsl (${await current()})`);
+      await page.mouse.wheel(-90, 0);
+      check(await settle('ipod'), `horizontal wheel -> ipod (${await current()})`);
+    }
+    await page.locator('#nav button[data-device=f1]').click();
+    check(await settle('f1'), `nav click -> f1 (${await current()})`);
+    // Arrow keys must keep working after the nav was clicked.
+    if (!mobile) {
+      await page.keyboard.press('ArrowRight');
+      check(await settle('hasselblad'), `ArrowRight right after a nav click -> hasselblad (${await current()})`);
+    }
+    // Quick change of mind while loading
+    await goto('ipod');
+    await page.evaluate(() => { window.__pw.app.switchTo('hasselblad'); window.__pw.app.switchTo('ipod'); });
+    await page.waitForTimeout(kind === 'real' ? 2500 : 600);
+    check(await current() === 'ipod' && await page.evaluate(() => document.getElementById('loading').hidden),
+      `switching away and back while loading ends on ipod (${await current()})`);
+
+    // Every device: framing, button, push-in, rewind
+    for (const id of IDS) {
+      check(await goto(id), `${id} ready`);
+      await page.waitForTimeout(80);
+      await shot(`${id}-0-home`);
+      const home = await camState();
+      const box = await page.evaluate(() => {
+        const { app, camera, THREE } = window.__pw;
+        const b = new THREE.Box3().setFromObject(app.getRoot(), true);
+        let m = [0, 0];
+        for (let i = 0; i < 8; i++) {
+          const v = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
+          m = [Math.max(m[0], Math.abs(v.x)), Math.max(m[1], Math.abs(v.y))];
+        }
+        return m;
+      });
+      check(Math.max(...box) < 1, `${id} fits the view (${box.map((v) => v.toFixed(2))})`);
+
+      const btn = BUTTON[id];
+      if (btn) {
+        const pt = await page.evaluate((n) => {
+          const { app, camera, THREE, bus } = window.__pw;
+          const o = app.getRoot().getObjectByName(n);
+          if (!o) return null;
+          window.__ev = [];
+          window.__off?.forEach((f) => f());
+          window.__off = ['button:down', 'button:up'].map((t) => bus.on(t, (d) => window.__ev.push(`${t} ${d.name}`)));
+          window.__rest = o.position.clone();
+          // A visible point of the button: the box centre of a ring segment is not on the button.
+          const b = new THREE.Box3().setFromObject(o, true);
+          const ray = new THREE.Raycaster();
+          for (let i = 0; i < 400; i++) {
+            const [fx, fy] = [((i % 20) + 0.5) / 20, (Math.floor(i / 20) + 0.5) / 20];
+            const v = new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * fx, b.min.y + (b.max.y - b.min.y) * fy, b.max.z).project(camera);
+            ray.setFromCamera(new THREE.Vector2(v.x, v.y), camera);
+            let hit = ray.intersectObject(app.getRoot(), true).find((h) => !h.object.name.endsWith('_glass'))?.object;
+            while (hit && hit !== o) hit = hit.parent;
+            if (hit) return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+          }
+          return [];
+        }, btn);
+        if (!pt?.length) check(false, `${id} ${btn} ${pt ? 'is visible from the home view' : 'exists'}`);
+        else {
+          const offset = () => page.evaluate((n) => window.__pw.app.getRoot().getObjectByName(n).position.distanceTo(window.__rest), btn);
+          await page.mouse.move(...pt);
+          await page.mouse.down();
+          await page.waitForTimeout(180);
+          const down = await offset();
+          await page.mouse.up();
+          await page.waitForTimeout(220);
+          const up = await offset();
+          const ev = await page.evaluate(() => window.__ev);
+          check(down > 1e-4 && up < 1e-6 && ev.length === 2, `${id} ${btn} presses (${(down * 1000).toFixed(2)} mm) and returns [${ev}]`);
+        }
+      }
+
+      for (const [i, p] of [0.3, 0.6, 0.85].entries()) {
+        await scrollP(p);
+        await shot(`${id}-${i + 1}-p${p * 100}`);
+      }
+      await scrollP(1);
+      const cover = await page.evaluate(() => {
+        const { app, camera, THREE } = window.__pw;
+        const s = app.getEnterTarget();
+        const g = s.geometry;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox;
+        camera.updateMatrixWorld();
+        const c = [[min.x, min.y], [max.x, min.y], [min.x, max.y], [max.x, max.y]]
+          .map(([x, y]) => new THREE.Vector3(x, y, (min.z + max.z) / 2).applyMatrix4(s.matrixWorld).project(camera));
+        const facing = new THREE.Vector3(0, 0, 1).transformDirection(s.matrixWorld)
+          .dot(camera.getWorldDirection(new THREE.Vector3()));
+        const ray = new THREE.Raycaster();
+        const first = new Set();
+        for (const [x, y] of [[0, 0], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) {
+          ray.setFromCamera(new THREE.Vector2(x, y), camera);
+          first.add(ray.intersectObject(app.getRoot(), true).find((h) => {
+            for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+            return true;
+          })?.object.name);
+        }
+        return { name: s.name, l: Math.max(c[0].x, c[2].x), r: Math.min(c[1].x, c[3].x), b: Math.max(c[0].y, c[1].y),
+          t: Math.min(c[2].y, c[3].y), facing, first: [...first].join(', ') };
+      });
+      check(cover.l <= -1 && cover.r >= 1 && cover.b <= -1 && cover.t >= 1 && cover.facing < -0.99,
+        `${id} ${cover.name} covers the view upright at p=1 (l ${cover.l.toFixed(2)} r ${cover.r.toFixed(2)} b ${cover.b.toFixed(2)} t ${cover.t.toFixed(2)})`);
+      check(cover.first === cover.name, `${id} nothing in front of the screen at p=1 (first hit: ${cover.first})`);
+      await page.evaluate(() => { document.getElementById('transition').style.visibility = 'hidden'; });
+      await shot(`${id}-4-p100`);
+      await page.evaluate(() => { document.getElementById('transition').style.visibility = ''; });
+      check(!(await page.locator('#transition').isHidden()), `${id} transition layer shows at p=1`);
+      const locked = await page.evaluate(() => window.__pw.app.next());
+      check(locked === false && await current() === id, `${id} switching is locked while inside`);
+      await scrollP(0);
+      const back = await camState();
+      const pivots = await page.evaluate(() => {
+        let m = 0;
+        window.__pw.app.getRoot().traverse((o) => { if (o.name.endsWith('_pivot')) m = Math.max(m, Math.abs(o.rotation.x)); });
+        return m;
+      });
+      check(home.every((v, k) => Math.abs(v - back[k]) < 1e-4) && pivots < 1e-6, `${id} rewinds exactly`);
+    }
+
+    // Content below the spacer
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(250);
+    await shot('content');
+    check(await page.evaluate(() => {
+      const el = document.getElementById('content').firstElementChild;
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(innerWidth / 2, Math.max(r.top, 0) + Math.min(r.height, innerHeight) / 2);
+      return document.getElementById('content').contains(top);
+    }), 'content is readable and on top after the push-in');
+    await page.locator('#nav button[data-device=ipod]').click();
+    check(await settle('ipod') && await page.evaluate(() => scrollY) === 0, 'nav jumps out of the content back to a device');
+
+    // Language, sound, credits, theme
+    const nav = page.locator('#nav');
+    const before = await nav.innerText();
+    const util = page.locator('#nav .nav-group').last().locator('button');
+    await util.nth(1).click();
+    check(await nav.innerText() !== before && await page.evaluate(() => document.documentElement.lang.startsWith('en')), 'language toggles');
+    await page.reload();
+    await settle('ipod');
+    check(await page.evaluate(() => document.documentElement.lang.startsWith('en')), 'language survives a reload');
+    await util.nth(0).click();
+    check(await page.evaluate(() => localStorage.getItem('pw.muted')) === 'true', 'mute toggles and is stored');
+    await util.nth(2).click();
+    await page.waitForTimeout(350);
+    await shot('credits');
+    const text = await page.locator('#credits-dialog').innerText();
+    check(/Christopher Turner/.test(text) && /dhimasdc9/.test(text) && /DavidKlein/.test(text), 'credits list the CC authors');
+    const links = await page.locator('#credits-dialog a').count();
+    check(links >= 3, `credits link to the CC sources (${links} links)`);
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForTimeout(250);
+    check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0x121214, 'dark theme reaches the scene');
+    await shot('dark');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+
+    // Reduced motion
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+    const h = await camState();
+    await scrollP(1);
+    const r = await camState();
+    check(h.every((v, k) => Math.abs(v - r[k]) < 1e-4), 'reduced motion keeps the camera still');
+    await scrollP(0);
+
+    const mem = await page.evaluate(() => ({ ...window.__pw.rendererCtx.renderer.info.memory }));
+    out.push(`      memory: ${JSON.stringify(mem)}`);
+  } catch (e) {
+    check(false, `run aborted: ${e.message.split('\n')[0]}`);
+    await shot('aborted').catch(() => {});
+  }
+  check(problems.size === 0, `no console errors or warnings${[...problems].map((p) => `\n        ${p}`).join('')}`);
+  await context.close();
+  return { name, out, failed };
+}
+
+const results = await Promise.all(runs.map(run));
+await browser.close();
+await server.close();
+for (const r of results) console.log(`\n== ${r.name}: ${r.failed ? `${r.failed} FAILED` : 'passed'}\n${r.out.join('\n')}`);
+process.exit(results.some((r) => r.failed) ? 1 : 0);

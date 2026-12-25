@@ -4,6 +4,8 @@
  */
 
 const INTERACTIVE_SELECTOR = '#nav, input, textarea, button, a, [role="dialog"]';
+// Focused nav buttons must not swallow the arrow keys; only text fields and dialogs keep them.
+const KEY_BLOCK_SELECTOR = 'input, textarea, select, dialog, [role="dialog"]';
 const DOMINANCE_RATIO = 1.2;
 const WHEEL_COOLDOWN_MS = 450;
 const WHEEL_IDLE_RESET_MS = 180;
@@ -146,7 +148,7 @@ export function createInput({ target, bus, config, onPrev, onNext, canSwitch } =
     if (disposed || !allowSwitch()) return;
     if (e.defaultPrevented || e.repeat) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (isInteractiveTarget(e.target) || isInteractiveTarget(document.activeElement)) return;
+    if (e.target instanceof Element && e.target.closest(KEY_BLOCK_SELECTOR)) return;
     if (e.key === 'ArrowRight') {
       trigger(1);
     } else if (e.key === 'ArrowLeft') {

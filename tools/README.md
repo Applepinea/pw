@@ -24,6 +24,8 @@ npm run preview             # 预览构建结果
 node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] [--wait 1500]
 ```
 
+`node tools/test/e2e.mjs` 自动走一遍全站流程（电脑和手机尺寸 × 占位和真模型，约 30 秒），截图在 `.tmp/shots/`；`--only desktop-real` 只跑一组。
+
 截图脚本会打印控制台报错和失败的请求，有问题时退出码为 1。
 
 ## 模型原始文件（不进 git）

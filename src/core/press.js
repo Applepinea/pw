@@ -35,6 +35,8 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
 
   /** @type {WeakMap<THREE.Object3D, THREE.Vector3>} */
   const restPositions = new WeakMap();
+  /** @type {WeakMap<THREE.Object3D, number>} Last pressed amount (0..1), kept after the animation ends. */
+  const amounts = new WeakMap();
 
   /**
    * @type {Map<THREE.Object3D, {
@@ -65,6 +67,7 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
   }
 
   function applyOffset(obj, state) {
+    amounts.set(obj, state.t);
     obj.position.set(
       state.rest.x + state.axis.x * state.depth * state.t,
       state.rest.y + state.axis.y * state.depth * state.t,
@@ -121,7 +124,7 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
       : DEFAULT_DEPTH;
 
     const existing = active.get(obj);
-    const currentT = existing ? existing.t : 0;
+    const currentT = existing ? existing.t : (amounts.get(obj) ?? 0);
     const distance = Math.abs(target - currentT);
 
     // Quick press() from near-rest should still animate cleanly.
@@ -182,6 +185,7 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
   function reset(obj) {
     if (!obj?.position) return;
     active.delete(obj);
+    amounts.delete(obj);
     const rest = restPositions.get(obj);
     if (rest) {
       obj.position.copy(rest);

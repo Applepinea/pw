@@ -47,10 +47,12 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
     return getDeviceId?.() ?? null;
   }
 
-  function getSpacerHeight() {
+  /** Scroll distance that takes p from 0 to 1. Always reachable, however short the content is. */
+  function getEnterDistance() {
     if (spacerEl) {
       const h = spacerEl.getBoundingClientRect().height || spacerEl.offsetHeight;
-      if (h > 0) return h;
+      const distance = h - (window.innerHeight || 0);
+      if (distance > 0) return distance;
     }
     const vh = Number(config?.enterScrollVh) || 180;
     const innerH = typeof window !== 'undefined' ? window.innerHeight || 1 : 1;
@@ -60,7 +62,8 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
   function syncSpacer() {
     if (!spacerEl) return;
     const vh = Number(config?.enterScrollVh) || 180;
-    spacerEl.style.height = `${vh}vh`;
+    // One extra viewport, so the content only enters the view once p reaches 1.
+    spacerEl.style.height = `${vh + 100}vh`;
   }
 
   function emitProgress(nextP, force = false) {
@@ -87,7 +90,7 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null }) {
     rafId = 0;
     if (disposed || !enabled) return;
     const scrollY = typeof window !== 'undefined' ? window.scrollY || window.pageYOffset || 0 : 0;
-    const height = Math.max(1, getSpacerHeight());
+    const height = Math.max(1, getEnterDistance());
     const nextP = clamp(scrollY / height, 0, 1);
     emitProgress(nextP, force);
   }

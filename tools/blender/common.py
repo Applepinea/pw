@@ -192,12 +192,15 @@ def button(obj, name, axis, depth):
 
 def screen_quad(name, bottom_left, bottom_right, top_left, material=None):
     """Two-triangle screen. Corners are those of the displayed picture, in Blender world space.
-    Normal = right x up, so it faces the viewer. Exported UVs are (0,0) at bottom left, (1,1) at top
+    Normal = right x up, so it faces the viewer. The node itself is rotated: in the exported glb its local X is
+    right, Y is up and Z is the normal, which is what the site's screenPose() reads. Exported UVs are (0,0) at bottom left, (1,1) at top
     right, which is what a three.js CanvasTexture (flipY = true) needs. The exporter flips V, hence 1 - v."""
     bl, br, tl = map(Vector, (bottom_left, bottom_right, top_left))
     c = (br + tl) / 2
     me = bpy.data.meshes.new(name)
-    me.from_pydata([bl - c, br - c, br + tl - bl - c, tl - c], [], [(0, 1, 2, 3)])
+    hx, hy = (br - bl).length / 2, (tl - bl).length / 2
+    right, up = (br - bl).normalized(), (tl - bl).normalized()
+    me.from_pydata([(-hx, 0, -hy), (hx, 0, -hy), (hx, 0, hy), (-hx, 0, hy)], [], [(0, 1, 2, 3)])
     uv = me.uv_layers.new(name='UVMap')
     for loop, (u, v) in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
         loop.uv = (u, 1 - v)
@@ -209,7 +212,7 @@ def screen_quad(name, bottom_left, bottom_right, top_left, material=None):
         bsdf.inputs['Roughness'].default_value = 0.4
     me.materials.append(material)
     o = bpy.data.objects.new(name, me)
-    o.location = c
+    o.matrix_world = Matrix.Translation(c) @ Matrix((right, up.cross(right), up)).transposed().to_4x4()
     bpy.context.scene.collection.objects.link(o)
     bpy.context.view_layer.update()
     return o

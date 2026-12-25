@@ -57,6 +57,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
   let currentId = null;
   let currentIndex = -1;
   let loadToken = 0;
+  let pendingId = null;
 
   function usePlaceholderFor(id) {
     const devCfg = config.devices?.[id];
@@ -165,11 +166,22 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
       return false;
     }
     const nextIdx = order.indexOf(targetId);
-    if (targetId === currentId) return true;
+    if (targetId === currentId) {
+      if (pendingId) {
+        // Changed back while another device was still loading: cancel that switch.
+        loadToken += 1;
+        bus.emit('device:change', { from: pendingId, to: targetId, index: nextIdx });
+        bus.emit('device:loading', { id: targetId, ratio: 1 });
+        bus.emit('device:ready', { id: targetId });
+        pendingId = null;
+      }
+      return true;
+    }
     if (currentId !== null && canSwitch && !canSwitch()) return false;
 
     const from = currentId;
     const token = ++loadToken;
+    pendingId = targetId;
 
     bus.emit('device:change', { from, to: targetId, index: nextIdx });
     bus.emit('device:loading', { id: targetId, ratio: 0 });
@@ -184,6 +196,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
       item.root.visible = id === targetId;
     }
     currentId = targetId;
+    pendingId = null;
     currentIndex = nextIdx;
     entry.instance?.setEnter?.(0);
     entry.root.updateMatrixWorld(true);

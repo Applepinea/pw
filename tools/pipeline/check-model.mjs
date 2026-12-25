@@ -126,6 +126,9 @@ for (const [name, want] of Object.entries(def?.screens ?? {})) {
   check(face.dot(normal) > 0.99, `${name} winding matches its picture (not mirrored)`);
   check(normal.dot(new Vector3(...want.normal)) > 0.8, `${name} faces ${f(normal.toArray(), 2)}, expected ${f(want.normal)}`);
   check(up.clone().normalize().dot(new Vector3(...want.up)) > 0.8, `${name} picture up ${f(up.clone().normalize().toArray(), 2)}, expected ${f(want.up)}`);
+  const axis = (x, y, z) => new Vector3(x, y, z).transformDirection(world(n));
+  check(axis(1, 0, 0).dot(right.clone().normalize()) > 0.999 && axis(0, 0, 1).dot(normal) > 0.999,
+    `${name} local X = right, Y = up, Z = normal`);
   console.log(`      ${name}: ${(right.length() * 1000).toFixed(1)} x ${(up.length() * 1000).toFixed(1)} mm`);
 }
 

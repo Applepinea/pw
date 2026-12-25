@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-P1 框架与模型管线（并行）
+P2 iPod 全流程
 
 线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
@@ -23,12 +23,12 @@ P1 框架与模型管线（并行）
 | G1.5 | picker / press | Gemini | 完成 | 跳过 *_glass + 80ms 按下 |
 | G1.6 | nav / loading / theme / i18n / credits | Gemini | 完成 | 含深浅色和减少动态效果 |
 | G1.7 | 界面文案与占位内容 | Gemini | 完成 | 中英 55/55 键完全对齐 |
-| C1.1 | P1 实测与修复 | Claude | 待办 | |
+| C1.1 | P1 实测与修复 | Claude | 进行中 | 电脑和模拟手机已通过，差真机 |
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
 | C2.4 | 处理 F1 | Claude | 进行中 | |
-| U2.1 | iPod 模型来源与授权 | 用户 | 进行中 | MIT，缺作者名和链接 |
+| U2.1 | iPod 模型来源与授权 | 用户 | 完成 | MIT，作者未知 |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 进行中 | |
 | G3.1 | devices/ipod.js | Gemini | 待办 | |
@@ -57,7 +57,7 @@ P1 框架与模型管线（并行）
 
 ## 等待中
 
-- 用户：U2.1 iPod 模型的作者名和来源链接（授权已确认是 MIT，MIT 要求保留版权声明）。
+- 用户：用手机打开线上地址试一遍（左右划、下滑、点按钮），完成 C1.1 的真机部分。
 
 ## 待议
 
@@ -73,9 +73,26 @@ P1 框架与模型管线（并行）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-25 · Claude · C1.1 自动实测完成，Gemini 可以开始 G3.1
+- 新增 `tools/test/e2e.mjs`：电脑和模拟手机、占位和真模型共 4 组，检查切换、按需渲染、推进和倒放、按钮、语言、静音、深色、减少动态效果。
+- 修了 6 处 `src/`：
+  1. `core/scroll.js`：内容短时 p 到不了 1，且内容在 p≈0.6 就叠到设备上。现在 spacer 多一屏，p = 滚动 /（spacer 高 − 视口高）。
+  2. `styles/base.css`：`#content` 原来被 `#transition` 盖住，现在在它上面，并有不透明背景。
+  3. `core/press.js`：按钮按住超过 80 ms 后松开不回弹。
+  4. `core/input.js`：点过导航后方向键失灵。
+  5. `core/app.js`：加载途中切回原设备，会停在错的设备上。
+  6. `styles/base.css`：左右划可能触发浏览器返回手势，加了 `overscroll-behavior-x: none`（未在真机确认）。
+- `ndsl.glb`、`hasselblad.glb` 的屏幕节点补上了正确的本地轴（PLAN 第 4.1 节），`screenPose` 对真模型可用。
+- 对方要做：
+  - G3.1–G3.3 照常。
+  - 署名：按下一条记录补 `credit`（测试还在报缺链接）。
+  - 手机导航放不下，“关于 / 署名”被截断，请收窄。
+  - G4.5：四片遮光罩都要按 `openStart` / `openEnd` 转（现在只开了盖板，侧板挡住屏幕）；推进时镜头会甩到侧面，应先升到上方再向下；`pose.ry` 建议改成约 +0.45，否则快门键被镜头挡住。
+- 截图：`review/2026-12-25/p1-desktop-real-enter.jpg`（p = 0、0.3、0.6、0.85、1）、`p1-real-mobile-content-credits-dark.jpg`。
+
 ### 2026-12-25 · Claude · 贴图换成 KTX2，授权更新
 - 改了：`tools/pipeline/`（接入 KTX-Software）、四个 glb（节点和面数不变，只换贴图；iPod 0.56 MB、NDSL 1.27 MB、F1 1.67 MB、哈苏 2.43 MB）、PLAN 第 4.3 节。已用 `src/core/loader.js` 在浏览器里加载四台，正常。
-- 对方要做：`src/config.js` 的 `credit`：iPod 的 `license` 改为 `MIT`（作者和链接等用户补）；NDSL 和 F1 的 `url` 现在是空的，请补上（哈苏的已经有了）：
+- 对方要做：`src/config.js` 的 `credit`：iPod 的 `license` 改为 `MIT`、`author` 改为 `未知`（不再追查，去掉“待补”的说明）；NDSL 和 F1 的 `url` 现在是空的，请补上（哈苏的已经有了）：
   - NDSL：<https://sketchfab.com/3d-models/nintendo-ds-lite-pokemon-white-2-5f886c3f522c486cb4566dd0ffefb930>
   - F1：<https://sketchfab.com/3d-models/mclaren-formula-1-steering-wheel-4dc0ce4effbe43d0a027aa072b437818>
 - 注意：下一项是 C1.1，由 Claude 实测 P1。
@@ -99,16 +116,6 @@ P1 框架与模型管线（并行）
   5. 截图放 `review/` 供后续检查。
 - 注意：未在浏览器验证。
 
-### 2026-12-25 · Gemini · G1.2 完成
-- 改了：`src/core/loader.js`、`src/devices/placeholder.js`、`src/devices/registry.js`、`src/core/app.js`，以及 4 个设备骨架 `src/devices/{ipod,ndsl,f1,hasselblad}.js`。
-- 对方要做：C1.1 时确认 4 台占位设备尺寸/朝向/屏幕文字可读，后续切真模型时把 `config.usePlaceholder` 设为 `false`（或按设备覆盖）并验证 KTX2/meshopt/WebP 加载与显存释放。
-- 注意：未在浏览器验证；全部文件已通过 `node --check`。`ndsl` 和 `hasselblad` 骨架已按 `userData.openAngle` 实现 `setEnter(p)` 开盖/弹开遮光罩。
-
-### 2026-12-25 · Gemini · G1.1 完成
-- 改了：`src/config.js`、`src/core/bus.js`、`src/core/quality.js`、`src/core/renderer.js`。
-- 对方要做：C1.1 时验证 `RoomEnvironment` 在浅/深色背景下的材质反光和按需渲染（空闲时无多余帧）。
-- 注意：未在浏览器验证；已通过 `node --check` 语法检查。`config.usePlaceholder` 目前为 `true`，接真模型时可全局或按设备设为 `false`。
-
 ### 2026-12-25 · Claude · C2.3 完成（NDSL）
 - 改了：`tools/blender/process_ndsl.py`、`public/models/ndsl.glb`（0.23 MB，7028 面，13 draw call，合盖 130.3×24.5×73.2 mm，检查全过）。
 - 节点：`device` 下有 `base`、`screen_bottom`、`lid_pivot`（`openAngle` **-2.0128**，即张开 115.3°；下挂 `lid`、`screen_top`）、`btn_a` `btn_b` `btn_x` `btn_y` `btn_start` `btn_select` `btn_dpad`（`pressAxis` [0,-1,0]）、`btn_l` `btn_r`（`pressAxis` [0,0,1]），`pressDepth` 都是 0.0005。
@@ -120,13 +127,3 @@ P1 框架与模型管线（并行）
 - 节点：`device` 下有 `body`、`front_glass`、`screen`、`wheel`、`wheel_center`（`radiusInner` 0.0077，`radiusOuter` 0.0206）、`btn_menu` `btn_prev` `btn_next` `btn_play` `btn_select`（都是 `pressAxis` [0,0,-1]，`pressDepth` 0.0005）。
 - 对方要做：`screen` 是 40.9×33.2 mm（约 1.23:1），画布按这个比例；四角约 1 mm 被圆角挡住，文字别贴角。`front_glass` 是盖住转盘以外整个正面的透明网格，射线检测要忽略它，推进到最后淡出。
 - 注意：白机身在浅色背景上对比弱，钢背反射偏平，C3.1 再调材质。
-
-### 2026-12-25 · Claude · C2.1 完成
-- 改了：`tools/pipeline/`（build、optimize、check-model、devices）、`tools/viewer/`（预览渲染）、`tools/blender/common.py`，用法见 `tools/README.md`。
-- 对方要做：无，继续 P1。
-- 注意：哈苏原模型装的是平视棱镜取景器，没有腰平遮光罩。C2.5 会拆掉棱镜，自建一个可折叠的腰平取景器，节点名仍按 PLAN 第 4.2 节，Gemini 不用改计划。
-
-### 2026-12-25 · Claude · C0.1、C0.2 完成，Gemini 可以开始 P1
-- 改了：`package.json`（three 0.188、vite 8.4）、`vite.config.js`、`.github/workflows/deploy.yml`、`public/basis/`、`tools/README.md`、`tools/screenshot.mjs`、PLAN 第 4.3 节（加哈苏署名）。线上能看到转动的方块，无报错。
-- 对方要做：**Gemini 从 G1.1 开始，按 GEMINI.md 的顺序做完 P1。** `index.html`、`src/main.js`、`src/styles/base.css` 只是我放的占位，直接整份替换。各目录里的 `.gitkeep` 有了真文件后可删。
-- 注意：贴图暂时是 WebP，`loader.js` 仍按 PLAN 同时配好 meshopt 和 KTX2，以后换格式不用改代码。解码器路径用相对路径 `basis/`，模型用 `models/<id>.glb`，不要以 `/` 开头，否则子路径下会404。
