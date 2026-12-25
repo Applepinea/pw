@@ -5,17 +5,17 @@
 
 ## 当前阶段
 
-P0 准备
+P1 框架与模型管线（并行）
 
-线上地址：（C0.1 完成后填写）
+线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
 ## 任务表
 
 | 编号 | 任务 | 负责 | 状态 | 备注 |
 |---|---|---|---|---|
-| U0.1 | 建仓库、放 md、给 Gemini 权限、原始模型放 `assets-src/` | 用户 | 待办 | |
-| C0.1 | 项目骨架与自动部署 | Claude | 待办 | |
-| C0.2 | 本机工具链与 `tools/README.md` | Claude | 待办 | |
+| U0.1 | 建仓库、放 md、给 Gemini 权限、原始模型放 `assets-src/` | 用户 | 完成 | |
+| C0.1 | 项目骨架与自动部署 | Claude | 完成 | |
+| C0.2 | 本机工具链与 `tools/README.md` | Claude | 完成 | KTX-Software 未装，先用 WebP |
 | G1.1 | config / bus / quality / renderer | Gemini | 待办 | |
 | G1.2 | loader / placeholder / registry / app | Gemini | 待办 | |
 | G1.3 | input | Gemini | 待办 | |
@@ -29,7 +29,7 @@ P0 准备
 | C2.3 | 处理 NDSL | Claude | 待办 | |
 | C2.4 | 处理 F1 | Claude | 待办 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
-| U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 待办 | |
+| U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 待办 | |
 | G3.1 | devices/ipod.js | Gemini | 待办 | |
 | G3.2 | audio/click.js | Gemini | 待办 | |
@@ -57,7 +57,8 @@ P0 准备
 
 ## 等待中
 
-- 用户：U0.1 建仓库；U2.1 iPod 模型来源和授权；U2.2 哈苏模型。
+- 用户：U2.1 iPod 模型的来源和授权（`assets-src/ipod_classic_apple_studio/` 里没有 license 文件）。
+- 用户（可选）：安装 KTX-Software 4.4.2，步骤见 `tools/README.md`。不装就继续用 WebP。
 
 ## 待议
 
@@ -72,3 +73,8 @@ P0 准备
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-25 · Claude · C0.1、C0.2 完成，Gemini 可以开始 P1
+- 改了：`package.json`（three 0.188、vite 8.4）、`vite.config.js`、`.github/workflows/deploy.yml`、`public/basis/`、`tools/README.md`、`tools/screenshot.mjs`、PLAN 第 4.3 节（加哈苏署名）。线上能看到转动的方块，无报错。
+- 对方要做：**Gemini 从 G1.1 开始，按 GEMINI.md 的顺序做完 P1。** `index.html`、`src/main.js`、`src/styles/base.css` 只是我放的占位，直接整份替换。各目录里的 `.gitkeep` 有了真文件后可删。
+- 注意：贴图暂时是 WebP，`loader.js` 仍按 PLAN 同时配好 meshopt 和 KTX2，以后换格式不用改代码。解码器路径用相对路径 `basis/`，模型用 `models/<id>.glb`，不要以 `/` 开头，否则子路径下会 404。

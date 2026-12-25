@@ -124,9 +124,10 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 `src/config.js` 里每台设备有 `credit` 字段，`ui/credits.js` 把它们显示在导航的“关于 / Credits”里：
 
-- NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/ndsl/license.txt`。
-- F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/f1/license.txt`。
-- iPod、哈苏：等用户补来源和授权。
+- NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/nds_lite_ice_blue_studio/license.txt`。
+- F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/mclaren_f1_wheel_studio/license.txt`。
+- 哈苏：“Hasselblad 500C/M (highpoly)” by DavidKlein，**CC BY-NC 4.0（不可商用）**，<https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1>。
+- iPod：等用户补来源和授权。
 
 ## 5. 代码接口
 
