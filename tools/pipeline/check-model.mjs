@@ -94,6 +94,10 @@ for (const n of nodes) {
     check(!n.getMesh(), `${name} is an empty`);
     check(Number.isFinite(x.openAngle) && x.openAngle !== 0 && Math.abs(x.openAngle) < Math.PI * 1.5, `${name}.openAngle ${x.openAngle}`);
     check(n.listChildren().length > 0, `${name} has children`);
+    // Setting rotation.x (Euler XYZ) turns about the parent's X, so any base rotation belongs in a parent node.
+    check(Math.abs(n.getRotation()[3]) > 0.99999, `${name} has no base rotation`);
+    const [a, b] = [x.openStart ?? 0, x.openEnd ?? 1];
+    check(a >= 0 && b <= 1 && a < b, `${name} opens during ${a}-${b}`);
   }
   if (name === 'wheel_center') {
     check(x.radiusInner > 0 && x.radiusOuter > x.radiusInner, `wheel_center radii ${x.radiusInner} / ${x.radiusOuter} m`);

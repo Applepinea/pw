@@ -103,7 +103,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 - 名字只用小写字母、数字、下划线。约定之外的零件可以合并以减少 draw call。
 - 自定义数据写成 Blender 自定义属性，导出时勾选 Include Custom Properties；在 Three.js 里位于 `object.userData`。
 - **按钮** `btn_<名字>`：独立网格，原点在按钮中心。`userData.pressAxis`：本地坐标里的按下方向（单位向量）；`userData.pressDepth`：按下深度（米）。没有这两项时代码默认沿 -Z 按 0.0006 米。
-- **可转动部件**：一个空物体 `<名字>_pivot`，原点在转轴上，转轴是它的本地 X 轴，部件网格挂在它下面。`userData.openAngle`：打开时的 `rotation.x`（弧度，带正负号）。代码把 `rotation.x` 从 0 插值到 `openAngle`。
+- **可转动部件**：一个空物体 `<名字>_pivot`，原点在转轴上，转轴是它的本地 X 轴，部件网格挂在它下面。`userData.openAngle`：打开时的 `rotation.x`（弧度，带正负号）。代码把 `rotation.x` 从 0 插值到 `openAngle`。`_pivot` 自身没有基础旋转；转轴需要朝别的方向时，由固定的父节点 `<名字>_mount` 承担，代码不用管它。可选 `userData.openStart` / `openEnd`（0–1，缺省 0 和 1）：开启进度 `h` 中该部件转动的区间，角度 = `openAngle * clamp((h - openStart) / (openEnd - openStart), 0, 1)`。
 - **屏幕** `screen`：单独一个矩形平面（两个三角形），正好盖住可见显示区，紧贴玻璃下方，法线朝外。UV 铺满 0–1，(0,0) 在显示内容的左下角。代码会把它的材质换成 `CanvasTexture`，推进镜头时以它为目标。
 - **玻璃** `<名字>_glass`：透明，推进到最后代码会把它淡出。
 
@@ -126,7 +126,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 - NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/nds_lite_ice_blue_studio/license.txt`。
 - F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/mclaren_f1_wheel_studio/license.txt`。
-- 哈苏：“Hasselblad 500C/M (highpoly)” by DavidKlein，**CC BY-NC 4.0（不可商用）**，<https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1>。
+- 哈苏：“Hasselblad 500C/M (highpoly)” by DavidKlein，**CC BY-NC 4.0（不可商用）**，署名里要注明有改动（取景器换成自制腰平取景器，模型已简化），<https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1>。
 - iPod：等用户补来源和授权。
 
 ## 5. 代码接口

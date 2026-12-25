@@ -62,7 +62,10 @@ window.renderModel = async (p) => {
   let hue = 0;
   model.traverse((o) => {
     const x = o.userData;
-    if (o.name.endsWith('_pivot') && p.open) o.rotation.x = x.openAngle * Number(p.open);
+    if (o.name.endsWith('_pivot') && p.open) {
+      const [a, b] = [x.openStart ?? 0, x.openEnd ?? 1];
+      o.rotation.x = x.openAngle * THREE.MathUtils.clamp((Number(p.open) - a) / (b - a), 0, 1);
+    }
     if (p.press && x.pressAxis) {
       o.position.addScaledVector(new THREE.Vector3(...x.pressAxis).applyQuaternion(o.quaternion), x.pressDepth * Number(p.press));
     }
