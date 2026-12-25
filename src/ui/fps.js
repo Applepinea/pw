@@ -56,6 +56,7 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
   let hitches = [];
   let last = 0;
   let drawn = stats.frames;
+  let repeats = 0; // most drawings within one frame; anything but 1 is a bug
   let moving = false;
   let drawnAt = 0;
   let drawnP = 0;
@@ -109,7 +110,7 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
     const { calls: draws, triangles } = stats;
     const beatNow = calls.reduce((a, v) => a + v, 0) / (calls.length || 1);
     more.innerHTML = `${app.getCurrentId()} p${getP().toFixed(2)} 屏幕 ${(1000 / beat).toFixed(0)}Hz DPR ${window.devicePixelRatio}<br>`
-      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${draws} 次 ${(triangles / 1000).toFixed(0)}k 面 重建 ${stats.resizes}<br>浏览器回调间隔 ${beatNow.toFixed(0)}ms ${touching ? '手指按着' : ''}<br>`
+      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${draws} 次 ${(triangles / 1000).toFixed(0)}k 面 重建 ${stats.resizes} 每帧画 ${repeats} 遍<br>浏览器回调间隔 ${beatNow.toFixed(0)}ms ${touching ? '手指按着' : ''}<br>`
       + `${gpu}<br>版本 ${__BUILD__}<br><span class="bad">${hitches.join('<br>')}</span>`;
     table.innerHTML = `<tr><th>设备 动作</th><th>平均</th><th>掉帧</th><th>最慢</th><th>代码</th></tr>${[...rows].slice(-9).map(([k, r]) => {
       const [id, what] = k.split(' ');
@@ -121,6 +122,7 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
     const ms = time - last;
     last = time;
     const fresh = stats.frames !== drawn;
+    repeats = Math.max(repeats, stats.frames - drawn);
     drawn = stats.frames;
     if (ms < 1000) {
       gaps.push(ms);

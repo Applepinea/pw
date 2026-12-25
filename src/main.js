@@ -296,3 +296,4 @@ if (params.has('fps')) {
     rendererCtx, app, params, getP: () => shownP, isSliding: () => carousel.active,
   }));
 }
+if (params.has('bench')) import('./ui/bench.js').then(({ runBench }) => runBench({ rendererCtx, app, bus }));

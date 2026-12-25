@@ -622,7 +622,8 @@ async function run(name) {
 
     // Safari tells the page only every 100 ms where it is while a finger scrolls. The camera must not move in steps.
     const steps = await page.evaluate(async () => {
-      const { scroll } = window.__pw;
+      const { scroll, rendererCtx: { stats } } = window.__pw;
+      let [drawn, most] = [stats.frames, 0];
       const far = (document.getElementById('spacer').offsetHeight - innerHeight) * 0.6;
       const start = performance.now();
       let [last, before, moved, stuck] = [-1, scroll.p, 0, 0];
@@ -635,6 +636,8 @@ async function run(name) {
           }
           if (t > 200 && t < 950) scroll.p > before ? moved++ : stuck++;
           before = scroll.p;
+          most = Math.max(most, stats.frames - drawn);
+          drawn = stats.frames;
           if (t < 1600) requestAnimationFrame(frame); else done();
         };
         requestAnimationFrame(frame);
@@ -646,9 +649,10 @@ async function run(name) {
       const flick = scroll.p;
       window.scrollTo(0, 0);
       await new Promise((r) => { setTimeout(r, 900); });
-      return { moved, stuck, end, flick, home: scroll.p };
+      return { moved, stuck, end, flick, most, home: scroll.p };
     });
     check(steps.moved > 20 && steps.stuck <= steps.moved * 0.05 && Math.abs(steps.end) < 1e-6 && steps.home === 0, `camera glides between sparse scroll reports (${steps.moved} frames moved, ${steps.stuck} did not)`);
+    check(steps.most === 1, `each frame is drawn once (at most ${steps.most} times)`);
     check(steps.flick > 0.96 && steps.flick <= 1, `a flick into the content does not outrun the camera (p ${steps.flick.toFixed(3)})`);
 
     if (mobile) {

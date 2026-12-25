@@ -193,6 +193,8 @@ export const config = {
 - `renderer.js`：画布尺寸没变就不重设（重设会让浏览器重建整块画布）；`pace.js` 只在连续约 45 帧都慢时才降清晰度，降了没明显变快就恢复并不再尝试。监听 `resize` 时要先判断画布尺寸真的变了，手机地址栏伸缩也会触发。
 - `scroll.js`：下滑进度不直接等于滚动位置，而是由 `follow.js` 平滑追赶（iPhone 手指按着拖时约 100 ms 才报一次位置）。`scroll.p` 是画面上的进度，`scroll.target` 是页面真实位置；`enter:progress` 发的是前者。内容页开始进入时镜头必须已到位（`leastFor`）。
 - `pan.js`：只在 iPhone / iPad 上用。手指按着用 Safari 自带滚动时，页面回调会越来越慢（17 → 80–100 ms），所以画布 `touch-action: none`，上下滑和惯性由网页自己做；内容页仍是原生滚动。`?pan=0` 换回旧方式，`?pan=1` 在别的设备上强制打开（e2e 的 mobile-real 用它）。
+- `renderer.js` 的主循环每帧只能排一次 `requestAnimationFrame`；ticker 里可以调用 `requestRender()`。改循环后看 e2e 的 “each frame is drawn once”。
+- 对比测试 `ui/bench.js`：地址加 `?bench` 才加载，在手机上比较空页面、预渲染图片（`public/bench/`，由 `tools/bench/render-sequence.mjs` 生成）和 3D 的帧率。
 - 帧率面板 `ui/fps.js`：地址加 `?fps` 才加载；`?dpr=2`、`?aa=0` 用来对比清晰度和抗锯齿的开销。
 
 ### 5.5 设备模块（devices/<id>.js）

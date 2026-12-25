@@ -104,7 +104,9 @@ export function createRenderer({ canvas, quality, bus }) {
 
     // One more round after a drawn frame, to see how long it really took (pace).
     if (tickers.size > 0 || dirty || draw) {
-      rafId = requestAnimationFrame(loop);
+      // A ticker that asked for a frame has scheduled this already. A second one would draw everything twice, the
+      // next time three times, and so on.
+      if (!rafId) rafId = requestAnimationFrame(loop);
     } else {
       lastTime = 0;
     }
