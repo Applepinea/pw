@@ -73,6 +73,13 @@ P3 另外三台（U3.1 用户已确认）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · 按第三段录屏：手指按着上下拖时越来越慢
+- 更正上一条：不只是滚动位置报得慢，是手指按着用 Safari 自带滚动时整个页面的回调都变慢（17 ms 爬到 80–100 ms，代码耗时约 0），松手立刻恢复。查不到公开的说明，“由 Safari 滚动引起”是根据录屏对照的推断
+- 改了 `src/`（用户点名）：新增 `core/pan.js`（iPhone 上自己处理上下滑和惯性）；`core/picker.js` 加 `cancel` 和 `nativeScroll`；`main.js` 接线；`ui/fps.js` 区分“手指上下拖 / 上下惯性”，显示浏览器回调间隔，加“旧滑动”按钮
+- 代价：iPhone 上从设备区域往下滑时地址栏不再自动收起，在顶部下拉也不刷新页面
+- 实测：e2e 四组通过（手机两组分别测新旧两种滑动）；真机待用户录屏确认
+- 改了 `PLAN.md` 3、5.4
+
 ### 2026-12-26 · Claude · 按第二段录屏修“帧率不低但体感卡”
 - 上次修复有效：画布重建 1 次，掉帧降到 2–5%
 - 新原因：iPhone 手指按着拖时约 100 ms 才报一次滚动位置，镜头跟着一顿一顿；帧率面板把没画的空档当静止，所以没报
@@ -120,16 +127,3 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：不用动。改镜头或开盖角前先看 PLAN 4.1。
 - 注意：未在真机验证。四台常驻比之前多占显存；iPhone 上如果页面自动重新加载，把 `keepAll` 改成 `false`。
 - 截图：`review/2026-12-25/phone-size.jpg`（左改前，右改后）。
-
-### 2026-12-25 · Claude · 用户反馈：一镜到底、切换过渡、iPod 像素屏、十字键方向
-- 用户直接要求我改 `src/`。**PLAN 第 3、5.1–5.6 节有更新，动手前先读 5.6。**
-- 一镜到底：`ui/transitions/` 整个删除（原文件在 git 历史里）。改为屏幕自己放大成页面：`devices/screen.js`、`ui/screenlayer.js`、`styles/content.css`；四个设备模块改用 `createDeviceScreen`。`*:state` 事件不再需要（`ndsl:state` 只留给测试）。
-- 左右切换：`core/carousel.js`，`core/input.js` 改为拖动跟手；`renderer.js`、`app.js`、`main.js` 配合。
-- iPod 屏幕：`devices/ipod-lcd.js` 画 160×130 点阵；字体 Fusion Pixel 12px（OFL，`public/fonts/`，裁到 11 KB）。**改了 iPod 的文案要重跑 `node tools/pipeline/pixel-font.mjs`。**
-- 十字键按上下左右走；`picker.js` 之前不认拨片、旋钮、拨杆和哈苏摇把，现在都能点。
-- 新依赖（只在开发时用）：`@fontsource/fusion-pixel-12px-proportional-sc`、`subset-font`。
-- 测试：e2e 四组全过，新增跟手和弹回、切换后停止渲染、十字键四方向、接管瞬间画面一致、页面无接缝。JS gzip 229 KB，首屏 1277 KB。哈苏第一次推进有一帧约 110 ms，留给 C4.3。
-- 对方要做：先不用动。内容继续用占位，等用户补充需求。
-- 注意：未在真机验证。
-- 截图：`review/2026-12-25/oneshot-mobile.jpg`、`oneshot-desktop.jpg`、`slide-mobile.jpg`、`ipod-lcd.jpg`。
-- 仍有效的约定：不要用 `innerHeight` 算画面尺寸；不要传整个 `THREE`；用户已确认的四台开头角度、NDSL / 哈苏运镜、开盖动作、清晰度设置不要动。更早的记录在 `docs/handoff-archive/2026-12.md`。

@@ -6,7 +6,7 @@
  */
 const BARS = 120;
 const SLOW = 1.6; // times the screen's own rhythm that counts as a dropped frame
-const LABEL = { still: '静止操作', slide: '左右切换', scroll: '上下滑动' };
+const LABEL = { still: '静止操作', slide: '左右切换', scroll: '上下惯性', finger: '手指上下拖' };
 
 const css = `
 .fps{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;width:min(344px,calc(100vw - 16px));padding:8px 10px;
@@ -28,13 +28,13 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
   el.className = 'fps';
   const link = (text, set) => {
     const q = new URLSearchParams(params);
-    for (const k of ['dpr', 'aa']) q.delete(k);
+    for (const k of ['dpr', 'aa', 'pan']) q.delete(k);
     for (const [k, v] of Object.entries(set)) q.set(k, v);
-    const on = ['dpr', 'aa'].every((k) => (params.get(k) ?? '') === (set[k] ?? ''));
+    const on = ['dpr', 'aa', 'pan'].every((k) => (params.get(k) ?? '') === (set[k] ?? ''));
     return `<a class="${on ? 'on' : ''}" href="?${q.toString().replace(/=(&|$)/g, '$1')}">${text}</a>`;
   };
   el.innerHTML = `<div class="now"></div><canvas></canvas><div class="more"></div><table></table>
-<nav>${link('原样', {})}${link('2倍', { dpr: '2' })}${link('无抗锯齿', { aa: '0' })}<button data-do="reset">清零</button><button data-do="min">收起</button></nav>`;
+<nav>${link('原样', {})}${link('2倍', { dpr: '2' })}${link('无抗锯齿', { aa: '0' })}${link('旧滑动', { pan: '0' })}<button data-do="reset">清零</button><button data-do="min">收起</button></nav>`;
   document.head.append(style);
   document.body.append(el);
   const [now, graph, more, table] = ['.now', 'canvas', '.more', 'table'].map((s) => el.querySelector(s));
@@ -58,10 +58,20 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
   let drawn = stats.frames;
   let moving = false;
   let drawnAt = 0;
+  let drawnP = 0;
+  /** Time between two calls by the browser, drawn or not: long ones mean it holds the page back. */
+  let calls = [];
   let shownAt = 0;
 
-  const action = () => (isSliding() ? 'slide' : getP() > 0.001 && performance.now() - scrolledAt < 200 ? 'scroll' : 'still');
   let scrolledAt = 0;
+  let touching = false;
+  const onTouch = (e) => { touching = e.touches.length > 0; };
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(type, onTouch, { passive: true });
+  const action = () => {
+    if (isSliding()) return 'slide';
+    if (getP() <= 0.001 || performance.now() - scrolledAt > 200) return 'still';
+    return touching ? 'finger' : 'scroll';
+  };
   const onScroll = () => { scrolledAt = performance.now(); };
   window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -96,9 +106,10 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
     const worst = Math.max(0, ...part.map((r) => r.ms));
     const js = part.reduce((a, r) => a + r.js, 0) / (part.length || 1);
     now.innerHTML = `<b>${sum ? (part.length * 1000 / sum).toFixed(0) : '--'}</b> fps${moving ? '' : '（静止）'} 最慢 ${worst.toFixed(0)}ms 代码 ${js.toFixed(1)}ms`;
-    const { calls, triangles } = stats;
+    const { calls: draws, triangles } = stats;
+    const beatNow = calls.reduce((a, v) => a + v, 0) / (calls.length || 1);
     more.innerHTML = `${app.getCurrentId()} p${getP().toFixed(2)} 屏幕 ${(1000 / beat).toFixed(0)}Hz DPR ${window.devicePixelRatio}<br>`
-      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${calls} 次 ${(triangles / 1000).toFixed(0)}k 面 画布重建 ${stats.resizes} 次<br>`
+      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${draws} 次 ${(triangles / 1000).toFixed(0)}k 面 重建 ${stats.resizes}<br>浏览器回调间隔 ${beatNow.toFixed(0)}ms ${touching ? '手指按着' : ''}<br>`
       + `${gpu}<br>版本 ${__BUILD__}<br><span class="bad">${hitches.join('<br>')}</span>`;
     table.innerHTML = `<tr><th>设备 动作</th><th>平均</th><th>掉帧</th><th>最慢</th><th>代码</th></tr>${[...rows].slice(-9).map(([k, r]) => {
       const [id, what] = k.split(' ');
@@ -120,9 +131,14 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
       }
       // The time since the last new picture, also when frames went by without one: a picture that only moves every
       // 100 ms looks like 10 fps, however often the page could have drawn. Longer than 200 ms: it was at rest.
-      if (fresh && time - drawnAt < 200) record(time - drawnAt);
+      // Frames left out while the scene stands still do not count.
+      if (fresh && time - drawnAt < 200 && (time - drawnAt < ms * 1.5 || getP() !== drawnP)) record(time - drawnAt);
+      calls = [...calls.slice(-29), ms];
     }
-    if (fresh) drawnAt = time;
+    if (fresh) {
+      drawnAt = time;
+      drawnP = getP();
+    }
     moving = time - drawnAt < 200;
     draw(time);
     requestAnimationFrame(loop);

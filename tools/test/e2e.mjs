@@ -142,7 +142,7 @@ async function run(name) {
   const camState = () => page.evaluate(() => [...window.__pw.camera.position.toArray(), ...window.__pw.camera.quaternion.toArray()]);
 
   try {
-    await page.goto(`${base}${kind === 'real' ? '?real' : ''}`);
+    await page.goto(`${base}${kind === 'real' ? `?real${mobile ? '&pan=1' : ''}` : ''}`);
     check(await settle('ipod'), 'loads and shows ipod first');
     await page.waitForTimeout(400);
 
@@ -650,6 +650,51 @@ async function run(name) {
     });
     check(steps.moved > 20 && steps.stuck <= steps.moved * 0.05 && Math.abs(steps.end) < 1e-6 && steps.home === 0, `camera glides between sparse scroll reports (${steps.moved} frames moved, ${steps.stuck} did not)`);
     check(steps.flick > 0.96 && steps.flick <= 1, `a flick into the content does not outrun the camera (p ${steps.flick.toFixed(3)})`);
+
+    if (mobile) {
+      // A finger scrolling the page from the picture: with core/pan.js (the "real" run) as well as by the browser.
+      const own = await page.evaluate(() => getComputedStyle(document.getElementById('scene')).touchAction === 'none');
+      check(own === (kind === 'real'), `the ${own ? 'page itself' : 'browser'} scrolls under the canvas`);
+      const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const at = () => page.evaluate(() => scrollY);
+      const pull = async (dy, wait) => {
+        await touch('touchStart', 200, 740);
+        for (let i = 1; i <= 12; i++) { await touch('touchMove', 200, 740 + (dy * i) / 12); await page.waitForTimeout(16); }
+        await page.waitForTimeout(wait);
+        const y = await at();
+        await touch('touchEnd');
+        return y;
+      };
+      await goto('f1');
+      const held = await pull(-300, 200);
+      await page.waitForTimeout(400);
+      const rest = await at();
+      const thrown = await pull(-300, 0);
+      await page.waitForTimeout(120);
+      const early = await at();
+      await page.waitForTimeout(1800);
+      const late = await at();
+      check(held > 270 && held <= 300 && Math.abs(rest - held) < 3, `a slow drag moves the page with the finger and stops there (${held.toFixed(0)}, ${rest.toFixed(0)})`);
+      check(early > thrown + 20 && late > early + (own ? 50 : 5), `a flick rolls on (${thrown.toFixed(0)}, ${early.toFixed(0)}, ${late.toFixed(0)})`);
+      if (own) {
+        await pull(-300, 0);
+        await page.waitForTimeout(60);
+        await touch('touchStart', 200, 740);
+        await page.waitForTimeout(30);
+        const caught = await at();
+        await page.waitForTimeout(300);
+        check(await at() === caught, `a finger put down stops it (${caught.toFixed(0)})`);
+        await touch('touchEnd');
+        for (let i = 0; i < 6; i++) { await pull(-500, 0); await page.waitForTimeout(500); }
+        const deep = await page.evaluate(() => {
+          const r = document.getElementById('content').getBoundingClientRect();
+          return [r.top, innerHeight, window.__pw.scroll.p];
+        });
+        check(deep[0] < deep[1] * 0.6 && deep[2] === 1, `flicks reach the content (${deep.map((v) => v.toFixed(1))})`);
+      }
+      await goto('ipod');
+      check(await page.evaluate(() => scrollY) === 0, 'back at the top');
+    }
 
     // A phone's address bar moving is a resize event, but the canvas keeps its size: no rebuild, no cut-off slide.
     const bar = await page.evaluate(async () => {

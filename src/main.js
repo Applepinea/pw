@@ -9,6 +9,7 @@ import { createScroll } from './core/scroll.js';
 import { homePose, arcPose, viewAt, screenPose, lerpPose, remap, easeInOutCubic } from './core/camera.js';
 import { createPress } from './core/press.js';
 import { createPicker } from './core/picker.js';
+import { createPan } from './core/pan.js';
 import * as registry from './devices/registry.js';
 import { createI18n } from './i18n/index.js';
 import { initTheme } from './ui/theme.js';
@@ -39,6 +40,8 @@ const contentEl = document.getElementById('content');
 const params = new URLSearchParams(window.location.search);
 if (Number(params.get('dpr')) >= 1) config.maxDpr = { high: Number(params.get('dpr')), low: Number(params.get('dpr')) };
 if (params.get('aa') === '0') config.antialias = false;
+// iPhones and iPads (the only ones with this property) get core/pan.js; ?pan=0 and ?pan=1 choose by hand.
+const ownPan = params.has('pan') ? params.get('pan') !== '0' : Boolean(window.CSS?.supports?.('-webkit-touch-callout', 'none'));
 
 const bus = createBus();
 const quality = detectQuality();
@@ -180,6 +183,7 @@ const app = createApp({
   isBusy: () => carousel.active || canvas.dataset.wheelActive === '1' || performance.now() - lastMove < 300,
   onReady(entry, from, dir) {
     scroll?.setDeviceId(entry.def.id);
+    pan?.stop();
     scroll?.reset();
     applyEnter(0);
     carousel.switched(from, dir);
@@ -224,7 +228,8 @@ createInput({
   canSwitch,
 });
 
-createPicker({
+const picker = createPicker({
+  nativeScroll: !ownPan,
   canvas,
   camera,
   bus,
@@ -237,6 +242,8 @@ createPicker({
   },
 });
 
+const pan = ownPan ? createPan({ canvas, addTicker: rendererCtx.addTicker, canSwitch, onStart: picker.cancel }) : null;
+
 createNav({
   el: navEl,
   bus,
@@ -245,6 +252,7 @@ createNav({
   credits,
   onSelect: (id) => {
     if (!canSwitch() && scroll) {
+      pan?.stop();
       scroll.reset();
     }
     app.switchTo(id);

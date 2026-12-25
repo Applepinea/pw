@@ -45,12 +45,13 @@ function findButtonAncestor(start, root) {
  *   bus: import('./bus.js').EventBus,
  *   getRoot: () => THREE.Object3D | null,
  *   getDeviceId: () => string | null,
+ *   nativeScroll?: boolean, the browser scrolls the page under the canvas (not with core/pan.js)
  *   getInstance?: () => any, the device module's instance: `motion` and `latched(name)` are used
  *   press?: ReturnType<import('./press.js').createPress>,
  *   onPointerFallback?: (e: PointerEvent) => void,
  * }} opts
  */
-export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, getInstance, press, onPointerFallback }) {
+export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, getInstance, nativeScroll = true, press, onPointerFallback }) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
@@ -270,7 +271,7 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, getIns
   const [moveOutside, endOutside] = [outside(onPointerMove), outside(onPointerEnd)];
   window.addEventListener('pointermove', moveOutside);
   window.addEventListener('pointerup', endOutside);
-  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+  if (nativeScroll) canvas.addEventListener('touchmove', onTouchMove, { passive: false });
 
   function dispose() {
     if (disposed) return;
@@ -289,5 +290,12 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, getIns
     pressedByPointer.clear();
   }
 
-  return { dispose };
+  /** The finger turns out to scroll the page: let go of whatever it came down on. */
+  function cancel() {
+    stopWaiting();
+    held = null;
+    for (const id of [...pressedByPointer.keys()]) release(id);
+  }
+
+  return { dispose, cancel };
 }
