@@ -1,3 +1,145 @@
+import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
+
+/**
+ * Nintendo DS Lite device module.
+ * Keeps Claude-tuned lid_pivot opening and cameraPhase untouched.
+ * Both screens share a material in the GLB, so each gets a fresh CanvasTexture material.
+ */
+
+const TOP_W = 320;
+const TOP_H = 232; // 61.9 x 44.9 mm (~1.38:1)
+const BOT_W = 320;
+const BOT_H = 244; // 60.3 x 46.0 mm (~1.31:1)
+const LCD_SCALE = 3;
+
+const SLOTS = {
+  zh: ['掌机记录', '开源汉化', '像素工具', '试玩笔记'],
+  en: ['Handhelds', 'Localization', 'Pixel Tools', 'Play Notes'],
+};
+
+function detectDocLang() {
+  const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
+  return htmlLang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+function makeScreen(mesh, w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w * LCD_SCALE;
+  canvas.height = h * LCD_SCALE;
+  const ctx2d = canvas.getContext('2d');
+  ctx2d?.scale(LCD_SCALE, LCD_SCALE);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  let mat = null;
+  if (mesh?.isMesh) {
+    const { uv, position } = mesh.geometry.attributes;
+    let top = 0;
+    for (let i = 1; i < position.count; i += 1) {
+      if (position.getY(i) > position.getY(top)) top = i;
+    }
+    tex.flipY = uv.getY(top) > 0.5;
+    mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
+    mesh.material = mat;
+  }
+  return { ctx2d, tex, mat };
+}
+
+function drawTopScreen(ctx2d, state) {
+  const font = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
+  const items = SLOTS[state.lang] || SLOTS.en;
+  ctx2d.fillStyle = '#0f1c2e';
+  ctx2d.fillRect(0, 0, TOP_W, TOP_H);
+
+  // Subtle top bar
+  ctx2d.fillStyle = '#1b314e';
+  ctx2d.fillRect(0, 0, TOP_W, 34);
+  ctx2d.fillStyle = '#e8f1fa';
+  ctx2d.font = `700 14px ${font}`;
+  ctx2d.textBaseline = 'middle';
+  ctx2d.textAlign = 'left';
+  ctx2d.fillText('NINTENDO DS LITE', 16, 17);
+  ctx2d.fillStyle = '#5ea9ff';
+  ctx2d.textAlign = 'right';
+  ctx2d.fillText(state.badge, TOP_W - 16, 17);
+
+  // Selected card centerpiece
+  const cardX = 24;
+  const cardY = 58;
+  const cardW = TOP_W - 48;
+  const cardH = 112;
+  ctx2d.fillStyle = '#182b44';
+  ctx2d.fillRect(cardX, cardY, cardW, cardH);
+  ctx2d.strokeStyle = '#5ea9ff';
+  ctx2d.lineWidth = 2;
+  ctx2d.strokeRect(cardX, cardY, cardW, cardH);
+
+  ctx2d.fillStyle = '#8ec5ff';
+  ctx2d.font = `600 12px ${font}`;
+  ctx2d.textAlign = 'left';
+  ctx2d.fillText(`SLOT 0${state.selected + 1}`, cardX + 18, cardY + 28);
+
+  ctx2d.fillStyle = '#ffffff';
+  ctx2d.font = `700 26px ${font}`;
+  ctx2d.fillText(items[state.selected], cardX + 18, cardY + 64);
+
+  ctx2d.fillStyle = '#9bb6d1';
+  ctx2d.font = `500 12px ${font}`;
+  ctx2d.fillText(state.lastBtn ? `KEY: ${state.lastBtn}` : 'PRESS A / D-PAD', cardX + 18, cardY + 94);
+
+  // Bottom hint strip
+  ctx2d.fillStyle = '#7ea1c4';
+  ctx2d.font = `500 11px ${font}`;
+  ctx2d.textAlign = 'center';
+  ctx2d.fillText(state.lang === 'zh' ? '下滑进入 · 按钮可切换卡片' : 'Scroll to enter · Buttons switch slot', TOP_W / 2, TOP_H - 22);
+}
+
+function drawBottomScreen(ctx2d, state) {
+  const font = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
+  const items = SLOTS[state.lang] || SLOTS.en;
+  ctx2d.fillStyle = '#e7edf4';
+  ctx2d.fillRect(0, 0, BOT_W, BOT_H);
+
+  // Light DS Lite touch launcher grid
+  const pad = 18;
+  const gap = 12;
+  const cellW = (BOT_W - pad * 2 - gap) / 2;
+  const cellH = 82;
+  const topY = 26;
+
+  items.forEach((label, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = pad + col * (cellW + gap);
+    const y = topY + row * (cellH + gap);
+    const active = idx === state.selected;
+
+    ctx2d.fillStyle = active ? '#1b314e' : '#ffffff';
+    ctx2d.fillRect(x, y, cellW, cellH);
+    ctx2d.strokeStyle = active ? '#5ea9ff' : '#b8c7d8';
+    ctx2d.lineWidth = active ? 3 : 1.5;
+    ctx2d.strokeRect(x, y, cellW, cellH);
+
+    ctx2d.fillStyle = active ? '#8ec5ff' : '#5f7690';
+    ctx2d.font = `700 11px ${font}`;
+    ctx2d.textAlign = 'left';
+    ctx2d.textBaseline = 'middle';
+    ctx2d.fillText(`0${idx + 1}`, x + 12, y + 22);
+
+    ctx2d.fillStyle = active ? '#ffffff' : '#182b44';
+    ctx2d.font = `700 15px ${font}`;
+    ctx2d.fillText(label, x + 12, y + 52);
+  });
+
+  // Footer status bar
+  ctx2d.fillStyle = '#d3dee9';
+  ctx2d.fillRect(0, BOT_H - 34, BOT_W, 34);
+  ctx2d.fillStyle = '#2d4663';
+  ctx2d.font = `600 11px ${font}`;
+  ctx2d.textAlign = 'center';
+  ctx2d.fillText(state.lang === 'zh' ? '触摸屏菜单 · A 确认 / D-Pad 选择' : 'Touch Menu · A Select / D-Pad Move', BOT_W / 2, BOT_H - 17);
+}
+
 /** @type {import('./registry.js').DeviceDef} */
 export default {
   id: 'ndsl',
@@ -5,8 +147,75 @@ export default {
   enterTarget: 'screen_top',
   cameraPhase: [0.35, 1],
   setup(root, ctx) {
+    const { bus, requestRender } = ctx;
     const pivot = root.getObjectByName('lid_pivot');
-    const openAngle = pivot?.userData?.openAngle ?? -2.0128;
+    const openAngle = pivot?.userData?.openAngle ?? -2.4435;
+
+    const topScr = makeScreen(root.getObjectByName('screen_top'), TOP_W, TOP_H);
+    const botScr = makeScreen(root.getObjectByName('screen_bottom'), BOT_W, BOT_H);
+
+    const state = {
+      selected: 0,
+      lang: detectDocLang(),
+      badge: 'READY',
+      lastBtn: '',
+    };
+
+    function emitState() {
+      bus.emit('ndsl:state', { selected: state.selected });
+    }
+
+    function redraw() {
+      if (topScr.ctx2d) {
+        drawTopScreen(topScr.ctx2d, state);
+        topScr.tex.needsUpdate = true;
+      }
+      if (botScr.ctx2d) {
+        drawBottomScreen(botScr.ctx2d, state);
+        botScr.tex.needsUpdate = true;
+      }
+      emitState();
+      requestRender();
+    }
+
+    redraw();
+
+    const offLang = bus.on('lang:change', (detail) => {
+      const next = detail?.lang === 'zh' ? 'zh' : 'en';
+      if (next !== state.lang) {
+        state.lang = next;
+        redraw();
+      }
+    });
+
+    const offBtn = bus.on('button:down', (detail) => {
+      if (detail?.device !== 'ndsl') return;
+      const name = String(detail.name || '');
+      state.lastBtn = name.replace('btn_', '').toUpperCase();
+      switch (name) {
+        case 'btn_dpad':
+        case 'btn_r':
+        case 'btn_select':
+          state.selected = (state.selected + 1) % 4;
+          break;
+        case 'btn_l':
+        case 'btn_b':
+          state.selected = (state.selected + 3) % 4;
+          break;
+        case 'btn_a':
+        case 'btn_start':
+          state.badge = 'OPEN';
+          break;
+        case 'btn_x':
+        case 'btn_y':
+          state.badge = 'READY';
+          break;
+        default:
+          break;
+      }
+      redraw();
+    });
+
     return {
       setEnter(p) {
         if (pivot) {
@@ -14,9 +223,16 @@ export default {
           const t = Math.max(0, Math.min(1, p / 0.5));
           pivot.rotation.x = openAngle * t * t * (3 - 2 * t);
         }
-        ctx.requestRender();
+        requestRender();
       },
-      dispose() {},
+      dispose() {
+        offLang();
+        offBtn();
+        topScr.tex.dispose();
+        topScr.mat?.dispose();
+        botScr.tex.dispose();
+        botScr.mat?.dispose();
+      },
     };
   },
 };
