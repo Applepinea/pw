@@ -620,6 +620,23 @@ async function run(name) {
     await page.locator('#nav button[data-device=ipod]').click();
     check(await settle('ipod') && await page.evaluate(() => scrollY) === 0, 'nav jumps out of the content back to a device');
 
+    // A phone's address bar moving is a resize event, but the canvas keeps its size: no rebuild, no cut-off slide.
+    const bar = await page.evaluate(async () => {
+      const { app, carousel, rendererCtx: { stats } } = window.__pw;
+      const n = stats.resizes;
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      app.next();
+      await wait(80);
+      const sliding = [carousel.active];
+      window.dispatchEvent(new Event('resize'));
+      sliding.push(carousel.active);
+      await wait(1500);
+      app.prev();
+      await wait(1500);
+      return { sliding, rebuilt: stats.resizes - n };
+    });
+    check(bar.sliding.join() === 'true,true' && bar.rebuilt === 0, `address bar leaves canvas and slide alone (${bar.sliding}, rebuilt ${bar.rebuilt})`);
+
     // Language, sound, credits, theme
     const nav = page.locator('#nav');
     const before = await nav.innerText();

@@ -97,7 +97,7 @@ export function createFps({ rendererCtx, app, getP, isSliding, params }) {
     now.innerHTML = `<b>${sum ? (part.length * 1000 / sum).toFixed(0) : '--'}</b> fps${moving ? '' : '（静止）'} 最慢 ${worst.toFixed(0)}ms 代码 ${js.toFixed(1)}ms`;
     const { calls, triangles } = stats;
     more.innerHTML = `${app.getCurrentId()} p${getP().toFixed(2)} 屏幕 ${(1000 / beat).toFixed(0)}Hz DPR ${window.devicePixelRatio}<br>`
-      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${calls} 次 ${(triangles / 1000).toFixed(0)}k 面<br>`
+      + `${renderer.domElement.width}×${renderer.domElement.height} 清晰度 ${Math.round(stats.scale * 100)}% 绘制 ${calls} 次 ${(triangles / 1000).toFixed(0)}k 面 画布重建 ${stats.resizes} 次<br>`
       + `${gpu}<br>版本 ${__BUILD__}<br><span class="bad">${hitches.join('<br>')}</span>`;
     table.innerHTML = `<tr><th>设备 动作</th><th>平均</th><th>掉帧</th><th>最慢</th><th>代码</th></tr>${[...rows].slice(-9).map(([k, r]) => {
       const [id, what] = k.split(' ');

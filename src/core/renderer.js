@@ -50,6 +50,7 @@ export function createRenderer({ canvas, quality, bus }) {
   let lastTime = 0;
   let disposed = false;
   let motionScale = 1;
+  let lastSize = '';
 
   /** @type {(() => void) | null} */
   let renderOverride = null;
@@ -63,7 +64,7 @@ export function createRenderer({ canvas, quality, bus }) {
   });
 
   /** For ui/fps.js. ms: time our own code took for the last frame. */
-  const stats = { frames: 0, ms: 0, scale: 1, calls: 0, triangles: 0 };
+  const stats = { frames: 0, ms: 0, scale: 1, calls: 0, triangles: 0, resizes: 0 };
 
   function renderFrame() {
     dirty = false;
@@ -138,7 +139,14 @@ export function createRenderer({ canvas, quality, bus }) {
     const w = Math.max(canvas.clientWidth || window.innerWidth || 1, 1);
     const h = Math.max(canvas.clientHeight || window.innerHeight || 1, 1);
     const full = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h)));
-    renderer.setPixelRatio(Math.max(full * motionScale, Math.min(full, 1)));
+    const ratio = Math.max(full * motionScale, Math.min(full, 1));
+    // Setting a canvas size, even the same one, makes the browser rebuild it. Phones report a resize whenever the
+    // address bar moves, which leaves this canvas as it is.
+    const size = `${w} ${h} ${ratio}`;
+    if (size === lastSize) return;
+    lastSize = size;
+    stats.resizes += 1;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

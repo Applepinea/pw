@@ -261,9 +261,14 @@ bus.on('lang:change', () => {
   renderContent(id);
 });
 
+let viewport = Object.values(getViewport()).join();
 window.addEventListener('resize', () => {
   const entry = app.getCurrent();
   if (!entry) return;
+  // On phones the address bar moving is a resize too, but the space for the device stays the same: leave a running slide alone.
+  const now = Object.values(getViewport()).join();
+  if (now === viewport) return;
+  viewport = now;
   carousel.finish();
   frames = new WeakMap();
   applyEnter(scroll?.p ?? 0);

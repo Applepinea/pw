@@ -188,6 +188,7 @@ export const config = {
 - `app.js`：只加载当前设备；切换时先显示加载动画，加载完由 `carousel.js` 滑入（两台同帧渲染，拖动时跟手，松手滑完或弹回；减少动态效果时直接切换）；空闲时逐台加载、预编译着色器、上传贴图并试画一次（`warmUp`），画面在动时后台工作暂停；`keepAll` 关闭时才释放离开超过一台的设备。p > 0.02 时禁止左右切换。
 - `picker.js` + `press.js`：点中 `btn_*`、`paddle_*`、`knob_*`、`toggle_*`、`crank` 就发（触屏会找手指周围 16 px 内最近的按钮；在按钮上起手滑动不算按） `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
 - 会转的零件：模型写 `turnAxis`（单位向量，零件本地轴），设备模块用 `createMotion()`（`devices/motion.js`）登记卡位、限位、回弹，并在返回值里带上 `motion`；`picker.js` 负责跟手（`core/grab.js`）。有 `turnAxis` 的不用写 `pressAxis`。返回值里可选 `latched(name)`：为真时松手后按钮不弹起。
+- `renderer.js`：画布尺寸没变就不重设（重设会让浏览器重建整块画布）；`pace.js` 只在连续约 45 帧都慢时才降清晰度，降了没明显变快就恢复并不再尝试。监听 `resize` 时要先判断画布尺寸真的变了，手机地址栏伸缩也会触发。
 - 帧率面板 `ui/fps.js`：地址加 `?fps` 才加载；`?dpr=2`、`?aa=0` 用来对比清晰度和抗锯齿的开销。
 
 ### 5.5 设备模块（devices/<id>.js）
