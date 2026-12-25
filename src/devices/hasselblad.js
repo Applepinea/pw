@@ -1,4 +1,4 @@
-import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { BLEED, createDeviceScreen, MONO } from './screen.js';
 
 /**
  * Hasselblad 500C/M device module.
@@ -7,7 +7,7 @@ import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
  */
 
 const SCREEN_SIZE = 384;
-const LCD_SCALE = 2;
+const LCD_SCALE = 3;
 const FOCUS_STEPS = ['1.2m', '2.0m', '5.0m', '∞'];
 const EXPOSURES = ['1/250  f/5.6', '1/125  f/8', '1/500  f/4', '1/60  f/11'];
 
@@ -18,19 +18,9 @@ function detectDocLang() {
 
 function drawGroundGlass(ctx2d, state) {
   const s = SCREEN_SIZE;
-  const font = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
+  const font = MONO;
 
-  // Soft Acute-Matte ground glass background
-  ctx2d.fillStyle = state.blink ? '#181816' : '#d8d7d1';
-  ctx2d.fillRect(0, 0, s, s);
   if (state.blink) return;
-
-  // Subtle vignette toward the square corners
-  const grad = ctx2d.createRadialGradient(s / 2, s / 2, s * 0.16, s / 2, s / 2, s * 0.72);
-  grad.addColorStop(0, 'rgba(255, 255, 250, 0.28)');
-  grad.addColorStop(1, 'rgba(38, 38, 34, 0.18)');
-  ctx2d.fillStyle = grad;
-  ctx2d.fillRect(0, 0, s, s);
 
   // Outer framing inset
   const inset = 22;
@@ -83,6 +73,20 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.fillText(EXPOSURES[state.focusIdx], s / 2, s - inset - 16);
 }
 
+/** Vignette towards the corners; it fades out as the screen turns into the page, which has a plain background. */
+function drawGlassBg(ctx2d, state, open) {
+  const s = SCREEN_SIZE;
+  if (state.blink) {
+    ctx2d.fillStyle = '#181816';
+  } else {
+    const grad = ctx2d.createRadialGradient(s / 2, s / 2, s * 0.16, s / 2, s / 2, s * 0.5); // even along the edges
+    grad.addColorStop(0, `rgba(255, 255, 250, ${0.28 * (1 - open)})`);
+    grad.addColorStop(1, `rgba(38, 38, 34, ${0.13 * (1 - open)})`);
+    ctx2d.fillStyle = grad;
+  }
+  ctx2d.fillRect(-BLEED, -BLEED, s + BLEED * 2, s + BLEED * 2);
+}
+
 /** @type {import('./registry.js').DeviceDef} */
 export default {
   id: 'hasselblad',
@@ -96,27 +100,6 @@ export default {
       .map((name) => root.getObjectByName(name))
       .filter(Boolean);
 
-    const screenNode = root.getObjectByName('screen');
-    const canvas = document.createElement('canvas');
-    canvas.width = SCREEN_SIZE * LCD_SCALE;
-    canvas.height = SCREEN_SIZE * LCD_SCALE;
-    const ctx2d = canvas.getContext('2d');
-    ctx2d?.scale(LCD_SCALE, LCD_SCALE);
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    let screenMat = null;
-    if (screenNode?.isMesh) {
-      const { uv, position } = screenNode.geometry.attributes;
-      let top = 0;
-      for (let i = 1; i < position.count; i += 1) {
-        if (position.getY(i) > position.getY(top)) top = i;
-      }
-      tex.flipY = uv.getY(top) > 0.5;
-      screenMat = new MeshBasicMaterial({ map: tex, toneMapped: false });
-      screenNode.material = screenMat;
-    }
-
     const state = {
       focusIdx: 0,
       blink: false,
@@ -124,19 +107,17 @@ export default {
     };
     let blinkTimer = 0;
 
-    function emitState() {
-      bus.emit('hasselblad:state', {
-        focus: FOCUS_STEPS[state.focusIdx],
-        exposure: EXPOSURES[state.focusIdx],
-      });
-    }
+    const screen = createDeviceScreen(root.getObjectByName('screen'), {
+      w: SCREEN_SIZE,
+      h: SCREEN_SIZE,
+      bg: '#d8d7d1',
+      scale: LCD_SCALE,
+      draw: (g) => drawGroundGlass(g, state),
+      drawBg: (g, open) => drawGlassBg(g, state, open),
+    });
 
     function redraw() {
-      if (ctx2d) {
-        drawGroundGlass(ctx2d, state);
-        tex.needsUpdate = true;
-      }
-      emitState();
+      screen.redraw();
       requestRender();
     }
 
@@ -168,6 +149,7 @@ export default {
     });
 
     return {
+      screen,
       setEnter(p) {
         const h = Math.max(0, Math.min(1, p / 0.5));
         for (const pivot of pivots) {
@@ -181,8 +163,7 @@ export default {
         if (blinkTimer) window.clearTimeout(blinkTimer);
         offLang();
         offBtn();
-        tex.dispose();
-        screenMat?.dispose();
+        screen.dispose();
       },
     };
   },

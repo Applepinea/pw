@@ -7,7 +7,7 @@
 ## 1. 需求摘要
 
 - 首页 4 台 3D 设备，左右切换，顺序：初代 iPod → NDS Lite → F1 方向盘 → 哈苏 500C。默认 iPod。顺序和默认设备是配置项。
-- 往下滑：镜头推进，直到设备屏幕铺满视口，然后用该设备自己的界面风格做过渡，之后是内容（内容和内容页风格待定）。
+- 往下滑：一镜到底。镜头推进，设备屏幕一路放大成页面开头，内容用同样的底色接在下面，中间不换画面（内容待定，先占位）。
   - iPod：屏幕放大到铺满。
   - NDSL：先打开翻盖，再推进屏幕。
   - F1：推进到方向盘中间的小屏。
@@ -66,6 +66,7 @@
    │  ├─ loader.js                      GLTF + meshopt + KTX2 加载
    │  ├─ camera.js                      首页取景、屏幕铺满取景、插值
    │  ├─ app.js                         设备管理：加载、切换、卸载、预取
+   │  ├─ carousel.js                    左右切换的滑动过渡，跟手
    │  ├─ input.js                       横划 / 拖动 / 方向键 / 触控板
    │  ├─ scroll.js                      竖向滚动 → 进入进度 p
    │  ├─ picker.js                      射线检测按钮
@@ -73,14 +74,16 @@
    ├─ devices/
    │  ├─ registry.js                    按 config.order 导出设备
    │  ├─ placeholder.js                 用盒子拼出符合模型约定的占位设备
+   │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
+   │  ├─ ipod-lcd.js                    iPod 的 160×130 单色点阵屏
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
    │  ├─ nav.js  loading.js  credits.js  theme.js
-   │  └─ transitions/ipod.js ndsl.js f1.js hasselblad.js（各自配一个 .css）
+   │  └─ screenlayer.js                 屏幕占满窗口后接成页面
    ├─ content/ipod.js ndsl.js f1.js hasselblad.js
    ├─ audio/click.js
    ├─ i18n/index.js  zh.js  en.js
-   └─ styles/base.css
+   └─ styles/base.css  content.css（各设备内容页的配色和字体）
 ```
 
 ### 3.1 规则
@@ -135,7 +138,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 ### 5.1 页面骨架（index.html）
 
-`<canvas id="scene">` 固定铺满；`#nav` 小导航；`#loading`；`#transition` 过渡层（固定铺满，默认隐藏）；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面）；`#content` 当前设备的内容，在 spacer 之后正常排版。
+`<canvas id="scene">` 固定铺满；`#nav` 小导航；`#loading`；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面），里面有粘性定位的 `#screen-layer`；`#content` 当前设备的内容，在 spacer 之后正常排版。
 
 ### 5.2 config.js
 
@@ -144,7 +147,6 @@ export const config = {
   order: ['ipod', 'ndsl', 'f1', 'hasselblad'],
   defaultDevice: 'ipod',
   enterScrollVh: 250,      // 进入动画占多少滚动距离
-  transitionStart: 0.92,   // p 超过它开始显示过渡层
   wheelStepsPerRev: 24,    // iPod 转盘一圈几格
   prefetchNeighbors: true, // 当前设备显示后，空闲时预取左右邻居
   maxDpr: { high: 2, low: 1.5 },
@@ -163,7 +165,7 @@ export const config = {
 | `device:ready` | `{ id }` | app |
 | `enter:progress` | `{ id, p }` | scroll |
 | `enter:done` / `enter:back` | `{ id }` | scroll（p 到 1 / 从 1 回落） |
-| `button:down` / `button:up` | `{ device, name }` | picker |
+| `button:down` / `button:up` | `{ device, name, point }`（`point` 只有 down 有：点中的位置，按钮本地坐标） | picker |
 | `wheel:step` | `{ dir: 1 | -1 }` | ipod |
 | `lang:change` | `{ lang: 'zh' | 'en' }` | i18n |
 | `theme:change` | `{ mode: 'light' | 'dark' }` | theme |
@@ -176,8 +178,8 @@ export const config = {
 - `loader.js`：`loadModel(url, onProgress) → Promise<THREE.Group>`（已配好 meshopt 和 KTX2，解码器路径 `basis/`）；`findNode(root, name)`。
 - `camera.js`：`homePose(root, camera, viewport, view)`：从给定方向把设备当前包围盒框进画面；`viewAt(config.devices[id].view, p)`：开头视角 → `to` 的运镜，在 `p` 0 到 `until` 之间完成，可与推进重叠；`view.steady` 时改用 `arcPose`：只取首尾两个取景，中间走一条连续弧线（NDSL 用）；`screenPose(screenObj, camera, viewport)`：屏幕矩形“铺满”视口（cover，多放大 2%）；`lerpPose(a, b, t)`；缓动函数。
 - `scroll.js`：`createScroll({ bus, config })` → `{ get p(), reset(), setEnabled(bool) }`。p 只由竖向滚动位置算出，所以倒滑自然倒放。
-- `app.js`：只加载当前设备；切换时先显示加载动画，加载完再淡入；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
-- `picker.js` + `press.js`：点中 `btn_*` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
+- `app.js`：只加载当前设备；切换时先显示加载动画，加载完由 `carousel.js` 滑入（两台同帧渲染，拖动时跟手，松手滑完或弹回；减少动态效果时直接切换）；离开超过一台的设备释放显存（`dispose`）。p > 0.02 时禁止左右切换。
+- `picker.js` + `press.js`：点中 `btn_*`、`paddle_*`、`knob_*`、`toggle_*`、`crank` 就发 `button:down/up`，并按 `pressAxis/pressDepth` 做 80 ms 按下动画。
 
 ### 5.5 设备模块（devices/<id>.js）
 
@@ -191,6 +193,7 @@ export default {
   cameraPhase: [0, 1],          // p 在这段里镜头推进；NDSL 例如 [0.35, 1]
   setup(root, ctx) {            // 需要的类直接 import { X } from 'three'；ctx = { scene, camera, bus, quality, config, requestRender }
     return {
+      screen,                   // createDeviceScreen(...)，见 5.6
       setEnter(p) {},           // 设备自己的动画（开盖、遮光罩弹开），只依赖 p
       onPointer(e) {},          // 可选：iPod 转盘拖动
       update(dt) {},            // 可选
@@ -202,16 +205,16 @@ export default {
 
 镜头由 core 负责：`t = ease(remap(p, cameraPhase))`，相机 = `lerpPose(homePose(viewAt(view, p)), screenPose(当前目标), t)`。`screenPose` 每帧现算，所以开盖后的屏幕位置自然正确。
 
-### 5.6 过渡层（ui/transitions/<id>.js）
+### 5.6 屏幕与一镜到底（devices/screen.js、ui/screenlayer.js）
 
 ```js
-export default {
-  mount(el, { lang, t }) {},    // el = #transition
-  setProgress(t) {},            // t = remap(p, [config.transitionStart, 1])
-  setLang(lang) {},
-  unmount() {},
-};
+const screen = createDeviceScreen(mesh, { w, h, bg, scale, draw(ctx, unitPx) {}, drawBg(ctx, open) {} });
+screen.redraw();   // 状态变了就调用
 ```
+
+- `draw` 只画界面，底色由 `bg` 铺。同一个 `draw` 既画 3D 屏幕的贴图，也画推进结束后的清晰页面，两边不会不一致。
+- 推进时界面放大到刚好放进窗口就停，外框继续移出画面。屏幕最外圈像素会向外延伸，所以上下边 `EDGE` 以内只能是底色；要通到两侧的横条用 `BLEED`。
+- `styles/content.css` 里该设备的 `--bg` 必须等于 `bg`，否则页面有接缝。
 
 - iPod：初代黑白单色菜单（顶部标题栏、列表、反色高亮）。
 - NDSL：上下双屏布局。
@@ -315,7 +318,7 @@ export default {
 
 ## 8. 我先替你定下的默认值（可改）
 
-- NDSL 推进的是上屏，过渡层再展开成双屏布局。
+- NDSL 推进的是上屏，上屏直接变成页面开头。
 - 模型原始文件不进 git，只提交处理后的 glb；原始文件留在你电脑的 `assets-src/`。
 - 转盘一圈 24 格。
 - 哈苏模型到之前用占位盒子，代码照常写。

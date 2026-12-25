@@ -1,25 +1,19 @@
 import {
-  CanvasTexture, DoubleSide, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Plane, Quaternion, Raycaster, SRGBColorSpace, Vector2, Vector3,
+  DoubleSide, Matrix4, MeshStandardMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3,
 } from 'three';
+import { createLcd, LCD_BG, LCD_H, LCD_W } from './ipod-lcd.js';
+import { createDeviceScreen } from './screen.js';
 
 /**
  * iPod Classic (1st gen) device module.
  * Fixed click wheel emits wheel:step on angular drag inside [radiusInner, radiusOuter].
- * LCD screen uses a fresh CanvasTexture matching 40.9 x 33.2 mm (~1.23:1).
+ * The pixel LCD (40.9 x 33.2 mm) is drawn in ipod-lcd.js.
  */
 
 const MENU_LABELS = {
   zh: ['音乐', '项目', '笔记', '关于', '设置'],
   en: ['Music', 'Projects', 'Notes', 'About', 'Settings'],
 };
-const MENU_HINTS = {
-  zh: '下滑或按 MENU 返回',
-  en: 'Scroll down or press MENU',
-};
-const SCREEN_W = 320;
-const SCREEN_H = 260;
-const LCD_SCALE = 4; // the screen ends up filling the whole view
-
 function detectDocLang() {
   const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
   return htmlLang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
@@ -35,74 +29,6 @@ function wrapAngle(a) {
   while (d > Math.PI) d -= Math.PI * 2;
   while (d <= -Math.PI) d += Math.PI * 2;
   return d;
-}
-
-/**
- * Draw 1st-gen monochrome LCD interface onto a canvas.
- * Text stays inset so the real GLB rounded bezel never clips corners.
- * @param {CanvasRenderingContext2D} ctx2d
- * @param {{ selected: number, playing: boolean, subTitle: string | null, lang: 'zh' | 'en' }} state
- */
-function drawLcd(ctx2d, state) {
-  const bg = '#c7d3bf';
-  const fg = '#1e261b';
-  const padX = 24;
-  const padY = 18;
-  const barH = 34;
-  const items = MENU_LABELS[state.lang] || MENU_LABELS.en;
-  const fontStack = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
-
-  ctx2d.fillStyle = bg;
-  ctx2d.fillRect(0, 0, SCREEN_W, SCREEN_H);
-
-  // Top title bar
-  ctx2d.fillStyle = fg;
-  ctx2d.fillRect(padX, padY, SCREEN_W - padX * 2, barH);
-  ctx2d.fillStyle = bg;
-  ctx2d.font = `700 18px ${fontStack}`;
-  ctx2d.textBaseline = 'middle';
-  ctx2d.textAlign = 'left';
-  ctx2d.fillText(state.playing ? '▶ iPod' : 'iPod', padX + 10, padY + barH / 2 + 1);
-
-  // Battery glyph on the right
-  const bx = SCREEN_W - padX - 38;
-  const by = padY + 10;
-  ctx2d.strokeStyle = bg;
-  ctx2d.lineWidth = 2;
-  ctx2d.strokeRect(bx, by, 24, 14);
-  ctx2d.fillStyle = bg;
-  ctx2d.fillRect(bx + 24, by + 4, 3, 6);
-  ctx2d.fillRect(bx + 3, by + 3, 14, 8);
-
-  if (state.subTitle) {
-    ctx2d.fillStyle = fg;
-    ctx2d.font = `700 22px ${fontStack}`;
-    ctx2d.textAlign = 'center';
-    ctx2d.fillText(state.subTitle, SCREEN_W / 2, SCREEN_H * 0.52);
-    ctx2d.font = `500 14px ${fontStack}`;
-    ctx2d.fillText(MENU_HINTS[state.lang] || MENU_HINTS.en, SCREEN_W / 2, SCREEN_H * 0.68);
-    return;
-  }
-
-  // Menu list with inverted highlight row
-  const rowTop = padY + barH + 10;
-  const rowH = 34;
-  ctx2d.font = `600 18px ${fontStack}`;
-  items.forEach((label, idx) => {
-    const y = rowTop + idx * rowH;
-    const isSel = idx === state.selected;
-    if (isSel) {
-      ctx2d.fillStyle = fg;
-      ctx2d.fillRect(padX, y, SCREEN_W - padX * 2, rowH - 2);
-      ctx2d.fillStyle = bg;
-    } else {
-      ctx2d.fillStyle = fg;
-    }
-    ctx2d.textAlign = 'left';
-    ctx2d.fillText(label, padX + 12, y + rowH / 2 - 1);
-    ctx2d.textAlign = 'right';
-    ctx2d.fillText('›', SCREEN_W - padX - 10, y + rowH / 2 - 1);
-  });
 }
 
 /**
@@ -148,27 +74,10 @@ export default {
     const stepsPerRev = Number(config?.wheelStepsPerRev) || 24;
     const stepRad = (Math.PI * 2) / stepsPerRev;
 
-    // Assign a dedicated CanvasTexture material so we never mutate shared GLB materials
-    const screenNode = root.getObjectByName('screen');
-    const lcdCanvas = document.createElement('canvas');
-    lcdCanvas.width = SCREEN_W * LCD_SCALE;
-    lcdCanvas.height = SCREEN_H * LCD_SCALE;
-    const lcdCtx = lcdCanvas.getContext('2d');
-    lcdCtx?.scale(LCD_SCALE, LCD_SCALE);
-    const screenTex = new CanvasTexture(lcdCanvas);
-    screenTex.colorSpace = SRGBColorSpace;
-    screenTex.anisotropy = 4;
-    let screenMat = null;
-    if (screenNode && screenNode.isMesh) {
-      // glTF UVs start at the top-left, three's own geometry (placeholder) at the bottom-left.
-      const { uv, position } = screenNode.geometry.attributes;
-      let top = 0;
-      for (let i = 1; i < position.count; i += 1) if (position.getY(i) > position.getY(top)) top = i;
-      screenTex.flipY = uv.getY(top) > 0.5;
-      // Not tone mapped, so the colours match the CSS transition layer.
-      screenMat = new MeshBasicMaterial({ map: screenTex, toneMapped: false });
-      screenNode.material = screenMat;
-    }
+    const lcd = createLcd(() => redraw());
+    const screen = createDeviceScreen(root.getObjectByName('screen'), {
+      w: LCD_W, h: LCD_H, bg: LCD_BG, scale: 8, draw: lcd.draw,
+    });
 
     const state = {
       selected: 0,
@@ -177,15 +86,9 @@ export default {
       lang: detectDocLang(),
     };
 
-    function emitState() {
-      bus.emit('ipod:state', { selected: state.selected, playing: state.playing });
-    }
-
     function redraw() {
-      if (!lcdCtx) return;
-      drawLcd(lcdCtx, state);
-      screenTex.needsUpdate = true;
-      emitState();
+      lcd.render({ ...state, items: MENU_LABELS[state.lang] || MENU_LABELS.en });
+      screen.redraw();
       requestRender();
     }
 
@@ -328,10 +231,11 @@ export default {
     });
 
     return {
+      screen,
       setEnter(p) {
         enterP = p;
         if (glass?.material) {
-          const fade = Math.max(0, Math.min(1, (p - 0.78) / 0.18));
+          const fade = Math.max(0, Math.min(1, (p - 0.6) / 0.3));
           glass.material.opacity = baseOpacity * (1 - fade);
           glass.visible = glass.material.opacity > 0.005;
         }
@@ -343,8 +247,7 @@ export default {
         sceneEl?.removeEventListener('touchstart', keepTouch);
         offLang();
         offBtn();
-        screenTex.dispose();
-        if (screenMat) screenMat.dispose();
+        screen.dispose();
       },
     };
   },

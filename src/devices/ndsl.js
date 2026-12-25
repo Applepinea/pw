@@ -1,16 +1,16 @@
-import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
 
 /**
  * Nintendo DS Lite device module.
  * Keeps Claude-tuned lid_pivot opening and cameraPhase untouched.
- * Both screens share a material in the GLB, so each gets a fresh CanvasTexture material.
  */
 
 const TOP_W = 320;
 const TOP_H = 232; // 61.9 x 44.9 mm (~1.38:1)
 const BOT_W = 320;
 const BOT_H = 244; // 60.3 x 46.0 mm (~1.31:1)
-const LCD_SCALE = 3;
+const LCD_SCALE = 4;
+const DPAD_TILT = 0.05; // radians, towards the pressed arm
 
 const SLOTS = {
   zh: ['掌机记录', '开源汉化', '像素工具', '试玩笔记'],
@@ -22,38 +22,12 @@ function detectDocLang() {
   return htmlLang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 }
 
-function makeScreen(mesh, w, h) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w * LCD_SCALE;
-  canvas.height = h * LCD_SCALE;
-  const ctx2d = canvas.getContext('2d');
-  ctx2d?.scale(LCD_SCALE, LCD_SCALE);
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
-  let mat = null;
-  if (mesh?.isMesh) {
-    const { uv, position } = mesh.geometry.attributes;
-    let top = 0;
-    for (let i = 1; i < position.count; i += 1) {
-      if (position.getY(i) > position.getY(top)) top = i;
-    }
-    tex.flipY = uv.getY(top) > 0.5;
-    mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
-    mesh.material = mat;
-  }
-  return { ctx2d, tex, mat };
-}
-
 function drawTopScreen(ctx2d, state) {
-  const font = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
+  const font = MONO;
   const items = SLOTS[state.lang] || SLOTS.en;
-  ctx2d.fillStyle = '#0f1c2e';
-  ctx2d.fillRect(0, 0, TOP_W, TOP_H);
-
   // Subtle top bar
   ctx2d.fillStyle = '#1b314e';
-  ctx2d.fillRect(0, 0, TOP_W, 34);
+  ctx2d.fillRect(-BLEED, EDGE, TOP_W + BLEED * 2, 34 - EDGE);
   ctx2d.fillStyle = '#e8f1fa';
   ctx2d.font = `700 14px ${font}`;
   ctx2d.textBaseline = 'middle';
@@ -95,11 +69,8 @@ function drawTopScreen(ctx2d, state) {
 }
 
 function drawBottomScreen(ctx2d, state) {
-  const font = 'ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", monospace';
+  const font = MONO;
   const items = SLOTS[state.lang] || SLOTS.en;
-  ctx2d.fillStyle = '#e7edf4';
-  ctx2d.fillRect(0, 0, BOT_W, BOT_H);
-
   // Light DS Lite touch launcher grid
   const pad = 18;
   const gap = 12;
@@ -151,9 +122,6 @@ export default {
     const pivot = root.getObjectByName('lid_pivot');
     const openAngle = pivot?.userData?.openAngle ?? -2.4435;
 
-    const topScr = makeScreen(root.getObjectByName('screen_top'), TOP_W, TOP_H);
-    const botScr = makeScreen(root.getObjectByName('screen_bottom'), BOT_W, BOT_H);
-
     const state = {
       selected: 0,
       lang: detectDocLang(),
@@ -161,21 +129,31 @@ export default {
       lastBtn: '',
     };
 
-    function emitState() {
-      bus.emit('ndsl:state', { selected: state.selected, badge: state.badge });
-    }
+    const topScr = createDeviceScreen(root.getObjectByName('screen_top'), {
+      w: TOP_W, h: TOP_H, bg: '#0f1c2e', scale: LCD_SCALE, draw: (g) => drawTopScreen(g, state),
+    });
+    const botScr = createDeviceScreen(root.getObjectByName('screen_bottom'), {
+      w: BOT_W, h: BOT_H, bg: '#e7edf4', scale: LCD_SCALE, draw: (g) => drawBottomScreen(g, state),
+    });
 
     function redraw() {
-      if (topScr.ctx2d) {
-        drawTopScreen(topScr.ctx2d, state);
-        topScr.tex.needsUpdate = true;
-      }
-      if (botScr.ctx2d) {
-        drawBottomScreen(botScr.ctx2d, state);
-        botScr.tex.needsUpdate = true;
-      }
-      emitState();
+      topScr.redraw();
+      botScr.redraw();
+      bus.emit('ndsl:state', { selected: state.selected, badge: state.badge });
       requestRender();
+    }
+
+    const dpad = root.getObjectByName('btn_dpad');
+    /** Which arm was pressed. point: where it was hit, from the pad's centre (x right, z towards the player). */
+    function pressDpad(point) {
+      if (!point) return;
+      const [col, row] = [state.selected % 2, state.selected >> 1];
+      const sideways = Math.abs(point.x) > Math.abs(point.z);
+      const dir = Math.sign(sideways ? point.x : point.z) || 1;
+      const next = sideways ? [Math.min(1, Math.max(0, col + dir)), row] : [col, Math.min(1, Math.max(0, row + dir))];
+      state.selected = next[1] * 2 + next[0];
+      state.lastBtn = sideways ? (dir > 0 ? '▶' : '◀') : (dir > 0 ? '▼' : '▲');
+      if (dpad) dpad.rotation.set(sideways ? 0 : dir * DPAD_TILT, 0, sideways ? -dir * DPAD_TILT : 0);
     }
 
     redraw();
@@ -194,6 +172,8 @@ export default {
       state.lastBtn = name.replace('btn_', '').toUpperCase();
       switch (name) {
         case 'btn_dpad':
+          pressDpad(detail.point);
+          break;
         case 'btn_r':
         case 'btn_select':
           state.selected = (state.selected + 1) % 4;
@@ -216,7 +196,14 @@ export default {
       redraw();
     });
 
+    const offUp = bus.on('button:up', (detail) => {
+      if (detail?.device !== 'ndsl' || detail.name !== 'btn_dpad' || !dpad) return;
+      dpad.rotation.set(0, 0, 0);
+      requestRender();
+    });
+
     return {
+      screen: topScr,
       setEnter(p) {
         if (pivot) {
           // Same easing as the camera move (config view), so lid and camera start and stop together.
@@ -228,10 +215,9 @@ export default {
       dispose() {
         offLang();
         offBtn();
-        topScr.tex.dispose();
-        topScr.mat?.dispose();
-        botScr.tex.dispose();
-        botScr.mat?.dispose();
+        offUp();
+        topScr.dispose();
+        botScr.dispose();
       },
     };
   },

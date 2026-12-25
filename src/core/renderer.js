@@ -47,9 +47,16 @@ export function createRenderer({ canvas, quality, bus }) {
   let lastTime = 0;
   let disposed = false;
 
+  /** @type {(() => void) | null} */
+  let renderOverride = null;
+  /** @type {(() => void) | null} */
+  let afterRender = null;
+
   function renderFrame() {
     dirty = false;
-    renderer.render(scene, camera);
+    if (renderOverride) renderOverride();
+    else renderer.render(scene, camera);
+    afterRender?.();
   }
 
   function loop(now) {
@@ -135,5 +142,11 @@ export function createRenderer({ canvas, quality, bus }) {
     renderer.dispose();
   }
 
-  return { renderer, scene, camera, requestRender, addTicker, setBackground, resize, dispose };
+  return {
+    canvas, renderer, scene, camera, requestRender, addTicker, setBackground, resize, dispose,
+    /** Draw something else than the plain scene (core/carousel.js); null goes back to normal. */
+    setRenderOverride(fn) { renderOverride = fn; },
+    /** Runs right after every frame, for layers that must match it exactly. */
+    setAfterRender(fn) { afterRender = fn; },
+  };
 }

@@ -159,7 +159,8 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     return entry;
   }
 
-  async function switchTo(targetId) {
+  /** @param {number} [dir] 1 = comes in from the right; by default from the order of the devices */
+  async function switchTo(targetId, dir) {
     const def = registry.getDevice(targetId);
     if (!def) {
       console.warn(`[app] unknown device "${targetId}"`);
@@ -180,6 +181,8 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     if (currentId !== null && canSwitch && !canSwitch()) return false;
 
     const from = currentId;
+    const fromEntry = from ? cache.get(from) : null;
+    const side = dir || (nextIdx > currentIndex ? 1 : -1);
     const token = ++loadToken;
     pendingId = targetId;
 
@@ -203,12 +206,9 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     positionShadow(entry.root);
     scene.environmentIntensity = config.devices?.[targetId]?.envIntensity ?? 1;
 
-    evictDistant(nextIdx);
-    prefetchNeighbors(nextIdx);
-
     bus.emit('device:loading', { id: targetId, ratio: 1 });
     bus.emit('device:ready', { id: targetId });
-    onReady?.(entry);
+    onReady?.(entry, fromEntry, side); // ends in tidy(), once the old device has left the view
     requestRender();
     return true;
   }
@@ -217,7 +217,27 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     if (order.length === 0) return Promise.resolve(false);
     const base = currentIndex < 0 ? 0 : currentIndex;
     const nextIdx = (base + delta + order.length) % order.length;
-    return switchTo(order[nextIdx]);
+    return switchTo(order[nextIdx], delta);
+  }
+
+  /** The device next to the current one, if it is loaded. */
+  function getNeighbor(delta) {
+    return cache.get(order[(currentIndex + delta + order.length) % order.length]) || null;
+  }
+
+  /** Show only this device, with its own shadow and light. */
+  function stage(entry, shadowStrength) {
+    for (const item of cache.values()) item.root.visible = item === entry;
+    positionShadow(entry.root);
+    shadow.material.opacity = shadowStrength;
+    scene.environmentIntensity = config.devices?.[entry.def.id]?.envIntensity ?? 1;
+  }
+
+  /** After a switch: free distant devices, get the new neighbours ready. */
+  function tidy() {
+    if (currentIndex < 0) return;
+    evictDistant(currentIndex);
+    prefetchNeighbors(currentIndex);
   }
 
   function getCurrent() {
@@ -260,6 +280,9 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     getCurrent,
     getRoot: () => getCurrent()?.root || null,
     getEnterTarget: () => getEnterTarget(getCurrent()),
+    getNeighbor,
+    stage,
+    tidy,
     setEnter,
     dispose,
   };

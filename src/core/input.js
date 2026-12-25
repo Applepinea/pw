@@ -7,7 +7,9 @@ const INTERACTIVE_SELECTOR = '#nav, input, textarea, button, a, [role="dialog"]'
 // Focused nav buttons must not swallow the arrow keys; only text fields and dialogs keep them.
 const KEY_BLOCK_SELECTOR = 'input, textarea, select, dialog, [role="dialog"]';
 const DOMINANCE_RATIO = 1.2;
-const WHEEL_COOLDOWN_MS = 450;
+const DRAG_START_PX = 8;
+const FLICK_PX_PER_MS = 0.45;
+const WHEEL_COOLDOWN_MS = 600;
 const WHEEL_IDLE_RESET_MS = 180;
 const DEFAULT_SWIPE_THRESHOLD_PX = 48;
 const DEFAULT_WHEEL_THRESHOLD_PX = 60;
@@ -29,6 +31,8 @@ function isInteractiveTarget(node) {
  * @property {import('./bus.js').EventBus | null} [bus] Optional event bus
  * @property {Partial<typeof import('../config.js').config>} [config] Site config
  * @property {() => void} [onPrev] Switch to previous device
+ * @property {(px: number) => void} [onDrag] Sideways finger or mouse movement, while it lasts
+ * @property {(dir: number) => void} [onRelease] End of the drag: 1 = next, -1 = previous, 0 = stay
  * @property {() => void} [onNext] Switch to next device
  * @property {() => boolean} [canSwitch] Guard returning false when switching is locked
  */
@@ -39,7 +43,7 @@ function isInteractiveTarget(node) {
  * @param {InputOptions} opts
  * @returns {{ dispose: () => void }}
  */
-export function createInput({ target, bus, config, onPrev, onNext, canSwitch } = {}) {
+export function createInput({ target, bus, config, onPrev, onNext, onDrag, onRelease, canSwitch } = {}) {
   const surface = target || (typeof window !== 'undefined' ? window : null);
   const swipeThreshold = Number(config?.swipeThresholdPx) || DEFAULT_SWIPE_THRESHOLD_PX;
   const wheelThreshold = Number(config?.wheelThresholdPx) || DEFAULT_WHEEL_THRESHOLD_PX;
@@ -47,10 +51,11 @@ export function createInput({ target, bus, config, onPrev, onNext, canSwitch } =
 
   let disposed = false;
 
-  /** @type {{ id: number, x: number, y: number } | null} */
-  let touchState = null;
-  /** @type {{ id: number, x: number, y: number } | null} */
-  let pointerState = null;
+  /**
+   * The one gesture going on, touch or mouse.
+   * @type {{ id: number, x: number, y: number, dx: number, dragging: boolean, lastX: number, lastT: number, speed: number } | null}
+   */
+  let gesture = null;
 
   let wheelAccumX = 0;
   let wheelLastEventMs = 0;
@@ -68,78 +73,92 @@ export function createInput({ target, bus, config, onPrev, onNext, canSwitch } =
     }
   }
 
-  function evalSwipe(dx, dy) {
-    const absX = Math.abs(dx);
-    const absY = Math.abs(dy);
-    if (absX < swipeThreshold) return 0;
-    if (absX <= absY * DOMINANCE_RATIO) return 0;
-    // Swipe/drag left reveals next device; right reveals previous
-    return dx < 0 ? 1 : -1;
+  function start(id, x, y) {
+    gesture = { id, x, y, dx: 0, dragging: false, lastX: x, lastT: performance.now(), speed: 0 };
   }
 
-  // --- Mobile touch swipe (passive so vertical scroll stays native) ---
+  /** @returns {boolean} whether this is a sideways drag */
+  function move(x, y) {
+    const g = gesture;
+    if (!g) return false;
+    g.dx = x - g.x;
+    if (!g.dragging) {
+      const [ax, ay] = [Math.abs(g.dx), Math.abs(y - g.y)];
+      if (Math.max(ax, ay) < DRAG_START_PX) return false;
+      if (ax <= ay * DOMINANCE_RATIO || !allowSwitch()) {
+        gesture = null; // a scroll, or the iPod wheel
+        return false;
+      }
+      g.dragging = true;
+    }
+    const now = performance.now();
+    if (now > g.lastT) g.speed = 0.6 * ((x - g.lastX) / (now - g.lastT)) + 0.4 * g.speed;
+    g.lastX = x;
+    g.lastT = now;
+    onDrag?.(g.dx);
+    return true;
+  }
+
+  function end(cancelled) {
+    const g = gesture;
+    gesture = null;
+    if (!g?.dragging) return;
+    // Far enough, or a quick flick in the same direction. Turning back before letting go cancels it.
+    const speed = performance.now() - g.lastT > 90 ? 0 : g.speed;
+    const flick = Math.abs(speed) > FLICK_PX_PER_MS && Math.sign(speed) === Math.sign(g.dx) && Math.abs(g.dx) > 20;
+    const turnedBack = Math.abs(speed) > FLICK_PX_PER_MS && Math.sign(speed) !== Math.sign(g.dx);
+    const go = !cancelled && !turnedBack && (flick || Math.abs(g.dx) >= swipeThreshold);
+    onRelease?.(go ? (g.dx < 0 ? 1 : -1) : 0);
+  }
+
+  // --- Touch (passive; #scene has touch-action: pan-y, so vertical scrolling stays with the browser) ---
+
+  const touchOf = (list) => (gesture && list ? Array.from(list).find((t) => t.identifier === gesture.id) : null);
 
   function onTouchStart(e) {
-    if (disposed || !allowSwitch()) return;
-    if (isInteractiveTarget(e.target)) return;
-    if (!e.touches || e.touches.length !== 1) {
-      touchState = null;
+    if (e.touches.length !== 1) {
+      end(true);
       return;
     }
+    if (disposed || !allowSwitch() || isInteractiveTarget(e.target)) return;
     const t = e.touches[0];
-    touchState = { id: t.identifier, x: t.clientX, y: t.clientY };
+    start(t.identifier, t.clientX, t.clientY);
   }
 
   function onTouchMove(e) {
-    if (!touchState || !e.touches) return;
-    if (e.touches.length !== 1) {
-      touchState = null;
-    }
+    const t = touchOf(e.touches);
+    if (t) move(t.clientX, t.clientY);
   }
 
   function onTouchEnd(e) {
-    if (!touchState) return;
-    const state = touchState;
-    touchState = null;
-    if (disposed || !allowSwitch()) return;
-    const list = e.changedTouches;
-    if (!list) return;
-    for (let i = 0; i < list.length; i += 1) {
-      const t = list[i];
-      if (t.identifier !== state.id) continue;
-      const dir = evalSwipe(t.clientX - state.x, t.clientY - state.y);
-      if (dir !== 0) trigger(dir);
-      break;
-    }
+    if (touchOf(e.changedTouches)) end(false);
   }
 
   function onTouchCancel() {
-    touchState = null;
+    end(true);
   }
 
-  // --- Desktop pointer drag (mouse / pen; touch handled above) ---
+  // --- Mouse / pen drag (touch handled above). Moves are followed outside the canvas too. ---
 
   function onPointerDown(e) {
     if (disposed || !allowSwitch()) return;
-    if (e.pointerType === 'touch') return;
-    if (!e.isPrimary || e.button !== 0) return;
+    if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return;
     if (isInteractiveTarget(e.target)) return;
-    pointerState = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    start(e.pointerId, e.clientX, e.clientY);
+  }
+
+  const isOurs = (e) => e.pointerType !== 'touch' && gesture?.id === e.pointerId;
+
+  function onPointerMove(e) {
+    if (isOurs(e)) move(e.clientX, e.clientY);
   }
 
   function onPointerUp(e) {
-    if (!pointerState || e.pointerId !== pointerState.id) return;
-    const state = pointerState;
-    pointerState = null;
-    if (disposed || !allowSwitch()) return;
-    const dir = evalSwipe(e.clientX - state.x, e.clientY - state.y);
-    if (dir !== 0) trigger(dir);
+    if (isOurs(e)) end(false);
   }
 
   function onPointerCancel(e) {
-    if (pointerState && e.pointerId === pointerState.id) {
-      pointerState = null;
-    }
+    if (isOurs(e)) end(true);
   }
 
   // --- Keyboard ArrowLeft / ArrowRight ---
@@ -206,19 +225,19 @@ export function createInput({ target, bus, config, onPrev, onNext, canSwitch } =
     surface.addEventListener('touchend', onTouchEnd, { passive: true });
     surface.addEventListener('touchcancel', onTouchCancel, { passive: true });
     surface.addEventListener('pointerdown', onPointerDown);
-    surface.addEventListener('pointerup', onPointerUp);
-    surface.addEventListener('pointercancel', onPointerCancel);
     surface.addEventListener('wheel', onWheel, { passive: true });
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
-    touchState = null;
-    pointerState = null;
+    gesture = null;
     wheelAccumX = 0;
     if (surface) {
       surface.removeEventListener('touchstart', onTouchStart);
@@ -226,12 +245,13 @@ export function createInput({ target, bus, config, onPrev, onNext, canSwitch } =
       surface.removeEventListener('touchend', onTouchEnd);
       surface.removeEventListener('touchcancel', onTouchCancel);
       surface.removeEventListener('pointerdown', onPointerDown);
-      surface.removeEventListener('pointerup', onPointerUp);
-      surface.removeEventListener('pointercancel', onPointerCancel);
       surface.removeEventListener('wheel', onWheel);
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
     }
   }
 

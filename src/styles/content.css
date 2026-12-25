@@ -1,0 +1,95 @@
+/* The page below each device continues its screen: same background, same type. */
+
+@font-face {
+  font-family: "PW Pixel"; /* Fusion Pixel 12px, cut down by tools/pipeline/pixel-font.mjs */
+  src: url("/fonts/pixel.woff2") format("woff2");
+  font-display: swap;
+}
+
+#content {
+  min-height: 100vh;
+}
+
+#content .content-card {
+  max-width: 34em;
+  margin: 0 auto;
+}
+
+#content .content-badge,
+#content .content-hint {
+  color: var(--fg-muted);
+  font-size: 0.85em;
+}
+
+#content h1 {
+  margin-top: 0.4em;
+  font-size: 2em;
+}
+
+#content .content-subtitle {
+  color: var(--accent);
+}
+
+#content .content-list {
+  margin: 2em 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--surface-border);
+}
+
+#content .content-list li {
+  padding: 0.8em 0;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+#content[data-device="ipod"] {
+  --bg: #c7d3bf;
+  --fg: #1e261b;
+  --fg-muted: #1e261b;
+  --accent: #1e261b;
+  --surface-border: #1e261b;
+  font-family: "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 18px; /* multiples of 6 keep the 12px pixel grid sharp on phone screens */
+  -webkit-font-smoothing: none;
+}
+
+@media (min-width: 900px) {
+  #content[data-device="ipod"] {
+    font-size: 24px;
+  }
+}
+
+#content[data-device="ipod"] :is(h1, h2, h3) {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+#content[data-device="ipod"] .content-list li:first-child {
+  padding-inline: 0.5em;
+  background: var(--fg);
+  color: var(--bg);
+}
+
+#content[data-device="ndsl"] {
+  --bg: #0f1c2e;
+  --fg: #e8f1fa;
+  --fg-muted: #8aa9c9;
+  --accent: #5ea9ff;
+  --surface-border: #2b4a70;
+}
+
+#content[data-device="f1"] {
+  --bg: #0c0f14;
+  --fg: #f8fafc;
+  --fg-muted: #8d99ac;
+  --accent: #ff8000;
+  --surface-border: #2a3341;
+}
+
+#content[data-device="hasselblad"] {
+  --bg: #d8d7d1;
+  --fg: #1c1c1a;
+  --fg-muted: #55544e;
+  --accent: #1c1c1a;
+  --surface-border: rgba(28, 28, 26, 0.4);
+}

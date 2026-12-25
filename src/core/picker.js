@@ -9,6 +9,9 @@ function isGlassMesh(obj) {
   return typeof obj?.name === 'string' && obj.name.toLowerCase().endsWith('_glass');
 }
 
+/** Everything on a device that reacts to a tap. */
+const PRESSABLE = /^(btn_|paddle_|knob_|toggle_|crank$)/;
+
 /**
  * Walk upward from a hit object to find the nearest ancestor named btn_*.
  * @param {THREE.Object3D | null} start
@@ -18,7 +21,7 @@ function isGlassMesh(obj) {
 function findButtonAncestor(start, root) {
   let cur = start;
   while (cur) {
-    if (typeof cur.name === 'string' && cur.name.startsWith('btn_')) {
+    if (typeof cur.name === 'string' && PRESSABLE.test(cur.name)) {
       return cur;
     }
     if (cur === root) break;
@@ -51,7 +54,7 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, press,
 
   /**
    * @param {PointerEvent} e
-   * @returns {THREE.Object3D | null}
+   * @returns {{ button: THREE.Object3D, point: THREE.Vector3 } | null}
    */
   function pickButton(e) {
     const root = getRoot?.();
@@ -69,7 +72,9 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, press,
     for (const hit of hits) {
       if (!hit.object.visible || isGlassMesh(hit.object)) continue;
       // Stop at the first non-glass visible surface so rear buttons aren't clicked through the body.
-      return findButtonAncestor(hit.object, root);
+      const button = findButtonAncestor(hit.object, root);
+      // Where it was hit, in the button's own axes (the d-pad needs to know which arm).
+      return button && { button, point: button.worldToLocal(hit.point.clone()) };
     }
     return null;
   }
@@ -77,14 +82,15 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, press,
   /** @param {PointerEvent} e */
   function onPointerDown(e) {
     if (disposed) return;
-    const btn = pickButton(e);
-    if (!btn) {
+    const picked = pickButton(e);
+    if (!picked) {
       onPointerFallback?.(e);
       return;
     }
+    const btn = picked.button;
     pressedByPointer.set(e.pointerId, btn);
     press?.down?.(btn);
-    bus?.emit?.('button:down', { device: getDeviceId?.(), name: btn.name });
+    bus?.emit?.('button:down', { device: getDeviceId?.(), name: btn.name, point: picked.point });
   }
 
   /** @param {PointerEvent} e */

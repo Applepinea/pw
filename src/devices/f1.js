@@ -1,4 +1,4 @@
-import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
 
 /**
  * McLaren F1 steering wheel device module.
@@ -18,12 +18,9 @@ function detectDocLang() {
 }
 
 function drawDash(ctx2d, state) {
-  const font = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+  const font = MONO;
   const gearLabel = GEARS[state.gear];
   const speed = state.gear === 0 ? 0 : Math.min(342, Math.round(state.gear * 38 + state.rpm * 34));
-
-  ctx2d.fillStyle = '#0c0f14';
-  ctx2d.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
   // Top RPM shift bar (15 segments)
   const segs = 15;
@@ -90,7 +87,7 @@ function drawDash(ctx2d, state) {
 
   // Bottom mode bar
   ctx2d.fillStyle = '#1a2230';
-  ctx2d.fillRect(0, SCREEN_H - 36, SCREEN_W, 36);
+  ctx2d.fillRect(-BLEED, SCREEN_H - 36, SCREEN_W + BLEED * 2, 36 - EDGE);
   ctx2d.fillStyle = '#ff8000';
   ctx2d.font = `700 13px ${font}`;
   ctx2d.textAlign = 'left';
@@ -118,27 +115,6 @@ export default {
     }
     const baseOpacity = glassMat?.opacity ?? 0.12;
 
-    const screenNode = root.getObjectByName('screen');
-    const canvas = document.createElement('canvas');
-    canvas.width = SCREEN_W * LCD_SCALE;
-    canvas.height = SCREEN_H * LCD_SCALE;
-    const ctx2d = canvas.getContext('2d');
-    ctx2d?.scale(LCD_SCALE, LCD_SCALE);
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    let screenMat = null;
-    if (screenNode?.isMesh) {
-      const { uv, position } = screenNode.geometry.attributes;
-      let top = 0;
-      for (let i = 1; i < position.count; i += 1) {
-        if (position.getY(i) > position.getY(top)) top = i;
-      }
-      tex.flipY = uv.getY(top) > 0.5;
-      screenMat = new MeshBasicMaterial({ map: tex, toneMapped: false });
-      screenNode.material = screenMat;
-    }
-
     const state = {
       gear: 4,
       rpm: 0.72,
@@ -149,16 +125,12 @@ export default {
       lang: detectDocLang(),
     };
 
-    function emitState() {
-      bus.emit('f1:state', { gear: GEARS[state.gear], mode: MODES[state.mode], drs: state.drs });
-    }
+    const screen = createDeviceScreen(root.getObjectByName('screen'), {
+      w: SCREEN_W, h: SCREEN_H, bg: '#0c0f14', scale: LCD_SCALE, draw: (g) => drawDash(g, state),
+    });
 
     function redraw() {
-      if (ctx2d) {
-        drawDash(ctx2d, state);
-        tex.needsUpdate = true;
-      }
-      emitState();
+      screen.redraw();
       requestRender();
     }
 
@@ -209,9 +181,10 @@ export default {
     });
 
     return {
+      screen,
       setEnter(p) {
         if (glassMat) {
-          const fade = Math.max(0, Math.min(1, (p - 0.8) / 0.18));
+          const fade = Math.max(0, Math.min(1, (p - 0.6) / 0.3));
           glassMat.opacity = baseOpacity * (1 - fade);
           glass.visible = glassMat.opacity > 0.005;
         }
@@ -220,8 +193,7 @@ export default {
       dispose() {
         offLang();
         offBtn();
-        tex.dispose();
-        screenMat?.dispose();
+        screen.dispose();
         glassMat?.dispose();
       },
     };

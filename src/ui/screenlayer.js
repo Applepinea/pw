@@ -1,0 +1,109 @@
+import { Vector3 } from 'three';
+
+/**
+ * The one continuous shot from the device into the page. The interface on the 3D screen grows with the camera until
+ * it fits the window and stays there, while the bezel moves on out of view. Once the screen fills the window, this
+ * layer repaints the same picture at full resolution on top. Its canvas is sticky inside #spacer, so past p = 1 it
+ * simply scrolls away with the page, and the content below has the same background.
+ */
+
+const TAKE_OVER = [0.93, 0.98]; // progress; the camera has all but arrived by then, so both pictures coincide
+const SOFT = 0.66; // size of the interface (1 = fits the window) from which its growth eases out
+const MAX_DPR = 3;
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (v, a, b) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Follows x at first, then settles towards 1 without a kink. */
+const settle = (x) => (x < SOFT ? x : SOFT + (1 - SOFT) * (1 - Math.exp(-(x - SOFT) / (1 - SOFT))));
+
+/**
+ * @param {{ parent: HTMLElement, camera: import('three').PerspectiveCamera,
+ *   getViewport: () => { width: number, height: number, safeHeight: number } }} opts
+ */
+export function createScreenLayer({ parent, camera, getViewport }) {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'screen-layer';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.hidden = true;
+  parent.append(canvas);
+  const ctx = canvas.getContext('2d');
+  const v = new Vector3();
+  let alpha = 0;
+
+  function hide() {
+    alpha = 0;
+    canvas.hidden = true;
+  }
+
+  /** Screen corner in window pixels. */
+  function corner(mesh, x, y, z, vp) {
+    v.set(x, y, z).applyMatrix4(mesh.matrixWorld).project(camera);
+    return [((v.x + 1) / 2) * vp.width, ((1 - v.y) / 2) * vp.height];
+  }
+
+  /** Where the screen is in the window, and how large its interface has to be drawn on it. */
+  function locate(screen, still) {
+    const vp = getViewport();
+    let tl; let tr; let bl;
+    if (still) {
+      const k = Math.max(vp.width / screen.w, vp.height / screen.h) * 1.02;
+      tl = [(vp.width - screen.w * k) / 2, (vp.height - screen.h * k) / 2];
+      tr = [vp.width - tl[0], tl[1]];
+      bl = [tl[0], vp.height - tl[1]];
+    } else {
+      const { geometry } = screen.mesh;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox;
+      const z = (min.z + max.z) / 2;
+      tl = corner(screen.mesh, min.x, max.y, z, vp);
+      tr = corner(screen.mesh, max.x, max.y, z, vp);
+      bl = corner(screen.mesh, min.x, min.y, z, vp);
+    }
+    const ax = [tr[0] - tl[0], tr[1] - tl[1]];
+    const ay = [bl[0] - tl[0], bl[1] - tl[1]];
+    const k = Math.hypot(...ax) / screen.w;
+    const x = k / Math.min((vp.width * 0.94) / screen.w, (vp.safeHeight * 0.8) / screen.h);
+    return { vp, tl, ax, ay, k, fit: settle(x) / x };
+  }
+
+  /**
+   * Before the 3D frame: size the interface on the device's screen for this camera position.
+   * @param {ReturnType<typeof import('../devices/screen.js').createDeviceScreen> | undefined} screen
+   */
+  function pose(screen, p, still) {
+    if (screen?.mesh?.geometry) screen.setFit(p > 0 && !still ? locate(screen, false).fit : 1);
+  }
+
+  /**
+   * After the 3D frame, so both always show the same moment.
+   * @param {ReturnType<typeof import('../devices/screen.js').createDeviceScreen> | undefined} screen
+   * @param {number} p
+   * @param {boolean} still Reduced motion: no camera move, just a fade
+   */
+  function update(screen, p, still) {
+    alpha = ctx && screen?.mesh?.geometry ? smooth(p, ...(still ? [0.8, 0.98] : TAKE_OVER)) : 0;
+    if (alpha <= 0) return hide();
+    const { vp, tl, ax, ay, k, fit } = locate(screen, still);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const [pw, ph] = [Math.round(vp.width * dpr), Math.round(vp.height * dpr)];
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    canvas.hidden = false;
+    canvas.style.opacity = String(alpha);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pw, ph);
+    ctx.save();
+    ctx.setTransform((ax[0] / screen.w) * dpr, (ax[1] / screen.w) * dpr, (ay[0] / screen.h) * dpr, (ay[1] / screen.h) * dpr, tl[0] * dpr, tl[1] * dpr);
+    ctx.beginPath();
+    ctx.rect(0, 0, screen.w, screen.h);
+    ctx.clip();
+    screen.paint(ctx, { unitPx: k * dpr, fit, open: 1 });
+    ctx.restore();
+    return undefined;
+  }
+
+  return { pose, update, get alpha() { return alpha; } };
+}

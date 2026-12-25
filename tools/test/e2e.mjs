@@ -4,6 +4,7 @@
 // The page is served as is, except that main.js also exposes its internals as window.__pw.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import { createServer } from 'vite';
 
 const args = process.argv.slice(2);
@@ -23,7 +24,7 @@ const server = await createServer({
     name: 'pw-test-hooks',
     transform(code, id) {
       if (id.endsWith('/src/main.js')) {
-        return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, THREE: await import('three') };`;
+        return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, carousel, screenLayer, THREE: await import('three') };`;
       }
       if (id.endsWith('/src/config.js')) {
         return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');`;
@@ -66,9 +67,10 @@ async function run(name) {
   const current = () => page.evaluate(() => window.__pw.app.getCurrentId());
   const settle = (id) => page.waitForFunction((want) => window.__pw?.app.getCurrentId() === want
     && document.getElementById('loading').hidden, id, { timeout: 15000 }).then(() => true, () => false);
+  const still = () => page.waitForFunction(() => !window.__pw.carousel.active, null, { timeout: 3000 }).then(() => true, () => false);
   const goto = async (id) => {
     await page.evaluate((x) => { window.__pw.scroll.reset(); return window.__pw.app.switchTo(x); }, id);
-    return settle(id);
+    return (await settle(id)) && still();
   };
   const scrollP = async (p) => {
     await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
@@ -186,6 +188,48 @@ async function run(name) {
     }
 
     // Switching
+    const press = (x) => (mobile ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 780 }] })
+      : page.mouse.move(x, 780).then(() => page.mouse.down()));
+    const moveTo = (x) => (mobile ? cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 780 }] })
+      : page.mouse.move(x, 780));
+    const lift = () => (mobile ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : page.mouse.up());
+    await page.waitForTimeout(kind === 'real' ? 2500 : 300); // neighbours are loaded in the background
+    // The page's own picture, column by column: how far the drag moved the device
+    const middle = async () => {
+      const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).greyscale().raw().toBuffer({ resolveWithObject: true });
+      const y = Math.round(info.height * 0.42);
+      let [n, sum] = [0, 0];
+      for (let x = 0; x < info.width; x++) {
+        if (Math.abs(data[y * info.width + x] - data[2 * info.width + 2]) > 8) { n++; sum += x; }
+      }
+      return n ? sum / n : -1;
+    };
+    const w = mobile ? 414 : 1440;
+    const m0 = await middle();
+    await press(w * 0.4);
+    for (const f of [0.45, 0.5, 0.55, 0.6]) { await moveTo(w * f); await page.waitForTimeout(30); }
+    await page.waitForTimeout(120);
+    const m1 = await middle();
+    await shot('drag');
+    await moveTo(w * 0.42);
+    await page.waitForTimeout(150);
+    await lift();
+    check(m1 - m0 > w * 0.02, `the device follows the finger (${m0.toFixed(0)} -> ${m1.toFixed(0)} px)`);
+    check(await still() && await current() === 'ipod', `a drag taken back stays on the device (${await current()})`);
+    check(Math.abs(await middle() - m0) < 1.5, 'and it springs back to the middle');
+    const slid = await page.evaluate(async () => {
+      const { app, carousel } = window.__pw;
+      await app.next();
+      const a = carousel.active;
+      await new Promise((r) => { setTimeout(r, 1100); });
+      const f = window.__pw.rendererCtx.renderer.info.render.frame;
+      await new Promise((r) => { setTimeout(r, 300); });
+      const idle = window.__pw.rendererCtx.renderer.info.render.frame === f;
+      const shown = app.getRoot().parent.children.filter((o) => o.visible && o.getObjectByName(app.getEnterTarget().name)).length;
+      return [a, !carousel.active, idle, shown === 1];
+    });
+    check(slid.every(Boolean), `switching slides, then stops drawing with one device left (${slid})`);
+    await goto('ipod');
     if (mobile) {
       await swipe(-180);
       check(await settle('ndsl'), `swipe left -> ndsl (${await current()})`);
@@ -312,43 +356,72 @@ async function run(name) {
       if (id === 'ndsl' && kind === 'real') {
         // Open and still in full view: the buttons drive both screens.
         await scrollP(0.5);
-        const tap = async (n) => {
-          const at = await page.evaluate((name) => {
+        const tap = async (n, ax = 0, az = 0) => {
+          const at = await page.evaluate(([name, dx, dz]) => {
             const { app, camera, THREE, bus } = window.__pw;
             window.__offS?.();
             window.__offS = bus.on('ndsl:state', (d) => { window.__nds = d; });
-            const v = new THREE.Box3().setFromObject(app.getRoot().getObjectByName(name), true)
-              .getCenter(new THREE.Vector3()).project(camera);
+            const o = app.getRoot().getObjectByName(name);
+            const b = new THREE.Box3().setFromObject(o, true);
+            const v = b.getCenter(new THREE.Vector3());
+            v.y = b.max.y;
+            v.x += (dx * (b.max.x - b.min.x)) / 3;
+            v.z += (dz * (b.max.z - b.min.z)) / 3;
+            v.project(camera);
             return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
-          }, n);
+          }, [n, ax, az]);
           if (mobile) await page.touchscreen.tap(...at);
           else await page.mouse.click(...at);
           await page.waitForTimeout(150);
           return page.evaluate(() => window.__nds);
         };
-        const s1 = await tap('btn_dpad');
+        // The four arms of the d-pad: right, down, left, up, and up again at the edge
+        const walk = [];
+        for (const [x, z] of [[1, 0], [0, 1], [-1, 0], [0, -1], [0, -1], [1, 0]]) walk.push((await tap('btn_dpad', x, z))?.selected);
+        check(walk.join() === '1,3,2,0,0,1', `ndsl d-pad moves in the direction pressed (${walk})`);
         const s2 = await tap('btn_a');
-        check(s1?.selected === 1 && s2?.badge === 'OPEN', `ndsl buttons work with the lid open (${JSON.stringify([s1, s2])})`);
+        check(s2?.badge === 'OPEN', `ndsl buttons work with the lid open (${JSON.stringify(s2)})`);
         await shot('ndsl-open');
-        await scrollP(1);
-        const layer = () => page.evaluate(() => ['.ndsl-tr-tag', '.ndsl-tr-title', '.ndsl-tr-badge'].map((q) => document.querySelector(q)?.textContent));
-        const l1 = await layer();
-        await page.locator('#nav button', { hasText: 'EN' }).click();
-        const l2 = await layer();
-        await page.locator('#nav button', { hasText: 'EN' }).click();
-        check(l1[0] === 'SLOT 02' && l1[2] === 'OPEN' && l2[0] === 'SLOT 02' && l1[1] !== l2[1],
-          `ndsl transition shows what the screen showed, in the chosen language (${[...l1, l2[1]]})`);
       }
-      // The 3D screen and the transition text must never show at the same time.
-      const mix = [];
-      for (const v of [0.93, 0.95, 0.97, 0.99]) {
-        mix.push(await page.evaluate((q) => {
-          window.__pw.bus.emit('enter:progress', { p: q });
-          const el = document.getElementById('transition');
-          return el.firstElementChild ? (1 - getComputedStyle(el).opacity) * getComputedStyle(el.firstElementChild).opacity : 0;
-        }, v));
+      // One continuous shot: where the page takes over from the 3D screen, both must look the same.
+      const at = await page.evaluate(async () => {
+        const { bus, screenLayer, rendererCtx } = window.__pw;
+        for (let p = 0.8; p <= 1; p += 0.01) {
+          bus.emit('enter:progress', { p });
+          rendererCtx.requestRender();
+          await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+          if (screenLayer.alpha > 0.5) return p;
+        }
+        return null;
+      });
+      check(at !== null && at < 0.97, `${id} screen turns into the page at p ${at?.toFixed(2)}`);
+      if (at) {
+        await scrollP(at + 0.005);
+        await page.evaluate(() => { document.getElementById('screen-layer').style.opacity = '1'; });
+        const a = await page.screenshot({ scale: 'css' });
+        await page.evaluate(() => { document.getElementById('screen-layer').style.display = 'none'; });
+        // Keep the scroll length: the layer is part of #spacer's flow.
+        await page.waitForTimeout(60);
+        const b = await page.screenshot({ scale: 'css' });
+        await page.evaluate(() => { document.getElementById('screen-layer').style.display = ''; });
+        const [x, y] = await Promise.all([a, b].map((i) => sharp(i).blur(1.5).raw().toBuffer()));
+        let [sum, max] = [0, 0];
+        for (let k = 0; k < x.length; k++) { const d = Math.abs(x[k] - y[k]); sum += d; if (d > 60) max++; }
+        // The Hasselblad's vignette fades out here.
+        check(sum / x.length < (id === 'hasselblad' ? 30 : 2.5) && max / x.length < 0.004,
+          `${id} no jump where it takes over (mean ${(sum / x.length).toFixed(2)}, ${(100 * max / x.length).toFixed(2)}% differ)`);
       }
-      check(mix.every((v) => v < 0.001), `${id} transition has no double image (${mix.map((v) => v.toFixed(2))})`);
+      // Half a screen past the end: one background from the device's screen down into the text
+      await scrollP(1);
+      await page.evaluate(() => window.scrollBy(0, innerHeight * 0.5));
+      await page.waitForTimeout(150);
+      await shot(`${id}-5-page`);
+      const { data: px, info: im } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      let off = 0;
+      for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) {
+        for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs(px[(y * im.width + 3) * 3 + c] - px[(Math.round(im.height * 0.7) * im.width + 3) * 3 + c]));
+      }
+      check(off <= 2, `${id} page continues the screen without a seam (${off})`);
       await scrollP(1);
       const cover = await page.evaluate(() => {
         const { app, camera, THREE } = window.__pw;
@@ -376,10 +449,10 @@ async function run(name) {
       check(cover.l <= -1 && cover.r >= 1 && cover.b <= -1 && cover.t >= 1 && cover.facing < -0.99,
         `${id} ${cover.name} covers the view upright at p=1 (l ${cover.l.toFixed(2)} r ${cover.r.toFixed(2)} b ${cover.b.toFixed(2)} t ${cover.t.toFixed(2)})`);
       check(cover.first === cover.name, `${id} nothing in front of the screen at p=1 (first hit: ${cover.first})`);
-      await page.evaluate(() => { document.getElementById('transition').style.visibility = 'hidden'; });
+      await page.evaluate(() => { document.getElementById('screen-layer').style.visibility = 'hidden'; });
       await shot(`${id}-4-p100`);
-      await page.evaluate(() => { document.getElementById('transition').style.visibility = ''; });
-      check(!(await page.locator('#transition').isHidden()), `${id} transition layer shows at p=1`);
+      await page.evaluate(() => { document.getElementById('screen-layer').style.visibility = ''; });
+      check(await page.evaluate(() => window.__pw.screenLayer.alpha) === 1, `${id} screen layer shows at p=1`);
       const locked = await page.evaluate(() => window.__pw.app.next());
       check(locked === false && await current() === id, `${id} switching is locked while inside`);
       await scrollP(0);
@@ -436,7 +509,11 @@ async function run(name) {
     await scrollP(1);
     const r = await camState();
     check(h.every((v, k) => Math.abs(v - r[k]) < 1e-4), 'reduced motion keeps the camera still');
+    check(await page.evaluate(() => window.__pw.screenLayer.alpha) === 1, 'reduced motion fades into the page instead');
     await scrollP(0);
+    const jump = await page.evaluate(async () => { await window.__pw.app.next(); return window.__pw.carousel.active; });
+    check(!jump, 'reduced motion switches devices without a slide');
+    check(await page.evaluate(() => document.fonts.check('12px "PW Pixel"', '音乐')), 'pixel font is loaded');
 
     const mem = await page.evaluate(() => ({ ...window.__pw.rendererCtx.renderer.info.memory }));
     out.push(`      memory: ${JSON.stringify(mem)}`);

@@ -122,6 +122,7 @@ button:focus-visible {
   height: 100lvh;
   display: block;
   z-index: 0;
+  touch-action: pan-y; /* sideways drags switch devices */
   background-color: var(--bg);
 }
 
@@ -278,28 +279,19 @@ button:focus-visible {
   }
 }
 
-/* Full-screen transition overlay */
-#transition {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  pointer-events: none;
-  opacity: 0;
-  background: var(--bg);
+/* The device's screen growing into the page (ui/screenlayer.js). Sticky, so it scrolls on with the page at the end. */
+#screen-layer {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
 }
 
-/* Set in main.js. Follows the scroll directly: easing here would bring the two texts back on top of each other. */
-#transition > * {
-  opacity: var(--tr-content, 1);
-}
-
-#transition[hidden] {
-  display: none;
-}
-
-#transition.is-active {
-  pointer-events: auto;
-  opacity: 1;
+#screen-layer[hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 /* Scroll spacer driving enter progress */
@@ -311,7 +303,7 @@ button:focus-visible {
 }
 
 /* Content reading column */
-/* Above #transition (20) and opaque: it slides over the full-screen device screen once p = 1. */
+/* Opaque, in the colour of the device's screen: it continues the screen layer above it. */
 #content {
   position: relative;
   z-index: 25;

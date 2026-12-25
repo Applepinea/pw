@@ -21,7 +21,6 @@ export const config = {
   order: ['ipod', 'ndsl', 'f1', 'hasselblad'],
   defaultDevice: 'ipod',
   enterScrollVh: 250,
-  transitionStart: 0.92,
   wheelStepsPerRev: 24,
   prefetchNeighbors: true,
   // Real GLBs; set true to fall back to the placeholder boxes
