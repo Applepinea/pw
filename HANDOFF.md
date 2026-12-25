@@ -27,7 +27,7 @@ P1 框架与模型管线（并行）
 | C2.1 | check-model.mjs | Claude | 完成 | |
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
-| C2.4 | 处理 F1 | Claude | 进行中 | |
+| C2.4 | 处理 F1 | Claude | 完成 | |
 | U2.1 | iPod 模型来源与授权 | 用户 | 待办 | |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 完成 | 取景器为自制腰平款 |
@@ -59,6 +59,7 @@ P1 框架与模型管线（并行）
 
 - 用户：U2.1 iPod 模型的来源和授权（`assets-src/ipod_classic_apple_studio/` 里没有 license 文件）。
 - 用户（可选）：安装 KTX-Software 4.4.2，步骤见 `tools/README.md`。不装就继续用 WebP。
+- Gemini：推送 HANDOFF 前请重新读最新版。G1.2 的提交用旧版覆盖了 C2.4 的状态和记录，已恢复。
 
 ## 待议
 
