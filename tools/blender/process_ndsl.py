@@ -1,6 +1,6 @@
 """NDS Lite: split base / buttons, rebuild the lid, close it, add both screens.
 The base and the buttons are the source's. The lid is built from scratch after photographs of a real one (corners with
-continuous curvature, a coloured tray under a thin clear shell), and so are the small dark parts: speaker holes,
+continuous curvature, one opaque piece), and so are the small dark parts: speaker holes,
 microphone, lights, headphone jack and the gaps around the buttons.
 Numbers below are in source units, glTF axes (x right, y up, z towards the player)."""
 import os
@@ -373,9 +373,6 @@ print_mat = simple('print', (0.16, 0.21, 0.22), 0.7)
 logo_mat = simple('logo', (0.42, 0.49, 0.51), 0.35, 0.5)
 gold = simple('gold', (0.7, 0.45, 0.16), 0.35, 1)
 led = simple('led', (0.10, 0.42, 0.01), 0.5, 0, (0.05, 0.30, 0.0))
-clear = simple('clear', (0.8, 0.9, 0.92), 0.05)
-clear.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0.3
-clear.surface_render_method = 'BLENDED'
 
 
 def sheet(name, material, rows, close=False):
@@ -464,11 +461,10 @@ def bend(d0, y0, a, b, n, s=1):
     return out_
 
 
-# Coloured tray. Outside, under the clear shell:
-SHELL = 0.75
-outer = [(SHELL, RIM_Y, 1, 0), *bend(SHELL, 6.6, 3.4, TOP_Y - 0.45 - 6.6, 10)]
+# Outside: rim, side, one wide curve into the top.
+outer = [(0.15, RIM_Y, 0.7, -0.7), (0, RIM_Y + 0.25, 1, 0), *bend(0, 6.2, 4.6, TOP_Y - 6.2, 12)]
 # Inside: rim, wall, fillet to the floor.
-inner = [(SHELL, RIM_Y, 0, -1), (1.75, RIM_Y, 0, -1)]
+inner = [(0.15, RIM_Y, 0, -1), (1.75, RIM_Y, 0, -1)]
 wall = [(1.75 + 0.25 * math.sin(t), RIM_Y + 0.25 * (1 - math.cos(t)), -math.sin(t), -math.cos(t)) for t in np.linspace(0, math.pi / 2, 4)]
 wall += [(2.2 + 1.1 * (1 - math.cos(t)), FLOOR_Y - 1.1 + 1.1 * math.sin(t), -math.cos(t), -math.sin(t)) for t in np.linspace(0, math.pi / 2, 7)]
 tray = [sweep('tray_out', mat, outer), sweep('tray_in', mat, inner + wall)]
@@ -575,16 +571,11 @@ for px in (-53.4, -48.7, -44.0, 44.0, 48.7, 53.4):
     for pz in (-0.3, 4.4):
         disc = [(px + 0.68 * math.cos(a), pz + 0.68 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
         tray.append(flat('speaker', black, disc, FLOOR_Y - 0.03, False))
-# Logo under the clear shell: two rounded frames.
+# Logo: two rounded frames, barely raised.
 for pz in (-4.95, 6.2):
     o = [rect(-6.2, 6.2, -pz - 5.1, -pz + 5.1, 1.7), rect(-5.45, 5.45, -pz - 4.35, -pz + 4.35, 1.1, True)]
-    tray.append(turned(plate('logo', logo_mat, o, -(TOP_Y - 0.25) * 1e-3, -(TOP_Y - 0.5) * 1e-3, 0.1e-3, 2), 'up'))
+    tray.append(turned(plate('logo', logo_mat, o, -(TOP_Y + 0.06) * 1e-3, -(TOP_Y - 0.2) * 1e-3, 0.05e-3, 2), 'up'))
 lid = join(tray, 'lid')
-
-# Clear shell: rim, side, one wide curve into the top.
-skin = [(SHELL, RIM_Y + 0.1, 0, -1), (0.15, RIM_Y + 0.1, 0, -1), (0.15, RIM_Y + 0.1, 0.7, -0.7), (0, RIM_Y + 0.25, 1, 0), *bend(0, 6.2, 4.6, TOP_Y - 6.2, 12)]
-shell = join([sweep('shell_side', clear, skin),
-              flat('shell_top', clear, cover(4.6, TOP_Y, back_z(TOP_Y, HR + 0.02)), TOP_Y, True)], 'lid_glass')
 
 # --- base: rounder corners like the lid's --------------------------------------------------------------
 BF = 35.69
@@ -730,8 +721,6 @@ pivot = empty('lid_pivot', hinge)
 pivot['openAngle'] = -round(math.radians(OPEN_DEG), 5)
 set_origin(lid, hinge)
 set_parent(lid, pivot)
-set_origin(shell, hinge)
-set_parent(shell, pivot)
 set_parent(top, pivot)
 
 finish([base, bottom, pivot, *buttons.values()], out)

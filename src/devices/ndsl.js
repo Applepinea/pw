@@ -1,4 +1,3 @@
-import { makeAcrylic } from './ipod-materials.js';
 import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
 
 /**
@@ -112,6 +111,18 @@ function drawBottomScreen(ctx2d, state) {
   ctx2d.fillText(state.lang === 'zh' ? '触摸屏菜单 · A 确认 / D-Pad 选择' : 'Touch Menu · A Select / D-Pad Move', BOT_W / 2, BOT_H - 17);
 }
 
+/**
+ * The plastic's clear coat is a full mirror at grazing angles and drew a dark line around the lid: fade it there.
+ * @param {import('three').MeshPhysicalMaterial} mat
+ */
+function softenCoat(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      material.clearcoat *= smoothstep(0.0, 0.35, dot(normal, normalize(vViewPosition)));`);
+  };
+  mat.customProgramCacheKey = () => 'ndsl-coat';
+}
+
 /** @type {import('./registry.js').DeviceDef} */
 export default {
   id: 'ndsl',
@@ -121,9 +132,7 @@ export default {
   setup(root, ctx) {
     const { bus, requestRender } = ctx;
     const pivot = root.getObjectByName('lid_pivot');
-    // The lid's thin clear shell
-    const shell = root.getObjectByName('lid_glass');
-    if (shell?.isMesh) makeAcrylic(shell, 0.4);
+    root.traverse((o) => { if (o.material?.clearcoat) softenCoat(o.material); });
     const openAngle = pivot?.userData?.openAngle ?? -2.4435;
 
     const state = {
