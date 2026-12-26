@@ -24,7 +24,7 @@
  *   shelf: drawn smaller than life next to the others
  */
 
-import { FOUR, GBC, PS, SIXTY_FOUR, swirl } from './signs.js';
+import { FOUR, GBC, PS, SIXTY_FOUR, SWITCH, SWITCH2_BAND, VITA_BAND, swirl } from './signs.js';
 
 const [DARK, CLEAR, BLACK] = ['#1c1b1f', '#dbe0e4', '#0b0b0d'];
 const DVD = { kind: 'case', size: [135, 190, 14], art: [3, 3, 3, 1], media: 'disc' };
@@ -53,8 +53,8 @@ export const FORMATS = {
   'gc-jp': { name: { zh: 'Nintendo GameCube（日版）', en: 'Nintendo GameCube (Japan)' }, short: { zh: 'GameCube 日版', en: 'GameCube (JP)' }, kind: 'case', size: [103, 145, 14], shell: DARK, art: [2, 2, 2, 1], strip: ['top', 13, '#17161a', '#fff', 'NINTENDO GAMECUBE', 6.4], align: 'center', spine: ['#17161a', '#fff'], media: 'mini', manual: true },
   wii: { name: 'Wii', ...DVD, shell: '#f3f4f5', strip: ['top', 14, '#f3f4f5', '#8b9096', 'Wii', 11], align: 'end', spine: ['#f3f4f5', '#5d6268'], manual: true },
   wiiu: { name: 'Wii U', ...DVD, shell: '#1698cf', strip: ['top', 14, '#0f9fd8', '#fff', 'Wii U', 11], align: 'center', spine: ['#0f9fd8', '#fff'], print: 0.45 },
-  switch: { name: 'Nintendo Switch', kind: 'case', size: [104, 170, 11], shell: CLEAR, art: [4, 3, 4, 1], strip: ['tag', 25, '#e2001a', '#fff', 'NINTENDO<br>SWITCH'], spine: ['#e2001a', '#fff'], media: 'switch', print: 0.1 },
-  switch2: { name: 'Nintendo Switch 2', kind: 'case', size: [104, 170, 11], shell: '#d5121f', art: [4, 3, 4, 1], strip: ['top', 15, '#e2001a', '#fff', 'NINTENDO SWITCH 2'], spine: ['#e2001a', '#fff'], media: 'switch2', print: 0.45 },
+  switch: { name: 'Nintendo Switch', kind: 'case', size: [105, 170, 11], shell: CLEAR, art: [4.5, 5, 4.5, 1], strip: ['tag', 22, '#e60012', '#fff', SWITCH], spine: ['#e2001a', '#fff'], media: 'switch', print: 0.1 },
+  switch2: { name: 'Nintendo Switch 2', kind: 'case', size: [105, 170, 11], shell: '#d5282c', art: [4.5, 5, 4.5, 1], strip: ['top', 20.5, '#e60012', '#fff', SWITCH2_BAND], align: 'center', spine: ['#e2001a', '#fff'], media: 'switch2', print: 0.45 },
   '3ds': { name: 'Nintendo 3DS', kind: 'case', square: true, size: [137, 124, 14], shell: '#f1f2f3', art: [3, 3, 3, 1], strip: ['right', 13, '#e4e5e8', '#c8102e', 'NINTENDO 3DS'], spine: ['#f1f2f3', '#c8102e'], media: '3ds', manual: true },
   ds: { name: 'Nintendo DS', kind: 'case', square: true, size: [137, 124, 16], shell: DARK, art: [3, 3, 3, 1], strip: ['left', 14, '#111013', '#fff', 'NINTENDO DS'], spine: ['#111013', '#fff'], media: 'ds', manual: true },
   gba: { name: 'Game Boy Advance', short: 'GBA', ...CARDBOARD, shell: '#b7b9c0', strip: ['left', 18, SILVER, '#1f2230', 'GAME BOY ADVANCE'], spine: ['#d6d7de', '#1f2230'], media: 'gba' },
@@ -74,7 +74,7 @@ export const FORMATS = {
   ps4: { name: 'PlayStation 4', ...SONY, shell: '#1259b5', strip: ['top', 14, '#0b469b', '#fff', 'PLAYSTATION 4'], spine: ['#0b469b', '#fff'] },
   ps5: { name: 'PlayStation 5', ...SONY, shell: '#1b6fd1', strip: ['top', 14, '#fff', '#111013', 'PLAYSTATION 5'], spine: ['#fff', '#111013'] },
   psp: { name: 'PlayStation Portable', short: 'PSP', kind: 'case', size: [105, 176, 15], shell: CLEAR, art: [2, 3, 2, 1], strip: ['top', 11.5, 'linear-gradient(180deg, #17181b, #3a3b41)', '#fff', 'PSP', 8.6], mark: PS, spine: ['#1d1e22', '#fff'], media: 'umd', print: 0.1 },
-  vita: { name: 'PlayStation Vita', short: 'PS Vita', kind: 'case', size: [105, 135, 13], shell: '#1f79cf', art: [5, 3, 4, 1], strip: ['top', 12, '#0b57ab', '#fff', 'PS VITA'], spine: ['#0b57ab', '#fff'], media: 'vita', print: 0.5 },
+  vita: { name: 'PlayStation Vita', short: 'PS Vita', kind: 'case', size: [105, 135, 12], shell: '#2b7fc9', art: [3.5, 3, 3.5, 1], strip: ['top', 10.4, 'linear-gradient(90deg, #20488c, #0a88d2)', '#fff', VITA_BAND], spine: ['#164f9c', '#fff'], media: 'vita', print: 0.5 },
   // Sega. The plain names are again the ones sold outside Japan: tall jewel cases, a white strip for the Saturn in America
   saturn: { name: 'Sega Saturn', ...TRAY, square: false, size: [140, 213, 15], art: [3, 3, 3, 13], strip: ['left', 21, 'linear-gradient(180deg, #fff, #c3c7cf)', '#24262c', 'SEGA SATURN', 18], spine: ['#e9ebee', '#24262c'], shelf: 0.88 },
   'saturn-jp': { name: { zh: 'Sega Saturn（日版）', en: 'Sega Saturn (Japan)' }, short: { zh: 'Sega Saturn 日版', en: 'Sega Saturn (JP)' }, ...TRAY, strip: ['left', 13, 'linear-gradient(90deg, #97803f, #efe0ab 60%, #c3a75f)', '#17161a', 'SEGA SATURN', 9.6], spine: ['#d3b86f', '#17161a'] },

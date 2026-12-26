@@ -61,7 +61,6 @@
 .nds-mark { flex: none; width: calc(var(--mm) * 12); margin-left: auto; }
 :is(.is-left, .is-right) > .nds-mark { position: absolute; top: calc(var(--mm) * 4); left: 50%; width: 76%; max-width: calc(var(--mm) * 12); transform: translateX(-50%); }
 .nds-mark svg { display: block; width: 100%; }
-.nds-strip.is-tag { font-size: calc(var(--mm) * 4.1); line-height: 1.15; text-align: center; letter-spacing: 0; }
 .nds-strip .is-tall { transform: rotate(-90deg); }
 
 .nds-badge {
