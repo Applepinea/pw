@@ -32,8 +32,8 @@ const notes = [];
 for (const [out, name, file, chars] of FONTS) {
   const pkg = dirname(fileURLToPath(import.meta.resolve(`@fontsource/${name}/package.json`)));
   const made = await subsetFont(readFileSync(`${pkg}/files/${name}-${file}.woff2`), chars, { targetFormat: 'woff2' });
-  writeFileSync(`public/fonts/${out}.woff2`, made);
+  writeFileSync(`src/fonts/${out}.woff2`, made);
   notes.push(`${out}.woff2\n\n${readFileSync(`${pkg}/LICENSE`, 'utf8').replaceAll('\r\n', '\n').trim()}\n`);
-  console.log(`public/fonts/${out}.woff2: ${[...chars].length} characters, ${(made.length / 1024).toFixed(1)} KB`);
+  console.log(`src/fonts/${out}.woff2: ${[...chars].length} characters, ${(made.length / 1024).toFixed(1)} KB`);
 }
 writeFileSync('public/fonts/LICENSE-cut.txt', notes.join(`\n${'-'.repeat(80)}\n\n`));

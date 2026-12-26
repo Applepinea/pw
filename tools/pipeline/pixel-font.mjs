@@ -13,6 +13,6 @@ const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).
 const chars = [...new Set(`${ascii}${used}‹›▶◀▲▼·—…，。：；！？（）《》“”`)].join('');
 const font = readFileSync(`${pkg}/files/fusion-pixel-12px-proportional-sc-latin-400-normal.woff2`);
 const out = await subsetFont(font, chars, { targetFormat: 'woff2' });
-writeFileSync('public/fonts/pixel.woff2', out);
+writeFileSync('src/fonts/pixel.woff2', out);
 writeFileSync('public/fonts/LICENSE.txt', readFileSync(`${pkg}/LICENSE`, 'utf8').replaceAll('\r\n', '\n'));
-console.log(`public/fonts/pixel.woff2: ${chars.length} characters, ${(out.length / 1024).toFixed(1)} KB`);
+console.log(`src/fonts/pixel.woff2: ${chars.length} characters, ${(out.length / 1024).toFixed(1)} KB`);

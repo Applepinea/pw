@@ -12,7 +12,7 @@ const chars = `${ascii}\u00a0·–—…‘’“”©×éèüöäñ`;
 for (const weight of [200, 300, 400]) {
   const font = readFileSync(`${pkg}/files/titillium-web-latin-${weight}-normal.woff2`);
   const out = await subsetFont(font, chars, { targetFormat: 'woff2' });
-  writeFileSync(`public/fonts/titillium-${weight}.woff2`, out);
-  console.log(`public/fonts/titillium-${weight}.woff2: ${(out.length / 1024).toFixed(1)} KB`);
+  writeFileSync(`src/fonts/titillium-${weight}.woff2`, out);
+  console.log(`src/fonts/titillium-${weight}.woff2: ${(out.length / 1024).toFixed(1)} KB`);
 }
 writeFileSync('public/fonts/LICENSE-titillium.txt', readFileSync(`${pkg}/LICENSE`, 'utf8').replaceAll('\r\n', '\n'));

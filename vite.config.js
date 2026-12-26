@@ -37,5 +37,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined), // fonts stay out of the styles
   },
 });

@@ -1,8 +1,8 @@
 /* A start screen as on Windows Phone, in the manner of a racing car's display: carbon black, graphite panels, thin
    lines, thin large type. One orange surface; a project's own colour only in a bar, a dot or a line drawing. */
-@font-face { font-family: "PW Titillium"; font-weight: 200; font-display: swap; src: url("/fonts/titillium-200.woff2") format("woff2"); }
-@font-face { font-family: "PW Titillium"; font-weight: 300; font-display: swap; src: url("/fonts/titillium-300.woff2") format("woff2"); }
-@font-face { font-family: "PW Titillium"; font-weight: 400; font-display: swap; src: url("/fonts/titillium-400.woff2") format("woff2"); }
+@font-face { font-family: "PW Titillium"; font-weight: 200; font-display: swap; src: url("../../fonts/titillium-200.woff2") format("woff2"); }
+@font-face { font-family: "PW Titillium"; font-weight: 300; font-display: swap; src: url("../../fonts/titillium-300.woff2") format("woff2"); }
+@font-face { font-family: "PW Titillium"; font-weight: 400; font-display: swap; src: url("../../fonts/titillium-400.woff2") format("woff2"); }
 
 .f1-start,
 .f1-list,
