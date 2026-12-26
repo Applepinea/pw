@@ -803,7 +803,7 @@ bits.append(on_barrel('led_power', led, 54.9, 78, 0.5, 2.9))
 # --- base: the lower screen's block --------------------------------------------------------------------
 # After photographs: one block that rises from the deck in a hollow curve, a thin rim, a matt frame a step lower,
 # a black border and the screen nearly level with it. The source has a plain box with the screen sunk in.
-DECK, BLOCK, FRAME, LCD = 1.63, 3.4, 2.85, 2.5
+DECK, BLOCK, FRAME, LCD = 1.63, 2.75, 2.35, 2.05
 bm = bmesh.new()
 bm.from_mesh(base.data)
 old_box = [f for f in bm.faces if max(v.co.z for v in f.verts) > 1.7e-3
@@ -817,16 +817,17 @@ E2 = 0.9                                        # black border
 step = (lx0 - E2 - 3.0, lx1 + E2 + 3.0, lz0 - E2 - 2.8, lz1 + E2 + 2.7)
 block = (step[0] - 1.25, step[1] + 1.25, -28.75, step[3] + 1.4)
 corner = [q for q in frame_line(*block, 2.2, 8) if q[1] > 0]
-sides = np.linspace(block[2], block[3] - 2.2, 14)[:-1]
+sides = np.linspace(block[2], block[3] - 2.2, 4)[:-1]
 under = np.linspace(-30.4, block[2], 6)[:-1]            # goes on below the barrel, following it, so no end shows
 line = [(block[1], z, 1, 0) for z in (*under, *sides)] + corner + [(block[0], z, -1, 0) for z in (*sides[::-1], *under[::-1])]
-SOFT = 0.6                                              # the curve starts this far inside the block's edge
-
-
-def reach_out(z, nx, nz):
-    """Width of the curve: wide in front, narrow beside the buttons, and flaring out towards the hinge."""
-    t = min(max((-10 - z) / 14, 0), 1)
-    return (2.25 + 2.6 * t * t * (3 - 2 * t)) * nx * nx + 2.3 * nz * nz
+# Matt, without the clear coat: that mirrors the room as bright lines along the curve while the lid opens.
+matte = mat.copy()
+matte.name = 'matte'
+coat = next(n for n in matte.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Coat Weight']
+for link in list(coat.links):
+    matte.node_tree.links.remove(link)
+coat.default_value = 0
+SOFT = 0.8                                              # the curve starts this far inside the block's edge
 
 
 def below_barrel(y, z):
@@ -844,31 +845,31 @@ for u in np.linspace(0, 1, 15):
     dh = (slope_at(max(u - 0.01, 0)) - slope_at(min(u + 0.01, 1))) / (min(u + 0.01, 1) - max(u - 0.01, 0))
     row = []
     for x, z, nx, nz in line:
-        w_ = reach_out(z, nx, nz) + SOFT
+        w_ = 2.3 + SOFT                                 # as wide as the buttons on the right leave room for
         d, side = u * w_ - SOFT, dh * (BLOCK - DECK) / w_
         zz = z + nz * d
         row.append(((x + nx * d, below_barrel(DECK + 0.015 + (BLOCK - DECK - 0.015) * slope_at(u), zz), zz), (nx * side, 1, nz * side)))
     rows.append(row)
 up = lambda b_, r, hole=False: rect(b_[0], b_[1], -b_[3], -b_[2], r, hole)  # noqa: E731  for plates turned up
 grown = lambda d: (lx0 - d, lx1 + d, lz0 - d, lz1 + d)  # noqa: E731
-matte = mat.copy()
-matte.name = 'matte'
-coat = next(n for n in matte.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Coat Weight']
-for link in list(coat.links):
-    matte.node_tree.links.remove(link)
-coat.default_value = 0
 inner_line = [(x - nx * SOFT, z - nz * SOFT) for x, z, nx, nz in line if z >= block[2] - 1e-6]
 tuck = [[((x, below_barrel(BLOCK, z), z), (0, 1, 0)) for x in (block[0] + SOFT, block[1] - SOFT)] for z in (*under, block[2])]
 hole_line = frame_line(step[0] - 0.12, step[1] + 0.12, step[2] - 0.12, step[3] + 0.12, 1.3)
 lip = [[((x - nx * d, y, z - nz * d), (-nx * side, up_, -nz * side)) for x, z, nx, nz in hole_line]
        for d, y, side, up_ in ((-0.1, BLOCK, 0, 1), (0.03, BLOCK - 0.06, 0.7, 0.7), (0.08, BLOCK - 0.18, 1, 0), (0.12, FRAME - 0.05, 1, 0))]
-bits += [deck_uv(sheet('block', mat, rows)),
-         deck_uv(flat('rim', mat, inner_line, BLOCK, True, [[(x + nx * 0.1, z + nz * 0.1) for x, z, nx, nz in hole_line]])),
-         deck_uv(sheet('tuck', mat, tuck)),
-         sheet('step', mat, lip, close=True),
-         turned(plate('frame', matte, [up(step, 1.18), up(grown(E2), 0.6, True)], -FRAME * 1e-3, -(LCD - 0.1) * 1e-3, 0.12e-3, 2), 'up'),
+bits += [deck_uv(sheet('block', matte, rows)),
+         deck_uv(flat('rim', matte, inner_line, BLOCK, True, [[(x + nx * 0.1, z + nz * 0.1) for x, z, nx, nz in hole_line]])),
+         deck_uv(sheet('tuck', matte, tuck)),
+         sheet('step', matte, lip, close=True),
+         turned(plate('frame', matte, [up((step[0] - 0.35, step[1] + 0.35, step[2] - 0.35, step[3] + 0.35), 1.5), up(grown(E2), 0.6, True)], -FRAME * 1e-3, -(LCD - 0.1) * 1e-3, 0.12e-3, 2), 'up'),
          flat('border', black, [(x, z) for x, z, _, _ in frame_line(*grown(E2 + 0.1), 0.6)], LCD - 0.05, True)]
 bottom.location.z += LCD * 1e-3 - bounds(bottom)[0].z
+# The caps' inner faces, seen as a wedge under the barrel: baked black on the left, light on the right.
+for p in base.data.polygons:
+    c = p.center / 1e-3
+    if abs(p.normal.x) > 0.9 and 47.5 < abs(c.x) < 50 and -c.y < -20 and c.z > 1:
+        for li in p.loop_indices:
+            base.data.uv_layers[0].data[li].uv = uv
 base = join([base, *bits], 'base')
 
 # D-pad: four thin grooves.
