@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { preview } from 'vite';
+import { config } from '../src/config.js';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
@@ -87,10 +88,12 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
       found.forEach((f) => note(`${where}: ${f}`));
     };
     const scroll = async (part) => {
-      await page.evaluate((k) => {
+      await page.evaluate(([k, vh]) => {
+        // The way in, and then for some devices a stretch where the screen stands still (holdVh)
+        const way = (innerHeight * vh) / 100;
         const end = document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight;
-        scrollTo(0, k === 'end' ? document.documentElement.scrollHeight : k > 1 ? end + innerHeight * (k - 1) : end * k);
-      }, part);
+        scrollTo(0, k === 'end' ? document.documentElement.scrollHeight : k > 1 ? end + innerHeight * (k - 1) : k < 1 ? way * k : end);
+      }, [part, config.enterScrollVh]);
       await page.waitForTimeout(1300);
     };
     for (const id of devices) {

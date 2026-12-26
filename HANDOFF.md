@@ -79,6 +79,12 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · C6.7 NDSL 页
+- 在 P5R 剪报风格里加了斯普拉遁：墨迹、滴墨、网点、荧光黄、胶带（`src/devices/ndsl-ink.js` 生成，颜色仍只在 `COLOR`）
+- 粘成一坨的原因是系统字体没有这么粗的中文，浏览器硬加粗。现在自带粗体字 `public/fonts/cut-*.woff2`。**改了收藏清单或本页文字后要跑 `node tools/pipeline/ndsl-font.mjs`**，没跑的新字会用系统字体
+- 进出、换分类、拿起和放回都有动画，都比以前长；往回滚时菜单先退场，镜头再动（`holdVh: 60`）。换标题时各部件分层动，大画布只重画两次
+- `ctx.place(true)` 是新的（PLAN 5.8）
+
 ### 2026-12-26 · Claude · C6.7 公共部分、iPod、哈苏
 - 流畅度：内容页往下滚时，以前每一帧都在重画被盖住的全屏画布，现在画面没变就不画（`src/core/scroll.js`、`src/ui/screenlayer.js`）
 - 新增停留段 `holdVh` 和事件 `enter:hold`，给 F1、NDSL 的进出动效用（PLAN 5.8，本条起 5.1、4.3 也改了）
@@ -124,11 +130,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 用户反馈第一次左右划动很卡。量到的原因：刚进场时另外三台还没加载和预热。现在加载画面盖到四台都备好为止（`core/app.js` 的 `start`），模型和解码器在脚本下载时就提前开始取（`vite.config.js` 的 `fetch-early`）
 - 手机尺寸、CPU 降速 4 倍、30 Mbps：头两次划动丢的时间 240 / 510 ms → 30 / 0 ms；进场等待 2.3 → 3.9 秒。网慢时最多等 15 秒就先进场
 - 改了 `PLAN.md` 5.3、5.4；测试拆成几部分并行跑：`node tools/test/all.mjs`
-
-### 2026-12-26 · Claude · C6.2 顶栏去掉，换成 logo 和引导
-- 用户的大纲：顶部中央放 CSA logo，点击小球旋转并回到最上方；加载画面用橙色的 A；顶栏完全去掉；所有设置放进 iPod
-- 新文件：`ui/logo.js`、`ui/logo-art.js`（由 `tools/brand/logo.mjs` 从原图重新拟合，143 KB 变 3.8 KB）、`ui/guide.js`（圆点、箭头、下划线；第一次来时下一台设备会探头）、`ui/page.js`（内容页按需加载）、`core/settings.js`、`core/glide.js`。删掉 `ui/nav.js`；`credits.js` 移到 `content/ipod/`
-- 引导做过一次就不再出现，记在 localStorage 的 `pw.guide`；要重看就清掉它
-- iPod 背光：开是黑白屏，关是绿屏；屏幕的 `bg` 现在可以是函数，内容页底色自动跟着变，不用再手动对齐
-- 改了 `PLAN.md` 第 3 节文件结构、5.1、5.3，新增 5.8 内容页接口，任务表 P5
-- e2e 四组通过，JS gzip 242 KB（预算 250）；真机没测
