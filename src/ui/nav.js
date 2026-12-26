@@ -130,14 +130,11 @@ export function createNav({ el, bus, config, i18n, credits, onSelect } = {}) {
   }
 
   function updateMuteButton() {
+    const visible = muted ? label('nav.muted', 'Muted') : label('nav.sound', 'Sound');
+    const action = muted ? label('nav.unmute', 'Unmute audio') : label('nav.mute', 'Mute audio');
     muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-    muteBtn.textContent = muted
-      ? label('nav.muted', 'Muted')
-      : label('nav.sound', 'Sound');
-    muteBtn.setAttribute(
-      'aria-label',
-      muted ? label('nav.unmute', 'Unmute audio') : label('nav.mute', 'Mute audio')
-    );
+    muteBtn.textContent = visible;
+    muteBtn.setAttribute('aria-label', `${visible} — ${action}`);
   }
 
   function updateLabels() {
@@ -147,8 +144,14 @@ export function createNav({ el, bus, config, i18n, credits, onSelect } = {}) {
     }
     updateMuteButton();
     langBtn.textContent = '中 / EN';
-    langBtn.setAttribute('aria-label', label('nav.langLabel', 'Switch language'));
+    langBtn.setAttribute('aria-label', `中 / EN — ${label('nav.langLabel', 'Switch language')}`);
     creditsBtn.textContent = label('nav.credits', 'Credits');
+    const hintEl = document.getElementById('scroll-hint');
+    if (hintEl) hintEl.textContent = label('nav.scrollHint', '');
+    const sceneEl = document.getElementById('scene');
+    if (sceneEl) sceneEl.setAttribute('aria-label', label('scene.label', 'Interactive 3D device showcase'));
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.setAttribute('content', label('site.description', ''));
   }
 
   updateLabels();
@@ -164,6 +167,10 @@ export function createNav({ el, bus, config, i18n, credits, onSelect } = {}) {
     }),
     bus.on('lang:change', () => {
       updateLabels();
+    }),
+    bus.on('enter:progress', ({ p } = {}) => {
+      const hintEl = document.getElementById('scroll-hint');
+      if (hintEl) hintEl.classList.toggle('is-hidden', (p ?? 0) > 0.03);
     }),
   ];
 

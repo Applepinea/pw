@@ -79,7 +79,8 @@ export function createCredits({ config, i18n, bus } = {}) {
       const meta = document.createElement('p');
       meta.className = 'credits-item-meta';
       const authorLabel = label('credits.author', 'Author');
-      meta.textContent = `${authorLabel}: ${credit.author || 'TBD'}`;
+      const authorName = !credit.author || credit.author === 'Unknown' ? label('credits.unknown', 'Unknown') : credit.author;
+      meta.textContent = `${authorLabel}: ${authorName}`;
 
       if (credit.url) {
         const sep = document.createTextNode(' · ');

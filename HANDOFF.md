@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-P3 另外三台（U3.1 用户已确认）
+P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 
 线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
@@ -46,9 +46,9 @@ P3 另外三台（U3.1 用户已确认）
 | G4.6 | transitions/hasselblad | Gemini | 完成 | 已由 `ui/screenlayer.js` 取代 |
 | C4.3 | 哈苏接入与实测 | Claude | 完成 | |
 | C5.1 | 全站截图 | Claude | 完成 | `review/2026-12-26/`，`node tools/review.mjs` 可重拍 |
-| G5.1 | 看截图改问题 | Gemini | 待办 | |
-| G5.2 | 无障碍 | Gemini | 待办 | |
-| G5.3 | SEO 文案 | Gemini | 待办 | |
+| G5.1 | 看截图改问题 | Gemini | 完成 | 滚动提示/导航底色/留白/署名 |
+| G5.2 | 无障碍 | Gemini | 完成 | Label-in-Name + canvas aria-label |
+| G5.3 | SEO 文案 | Gemini | 完成 | meta description + OG + theme-color |
 | C5.2 | 全站性能复测 | Claude | 完成 | 预算全部达标；iPhone 只有用户的体感确认 |
 | U6.1 | 定内容和内容页风格 | 用户 | 待办 | |
 | G6.1 | 内容页 | Gemini | 待办 | |
@@ -58,7 +58,6 @@ P3 另外三台（U3.1 用户已确认）
 ## 等待中
 
 - 用户：补充四台设备的内容需求（U6.1）；需要域名的话自己购买（U6.2）。
-- Gemini：G5.1、G5.2、G5.3 都可以开始。
 
 ## 待议
 
@@ -73,6 +72,14 @@ P3 另外三台（U3.1 用户已确认）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Gemini · G5.1–G5.3 完成（看截图修复、无障碍、SEO）
+- 改了（零新增依赖，未动 `main.js` 和渲染逻辑）：
+  - G5.1：`index.html` 与 `src/ui/nav.js` 接入首页 `#scroll-hint`（使用 `nav.scrollHint`，`p > 0.03` 自动淡出）；`src/styles/base.css` 提高 `#nav` 背景不透明度（浅 `0.92` / 深 `0.90`）并略微提亮深色 `--fg-muted`（`#b8b8c0`），电脑端 `#content` 顶部留白增至 `92px`；`src/config.js` 删除 NDSL/F1 多余的 `noteKey`；`src/ui/credits.js` 将 `Unknown` 按语言显示为“未知 / Unknown”。
+  - G5.2：`src/ui/nav.js` 修复音效和语言按钮的 `aria-label` 以包含可见文字（Label in Name）；`index.html` 的 `canvas#scene` 加 `role="img"` 与双语 `aria-label`。
+  - G5.3：`index.html` 补充 `<meta name="description">`、Open Graph 标签、`theme-color` 与完整 `<title>`；`src/i18n/{zh,en}.js` 同步新增 `site.description`、`scene.label`、`credits.unknown` 并删去 3 个废弃署名键（55/55 键对齐）。
+- 对方要做：可重跑 `node tools/review.mjs` 与 Lighthouse 复查 F1 导航对比度、iPod 内容页顶部留白、滚动提示和 SEO 满分（100）。
+- 注意：未在浏览器验证；全部 JS 已过 `node --check`，单文件均 ≤ 15 KB。
 
 ### 2026-12-26 · Claude · C5.2 全站性能复测（线上版本）
 - 首屏 1.3 MB（预算 5），JS gzip 约 237 KB（预算 250，**只剩约 13 KB，新功能注意体积**）；四台模型的面数、体积、draw call 都在预算内，F1 38 次最接近上限 40
@@ -119,14 +126,3 @@ P3 另外三台（U3.1 用户已确认）
 - 改了 `src/`（用户点名）：`core/pace.js` 只在持续变慢时才降，降了没用就恢复；`core/renderer.js` 尺寸没变不重建画布；`main.js` 地址栏伸缩不再打断左右切换；`ui/fps.js` 加“画布重建”次数
 - 实测：e2e 四组通过（新增地址栏检查）；软件渲染的慢显卡仍能从 17 帧升到 37 帧；真机要等用户再录一次
 - 改了 `PLAN.md` 5.4
-
-### 2026-12-26 · Claude · 用户要求：F1 和哈苏的拨轮拨杆照实物操作，加帧率面板
-- 模型：两台重拆（节点见 `PLAN.md` 4.2）。F1 换挡从最上层改到中层拨片，之前接错了
-- 改了 `src/`（用户点名）：新增 `devices/motion.js`、`core/grab.js`、`ui/fps.js`，删 `devices/turn.js`；改 `core/picker.js`、`core/renderer.js`、`devices/f1.js`、`devices/hasselblad.js`、`audio/click.js`、`main.js`、`config.js`、`styles/base.css`（长按不选字）
-- F1：旋钮、拨轮一格一格转；拨杆上下拨、松手回中；拨片按住拉起；离合按住后手指上移可慢慢松
-- 哈苏：过片摇把转满一圈锁住，按快门才能再转；片匣摇把最多 10 圈；快门环、光圈环按刻度卡位，联动钮按下后一起转；对焦环无卡位、两端限位；T/O 拨杆在 T 时快门不弹起
-- 帧率：地址加 `?fps`，平时不加载
-- 实测：e2e 四组通过（加了真实鼠标和触摸操作的检查）；手机尺寸拖环时页面不滚、横划照样切换；没有在真机上看过
-- 改了 `PLAN.md`：3、4.2、5.3、5.4 的相关行
-- 截图：`review/2026-12-26/` 的 `f1-controls-1440-light.jpg`、`hasselblad-controls-1440-light.jpg`、`fps-panel-390-light.jpg`
-- Gemini：新加会转的零件照 `devices/f1.js` 里 `createMotion` 的写法；没有要你马上做的

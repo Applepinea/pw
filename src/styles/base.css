@@ -9,7 +9,7 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --bg: #f2f2f0;
-  --surface: rgba(255, 255, 255, 0.78);
+  --surface: rgba(255, 255, 255, 0.92);
   --surface-solid: #ffffff;
   --surface-border: rgba(20, 20, 24, 0.12);
   --fg: #18181b;
@@ -37,11 +37,11 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #121214;
-    --surface: rgba(24, 24, 28, 0.78);
+    --surface: rgba(24, 24, 28, 0.90);
     --surface-solid: #1c1c20;
     --surface-border: rgba(255, 255, 255, 0.14);
     --fg: #f4f4f5;
-    --fg-muted: #a1a1aa;
+    --fg-muted: #b8b8c0;
     --accent: #f4f4f5;
     --accent-fg: #121214;
     --link: #7db4e6;
@@ -52,11 +52,11 @@
 
 :root[data-theme="dark"] {
   --bg: #121214;
-  --surface: rgba(24, 24, 28, 0.78);
+  --surface: rgba(24, 24, 28, 0.90);
   --surface-solid: #1c1c20;
   --surface-border: rgba(255, 255, 255, 0.14);
   --fg: #f4f4f5;
-  --fg-muted: #a1a1aa;
+  --fg-muted: #b8b8c0;
   --accent: #f4f4f5;
   --accent-fg: #121214;
   --link: #7db4e6;
@@ -66,7 +66,7 @@
 
 :root[data-theme="light"] {
   --bg: #f2f2f0;
-  --surface: rgba(255, 255, 255, 0.78);
+  --surface: rgba(255, 255, 255, 0.92);
   --surface-solid: #ffffff;
   --surface-border: rgba(20, 20, 24, 0.12);
   --fg: #18181b;
@@ -316,7 +316,7 @@ button:focus-visible {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: calc(76px + var(--safe-top))
+  padding: calc(92px + var(--safe-top))
     calc(20px + var(--safe-right))
     calc(64px + var(--safe-bottom))
     calc(20px + var(--safe-left));
@@ -449,7 +449,38 @@ button:focus-visible {
   color: var(--fg-muted);
 }
 
+
+/* Home scroll hint (hidden once scrolling into the device) */
+.scroll-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 26;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.92;
+  transition: opacity var(--dur-mid) var(--ease);
+}
+
+.scroll-hint.is-hidden {
+  opacity: 0;
+}
+
 @media (max-width: 520px) {
+  .scroll-hint {
+    bottom: calc(64px + var(--safe-bottom));
+    font-size: 11px;
+  }
+
   #nav {
     top: auto;
     bottom: calc(12px + var(--safe-bottom));

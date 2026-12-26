@@ -64,7 +64,6 @@ export const config = {
         author: 'Christopher Turner',
         license: 'CC BY 4.0',
         url: 'https://sketchfab.com/3d-models/nintendo-ds-lite-pokemon-white-2-5f886c3f522c486cb4566dd0ffefb930',
-        noteKey: 'credits.ndslNote',
       },
     },
     f1: {
@@ -76,7 +75,6 @@ export const config = {
         author: 'dhimasdc9',
         license: 'CC BY 4.0',
         url: 'https://sketchfab.com/3d-models/mclaren-formula-1-steering-wheel-4dc0ce4effbe43d0a027aa072b437818',
-        noteKey: 'credits.f1Note',
       },
     },
     hasselblad: {

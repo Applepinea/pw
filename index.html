@@ -4,14 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>PW</title>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121214" />
+    <meta name="description" content="以四台交互式 3D 设备（iPod Classic、Nintendo DS Lite、McLaren F1 方向盘、哈苏 500C/M）为入口的个人空间，支持点击转盘、翻盖、拨片、快门操作与双语浏览。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="个人空间 · 4 台设备" />
+    <meta property="og:description" content="以四台交互式 3D 设备（iPod Classic、Nintendo DS Lite、McLaren F1 方向盘、哈苏 500C/M）为入口的个人空间。" />
+    <title>个人空间 · 4 台设备</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/content.css" />
   </head>
   <body>
-    <canvas id="scene"></canvas>
-    <nav id="nav" aria-label="Primary"></nav>
+    <canvas id="scene" role="img" aria-label="交互式 3D 设备展示"></canvas>
+    <nav id="nav" aria-label="主导航"></nav>
+    <p id="scroll-hint" class="scroll-hint" aria-live="polite"></p>
     <div id="loading" role="status" aria-live="polite" hidden></div>
     <div id="spacer" aria-hidden="true"></div>
     <main id="content"></main>
