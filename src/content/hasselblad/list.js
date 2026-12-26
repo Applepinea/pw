@@ -1,4 +1,4 @@
-import { captionHtml, escape, pictureHtml, standIn } from './picture.js';
+import { captionHtml, escape, fetchPicture, pictureHtml, standIn } from './picture.js';
 
 /**
  * The photos in rows: a wide one alone, or two of different size and height, now this way round and now that. On
@@ -6,6 +6,7 @@ import { captionHtml, escape, pictureHtml, standIn } from './picture.js';
  * move against each other, which phones do without redrawing anything.
  */
 const WIDE = 1.25; // width by height from which a photo gets a row of its own now and then
+const AHEAD = '100% 0px'; // a photo is downloaded once it is less than a window away; browsers by themselves take up to three
 const WAIT_MS = 500; // a photo that takes longer to load is uncovered with its stand-in
 
 /** @param {import('./picture.js').Photo[]} photos */
@@ -53,6 +54,15 @@ export function watch(root, total, first) {
   const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   const reveal = (el) => el.classList.add('is-in');
 
+  const near = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      fetchPicture(target);
+    }
+  }, { rootMargin: AHEAD });
+  for (const el of root.querySelectorAll('.hb-item')) near.observe(el);
+
   const coming = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
@@ -62,6 +72,7 @@ export function watch(root, total, first) {
         reveal(target);
         continue;
       }
+      fetchPicture(target);
       const loaded = img.decode().then(() => img.classList.add('is-loaded'), () => {});
       Promise.race([loaded, wait(WAIT_MS)]).then(() => reveal(target));
     }
@@ -79,6 +90,7 @@ export function watch(root, total, first) {
   if (strip) for (const el of root.querySelectorAll('.hb-photos .hb-shot')) passing.observe(el);
 
   return () => {
+    near.disconnect();
     coming.disconnect();
     passing.disconnect();
   };

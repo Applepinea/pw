@@ -654,9 +654,43 @@ async function run(name) {
           const [x, y] = await Promise.all([a, b].map((i) => sharp(i).blur(1.5).raw().toBuffer()));
           let [sum, max] = [0, 0];
           for (let k = 0; k < x.length; k++) { const d = Math.abs(x[k] - y[k]); sum += d; if (d > 60) max++; }
-          // The Hasselblad's vignette fades out here.
-          check(sum / x.length < (id === 'hasselblad' ? 30 : 2.5) && max / x.length < 0.004,
-            `${id} no jump where it takes over (mean ${(sum / x.length).toFixed(2)}, ${(100 * max / x.length).toFixed(2)}% differ)`);
+          const said = `mean ${(sum / x.length).toFixed(2)}, ${(100 * max / x.length).toFixed(2)}% differ`;
+          if (id !== 'hasselblad') check(sum / x.length < 2.5 && max / x.length < 0.004, `${id} no jump where it takes over (${said})`);
+          else {
+            // Its vignette fades out here, which says little on a dark photo and much on a bright one. So look for the shift
+            // at which the two pictures match best, in each quarter of the glass, without their broad light and shade.
+            const box = await page.evaluate(() => {
+              const { screenLayer, app } = window.__pw;
+              const p = screenLayer.place(app.getCurrent().instance.screen);
+              return { left: Math.round(p.left), top: Math.round(p.top), side: Math.floor(p.w * p.k) };
+            });
+            const half = Math.floor(box.side / 2);
+            const shift = async (i, dx = 0) => {
+              const quarter = { left: box.left + (i % 2) * half, top: box.top + (i >> 1) * half, width: half, height: half };
+              const [p, q] = await Promise.all([a, b].map(async (shot, n) => {
+                const cut = await sharp(shot).extract({ ...quarter, left: quarter.left + (n ? dx : 0) }).greyscale().raw().toBuffer();
+                const raw = { raw: { width: half, height: half, channels: 1 } };
+                const broad = await sharp(cut, raw).blur(10).greyscale().raw().toBuffer();
+                return Float32Array.from(cut, (v, k) => v - broad[k]);
+              }));
+              let best = { like: -1 };
+              for (let v = -4; v <= 4; v++) for (let u = -4; u <= 4; u++) {
+                let [pq, pp, qq] = [0, 0, 0];
+                for (let r = 4; r < half - 4; r++) for (let c = 4; c < half - 4; c++) {
+                  const [m, n] = [p[r * half + c], q[(r + v) * half + c + u]];
+                  pq += m * n; pp += m * m; qq += n * n;
+                }
+                const like = pq / Math.sqrt(pp * qq || 1);
+                if (like > best.like) best = { u, v, like };
+              }
+              return best;
+            };
+            const found = await Promise.all([0, 1, 2, 3].map((i) => shift(i)));
+            const moved = await shift(0, 3);
+            check(sum / x.length < 30 && found.every((m) => m.u === 0 && m.v === 0 && m.like > 0.8),
+              `${id} no jump where it takes over (${found.map((m) => `${m.u} ${m.v} px, ${m.like.toFixed(3)} alike`).join('; ')}; ${said})`);
+            check(moved.u === -3 && moved.v === 0, `${id} and a shift would be noticed (3 px: ${-moved.u} ${moved.v})`);
+          }
         }
         // Half a screen past the end: one background from the device's screen down into the text
         await scrollP(1);

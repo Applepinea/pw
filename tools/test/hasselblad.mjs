@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
+import { samples } from '../../src/content/hasselblad/samples.js';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
@@ -90,7 +91,21 @@ async function makePhotos() {
   const nothing = spawnSync(process.execPath, ['tools/content/photos.mjs', '--src', `${DIR}/none`, '--out', OUT, '--json', DATA], { encoding: 'utf8' });
   check(nothing.status === 1 && read().photos.length === 4, 'without the folder nothing is touched');
   execFileSync(process.execPath, ['tools/content/photos.mjs', '--src', SRC, '--out', `${DIR}/empty`, '--json', `${DIR}/empty.json`, '--empty']);
-  check(readFileSync(`${DIR}/empty.json`, 'utf8') === readFileSync('src/content/hasselblad/photos.json', 'utf8') || !JSON.parse(readFileSync('src/content/hasselblad/photos.json', 'utf8')).sample, 'the stand-ins in the repository are the ones the script writes');
+  const stand = JSON.parse(readFileSync(`${DIR}/empty.json`, 'utf8'));
+  check(stand.sample && stand.photos.length === 9 && stand.photos.every((p) => p.src), 'without photos the stand-ins are written');
+
+  // The photos that are on the site
+  const own = JSON.parse(readFileSync('src/content/hasselblad/photos.json', 'utf8'));
+  if (own.sample) return;
+  const ownFiles = own.photos.flatMap((p) => p.widths.flatMap((w) => ['avif', 'webp'].map((f) => `${p.id}-${w}.${f}`)));
+  const there = existsSync('public/photos') ? readdirSync('public/photos') : [];
+  check(ownFiles.length > 0 && ownFiles.every((f) => there.includes(f)) && there.every((f) => ownFiles.includes(f)), `the site's ${own.photos.length} photos have all their files, and there are no others (${there.length})`);
+  const telling = [];
+  for (const f of there) {
+    const m = await sharp(`public/photos/${f}`).metadata();
+    if (m.exif || m.xmp || m.iptc || m.icc || m.orientation) telling.push(f);
+  }
+  check(!telling.length && own.photos.every((p) => !p.place && !p.camera && (!p.date || /^\d{4}$/.test(p.date))), `they carry no metadata, no place, and no date beyond the year (${telling})`);
 }
 
 // ---- The page
@@ -110,7 +125,7 @@ const plugin = {
   transform(code, id) {
     if (id.endsWith('/src/main.js')) return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, carousel, screenLayer, settings, page, glide, THREE: await import('three') };`;
     if (id.endsWith('/src/config.js')) return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');`;
-    if (id.endsWith('/hasselblad/photos.json')) return `export default window.__photos ?? ${readFileSync('src/content/hasselblad/photos.json', 'utf8')};`;
+    if (id.endsWith('/hasselblad/photos.json')) return `export default window.__photos ?? ${JSON.stringify({ sample: true, series: [], photos: samples() })};`;
     return undefined;
   },
 };
@@ -235,6 +250,9 @@ async function visit(browser, base, form, photos) {
     check(at.seen && !at.away && place.mirrored && off.every((v) => Math.abs(v) < 1), `it lies in the engraved frame, mirrored (${off.map((v) => v.toFixed(2))} px off)`);
     await shot('1-glass');
     if (photos) {
+      const far = await page.evaluate(() => [...document.querySelectorAll('.hb-item')].map((el) => ({
+        away: (el.getBoundingClientRect().top - innerHeight) / innerHeight, asked: !!el.querySelector('img').currentSrc })));
+      check(far.some((f) => f.away > 1.05) && far.every((f) => (f.away > 1.05 ? !f.asked : f.away > 0.95 || f.asked)), `photos are downloaded once they are less than a window away (${far.map((f) => `${f.away.toFixed(1)}${f.asked ? ' here' : ''}`)})`);
       check((await onGlass()).every((c) => near(c, '#d8d7d1')), 'and has left the camera\'s glass');
       const a = await page.screenshot({ scale: 'css' });
       await page.evaluate(async () => {

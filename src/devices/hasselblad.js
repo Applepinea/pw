@@ -1,6 +1,6 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
 import { createHood } from './hasselblad-hood.js';
-import { drawGlassPhoto, edgeText, FRAME_INSET, inkOf } from './hasselblad-glass.js';
+import { drawGlassPhoto, edgeText, figure, FRAME_INSET, inkOf } from './hasselblad-glass.js';
 import { createMotion } from './motion.js';
 
 /**
@@ -92,17 +92,17 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.font = `600 13px ${font}`;
   ctx2d.textBaseline = 'middle';
   ctx2d.textAlign = 'left';
-  ctx2d.fillText('6×6  80mm', inset + 10, inset + 16);
+  figure(ctx2d, state, '6×6  80mm', inset + 10, inset + 16);
   ctx2d.textAlign = 'right';
-  ctx2d.fillText(state.distance, s - inset - 10, inset + 16);
+  figure(ctx2d, state, state.distance, s - inset - 10, inset + 16);
   ctx2d.fillStyle = ink('24, 24, 22', 0.78, 2);
   edgeText(ctx2d, state, 2);
   ctx2d.textAlign = 'left';
-  ctx2d.fillText(`${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
+  figure(ctx2d, state, `${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
 
   ctx2d.textAlign = 'center';
   ctx2d.font = `600 14px ${font}`;
-  ctx2d.fillText(`${SPEEDS[state.speed][0]}  f/${APERTURES[state.aperture][0]}`, s / 2, s - inset - 16);
+  figure(ctx2d, state, `${SPEEDS[state.speed][0]}  f/${APERTURES[state.aperture][0]}`, s / 2, s - inset - 16);
   edgeText(ctx2d, state, -1);
 }
 

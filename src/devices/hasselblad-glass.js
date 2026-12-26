@@ -20,8 +20,13 @@ export function drawGlassPhoto(g, { photo, open }, size) {
 
 /** The figures may cross light and dark parts of a photo: a soft edge in the opposite tone keeps them readable. */
 export function edgeText(g, { light }, at) {
-  g.shadowBlur = light.length && at >= 0 ? 6 : 0;
-  g.shadowColor = light[at] ? 'rgba(20, 20, 18, 0.7)' : 'rgba(246, 245, 240, 0.7)';
+  g.shadowBlur = light.length && at >= 0 ? 9 : 0;
+  g.shadowColor = light[at] ? 'rgb(20, 20, 18)' : 'rgb(246, 245, 240)';
+}
+
+/** One of them. Over a photo it is set three times, which makes the soft edge strong enough for a bright sky. */
+export function figure(g, { light }, text, x, y) {
+  for (let i = light.length ? 3 : 1; i > 0; i--) g.fillText(text, x, y);
 }
 
 /** The colour of the lines: dark as engraved, light over a dark photo. `at`: 0 top, 1 all over, 2 bottom. */

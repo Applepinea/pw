@@ -15,13 +15,13 @@ const OUT = opt('out', 'public/photos');
 const JSON_FILE = opt('json', 'src/content/hasselblad/photos.json');
 const empty = args.includes('--empty'); // take all photos down again
 
-const SETTINGS = 1; // count up after changing anything below, so that every picture is written again
+const SETTINGS = 2; // count up after changing anything below, so that every picture is written again
 const WIDTHS = [640, 1280, 2048];
 const MAX_HEIGHT = 2560;
 const LIMIT_KB = { 640: 120, 1280: 320, 2048: 700 }; // per file; the quality goes down until it fits
 const FORMATS = {
-  avif: { from: 60, to: 36, step: 6, make: (img, quality) => img.avif({ quality, effort: 4 }) },
-  webp: { from: 82, to: 50, step: 8, make: (img, quality) => img.webp({ quality, effort: 5 }) },
+  avif: { from: 50, to: 32, step: 6, make: (img, quality) => img.avif({ quality, effort: 4 }) },
+  webp: { from: 74, to: 50, step: 8, make: (img, quality) => img.webp({ quality, effort: 5 }) },
 };
 const PICTURE = /\.(jpe?g|png|webp|tiff?|hei[cf]|avif)$/i;
 const [LARGE_MB, FULL_MB] = [300, 700]; // GitHub Pages sites should stay under 1 GB, the models and all older versions included

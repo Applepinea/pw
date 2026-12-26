@@ -1,78 +1,201 @@
 {
- "sample": true,
  "series": [],
  "photos": [
   {
-   "id": "sample-1",
-   "width": 1600,
-   "height": 2000,
-   "color": "#6b6862",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='2000' viewBox='0 0 1600 2000'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='0.6'%3E%3Cstop offset='0.00' stop-color='%238f8b83'/%3E%3Cstop offset='0.50' stop-color='%236e6b65'/%3E%3Cstop offset='1.00' stop-color='%234b4946'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' x1='0' y1='0' x2='1' y2='0.2'%3E%3Cstop offset='0.00' stop-color='%234a4845'/%3E%3Cstop offset='1.00' stop-color='%232f2e2c'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%231e1e1d' stop-opacity='0.55'/%3E%3Cstop offset='1.00' stop-color='%231e1e1d' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23w)' d='M0 0H1600V2000H0z'/%3E%3Cpath fill='url(%23f)' d='M0 1560L1600 1430V2000H0z'/%3E%3Cpath fill='url(%23b)' d='M0 1560L1600 1430V1480L0 1612z'/%3E%3Cg fill='%23efe8d8' stroke='%23efe8d8' stroke-linejoin='round' opacity='0.8'%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='34' opacity='0.14'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='29' opacity='0.16'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='24' opacity='0.19'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='19' opacity='0.23'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='15' opacity='0.28'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='10' opacity='0.37'/%3E%3Cpath d='M520 470l250 -96v420l-250 96z' stroke-width='5' opacity='0.54'/%3E%3C/g%3E%3Cg fill='%23efe8d8' stroke='%23efe8d8' stroke-linejoin='round' opacity='0.8'%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='34' opacity='0.14'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='29' opacity='0.16'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='24' opacity='0.19'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='19' opacity='0.23'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='15' opacity='0.28'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='10' opacity='0.37'/%3E%3Cpath d='M806 360l250 -96v420l-250 96z' stroke-width='5' opacity='0.54'/%3E%3C/g%3E%3Cg fill='%23efe8d8' stroke='%23efe8d8' stroke-linejoin='round' opacity='0.8'%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='34' opacity='0.14'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='29' opacity='0.16'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='24' opacity='0.19'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='19' opacity='0.23'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='15' opacity='0.28'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='10' opacity='0.37'/%3E%3Cpath d='M520 930l250 -96v420l-250 96z' stroke-width='5' opacity='0.54'/%3E%3C/g%3E%3Cg fill='%23efe8d8' stroke='%23efe8d8' stroke-linejoin='round' opacity='0.8'%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='34' opacity='0.14'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='29' opacity='0.16'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='24' opacity='0.19'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='19' opacity='0.23'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='15' opacity='0.28'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='10' opacity='0.37'/%3E%3Cpath d='M806 820l250 -96v420l-250 96z' stroke-width='5' opacity='0.54'/%3E%3C/g%3E%3Cg fill='%23e9e1d0' stroke='%23e9e1d0' stroke-linejoin='round' opacity='0.5'%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='40' opacity='0.14'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='34' opacity='0.16'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='29' opacity='0.19'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='23' opacity='0.23'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='17' opacity='0.28'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='11' opacity='0.37'/%3E%3Cpath d='M700 1720l520 -44l210 190l-600 66z' stroke-width='6' opacity='0.54'/%3E%3C/g%3E%3Cpath fill='%23262523' d='M0 1546L1600 1416V1434L0 1566z' opacity='.7'/%3E%3C/svg%3E"
+   "id": "87c625fb",
+   "hash": "f87b34c7",
+   "width": 2576,
+   "height": 1368,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#f8f8f8",
+   "preview": "data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAAAQBACdASoYAA0APt1cpkyopSOiMAgBEBuJZQC7ACP/41dQ4rmSpH6pwAD+7iBpIE8Y9o3ccA5bLFgeDl4F7sSMNiXcmtNvkU2n7Zx+bcz87g19PMSyx7VpRs0AytgnL7paHs5gZghEt4XWR1Zg7m20eO/eF66/cVsKQg75V1AAAA==",
+   "title": {
+    "zh": "特大号祥云",
+    "en": "Lucky clouds, extra large"
+   },
+   "date": "2017"
   },
   {
-   "id": "sample-2",
-   "width": 2400,
-   "height": 1600,
-   "color": "#b9bbb5",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2400' height='1600' viewBox='0 0 2400 1600'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%239aa3a6'/%3E%3Cstop offset='0.50' stop-color='%23c3c5c0'/%3E%3Cstop offset='1.00' stop-color='%23e6e0d3'/%3E%3C/linearGradient%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23a3a7a4'/%3E%3Cstop offset='0.50' stop-color='%236d777b'/%3E%3Cstop offset='1.00' stop-color='%233c4549'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='0.65' cy='0.98' r='0.62'%3E%3Cstop offset='0.00' stop-color='%23fff8e6' stop-opacity='0.95'/%3E%3Cstop offset='0.40' stop-color='%23f6ead2' stop-opacity='0.4'/%3E%3Cstop offset='1.00' stop-color='%23f6ead2' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='q' cx='0.5' cy='0' r='0.5'%3E%3Cstop offset='0.00' stop-color='%23f7efdd' stop-opacity='0.8'/%3E%3Cstop offset='0.45' stop-color='%23e8dfcc' stop-opacity='0.24'/%3E%3Cstop offset='1.00' stop-color='%23e8dfcc' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0H2400V1002H0z'/%3E%3Cpath fill='url(%23g)' d='M0 0H2400V1002H0z'/%3E%3Cpath fill='url(%23m)' d='M0 1000H2400V1600H0z'/%3E%3Cpath fill='url(%23q)' d='M900 1000H2220V1600H900z'/%3E%3Cg stroke='%23f7efdd' stroke-linecap='round'%3E%3Cpath stroke-width='1.2' opacity='0.60' d='M1501 1008H1569'/%3E%3Cpath stroke-width='1.4' opacity='0.58' d='M1511 1008H1635'/%3E%3Cpath stroke-width='1.6' opacity='0.57' d='M1515 1010H1593'/%3E%3Cpath stroke-width='1.8' opacity='0.55' d='M1460 1012H1599'/%3E%3Cpath stroke-width='2.0' opacity='0.54' d='M1547 1015H1637'/%3E%3Cpath stroke-width='2.2' opacity='0.53' d='M1487 1020H1644'/%3E%3Cpath stroke-width='2.4' opacity='0.51' d='M1480 1025H1584'/%3E%3Cpath stroke-width='2.6' opacity='0.49' d='M1532 1031H1708'/%3E%3Cpath stroke-width='2.8' opacity='0.48' d='M1526 1037H1644'/%3E%3Cpath stroke-width='3.0' opacity='0.46' d='M1445 1045H1642'/%3E%3Cpath stroke-width='3.2' opacity='0.45' d='M1428 1054H1563'/%3E%3Cpath stroke-width='3.4' opacity='0.43' d='M1579 1064H1648'/%3E%3Cpath stroke-width='3.6' opacity='0.42' d='M1486 1074H1641'/%3E%3Cpath stroke-width='3.8' opacity='0.40' d='M1465 1086H1550'/%3E%3Cpath stroke-width='4.0' opacity='0.39' d='M1563 1098H1738'/%3E%3Cpath stroke-width='4.2' opacity='0.38' d='M1542 1112H1643'/%3E%3Cpath stroke-width='4.4' opacity='0.36' d='M1429 1126H1627'/%3E%3Cpath stroke-width='4.6' opacity='0.34' d='M1397 1141H1517'/%3E%3Cpath stroke-width='4.8' opacity='0.33' d='M1519 1157H1741'/%3E%3Cpath stroke-width='5.0' opacity='0.32' d='M1487 1174H1627'/%3E%3Cpath stroke-width='5.2' opacity='0.30' d='M1354 1192H1602'/%3E%3Cpath stroke-width='5.4' opacity='0.28' d='M1595 1211H1757'/%3E%3Cpath stroke-width='5.6' opacity='0.27' d='M1559 1231H1631'/%3E%3Cpath stroke-width='5.8' opacity='0.26' d='M1415 1251H1601'/%3E%3Cpath stroke-width='6.0' opacity='0.24' d='M1368 1273H1460'/%3E%3Cpath stroke-width='6.2' opacity='0.22' d='M1536 1296H1748'/%3E%3Cpath stroke-width='6.4' opacity='0.21' d='M1489 1319H1603'/%3E%3Cpath stroke-width='6.6' opacity='0.20' d='M1325 1343H1564'/%3E%3Cpath stroke-width='6.8' opacity='0.18' d='M1628 1369H1766'/%3E%3Cpath stroke-width='7.0' opacity='0.16' d='M1459 1395H1728'/%3E%3Cpath stroke-width='7.2' opacity='0.15' d='M1402 1422H1565'/%3E%3Cpath stroke-width='7.4' opacity='0.14' d='M1217 1450H1517'/%3E%3Cpath stroke-width='7.6' opacity='0.12' d='M1554 1479H1744'/%3E%3Cpath stroke-width='7.8' opacity='0.10' d='M1493 1509H1569'/%3E%3C/g%3E%3C/svg%3E"
+   "id": "673d94d4",
+   "hash": "a4be0bca",
+   "width": 640,
+   "height": 480,
+   "widths": [
+    640
+   ],
+   "color": "#181818",
+   "preview": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAQBQCdASoYABIAPt1kqE+opaOiKAqpEBuJQBdgAhsEBy5LY2dQ+UMrC2hzeijIYmkAAP7ZE+xpvyI/xNy+jyAEDCW0a4teaeFxG0u2xzX+pe8EugZbtZ0QGAVNmzgkLHMHhIf5Cp4DYjgzVanaSmb7Dua4w3s7xS8Kstz2PtCWA47AAAA=",
+   "title": {
+    "zh": "沧野画质",
+    "en": "Shot on a potato"
+   },
+   "date": "2019"
   },
   {
-   "id": "sample-3",
-   "width": 1600,
-   "height": 2000,
-   "color": "#8f8b82",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='2000' viewBox='0 0 1600 2000'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23d9d4c8'/%3E%3Cstop offset='0.50' stop-color='%23aaa69c'/%3E%3Cstop offset='1.00' stop-color='%2377746e'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0.00' stop-color='%2334332f'/%3E%3Cstop offset='0.50' stop-color='%2355534e'/%3E%3Cstop offset='1.00' stop-color='%237b7871'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0.00' stop-color='%231e1e1d' stop-opacity='0.6'/%3E%3Cstop offset='0.55' stop-color='%231e1e1d' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23w)' d='M0 0H1600V2000H0z'/%3E%3Cpath fill='%23e4dfd3' d='M0 1790H1600V1816H0z' opacity='0.62'/%3E%3Cpath fill='url(%23r)' d='M0 1816H1600V1940H0z' opacity='1.00'/%3E%3Cpath fill='%23e4dfd3' d='M176 1640H1600V1666H176z' opacity='0.67'/%3E%3Cpath fill='url(%23r)' d='M176 1666H1600V1790H176z' opacity='0.95'/%3E%3Cpath fill='%23e4dfd3' d='M352 1490H1600V1516H352z' opacity='0.71'/%3E%3Cpath fill='url(%23r)' d='M352 1516H1600V1640H352z' opacity='0.90'/%3E%3Cpath fill='%23e4dfd3' d='M528 1340H1600V1366H528z' opacity='0.76'/%3E%3Cpath fill='url(%23r)' d='M528 1366H1600V1490H528z' opacity='0.85'/%3E%3Cpath fill='%23e4dfd3' d='M704 1190H1600V1216H704z' opacity='0.80'/%3E%3Cpath fill='url(%23r)' d='M704 1216H1600V1340H704z' opacity='0.80'/%3E%3Cpath fill='%23e4dfd3' d='M880 1040H1600V1066H880z' opacity='0.84'/%3E%3Cpath fill='url(%23r)' d='M880 1066H1600V1190H880z' opacity='0.75'/%3E%3Cpath fill='%23e4dfd3' d='M1056 890H1600V916H1056z' opacity='0.89'/%3E%3Cpath fill='url(%23r)' d='M1056 916H1600V1040H1056z' opacity='0.70'/%3E%3Cpath fill='%23e4dfd3' d='M1232 740H1600V766H1232z' opacity='0.94'/%3E%3Cpath fill='url(%23r)' d='M1232 766H1600V890H1232z' opacity='0.65'/%3E%3Cpath fill='%23e4dfd3' d='M1408 590H1600V616H1408z' opacity='0.98'/%3E%3Cpath fill='url(%23r)' d='M1408 616H1600V740H1408z' opacity='0.60'/%3E%3Cpath fill='%2334332f' d='M0 1940H1600V2000H0z'/%3E%3Cpath fill='url(%23d)' d='M0 0H1600V2000H0z'/%3E%3C/svg%3E"
+   "id": "8525d821",
+   "hash": "0a2cf11b",
+   "width": 2576,
+   "height": 1932,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#9898a8",
+   "preview": "data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAAAwBQCdASoYABIAPt1irE6opaSiKAqpEBuJZwDNxlfoPkdlZ3ZSXhQYXNTAnLpAfCwewAD9y/g1ZAcHd0FXrLaBYEo0iLWgTtr2w9SsGuO5H7wmy63nyUYdtxI8/XKPjeRT+RKC6oWTKQgjjY0S8pkeRDQ0VlrGJV04lbCmqAA=",
+   "title": {
+    "zh": "废土片场",
+    "en": "Wasteland film set"
+   },
+   "date": "2023"
   },
   {
-   "id": "sample-4",
-   "width": 2560,
-   "height": 1440,
-   "color": "#a9ada8",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2560' height='1440' viewBox='0 0 2560 1440'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23c5c7c3'/%3E%3Cstop offset='0.50' stop-color='%23e7e3d9'/%3E%3Cstop offset='1.00' stop-color='%23ddd9cf'/%3E%3C/linearGradient%3E%3ClinearGradient id='h0' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23b9bdb9'/%3E%3Cstop offset='0.45' stop-color='%23d6d6cf'/%3E%3Cstop offset='1.00' stop-color='%23d6d6cf'/%3E%3C/linearGradient%3E%3ClinearGradient id='h1' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23979d9b'/%3E%3Cstop offset='0.45' stop-color='%23c6c8c2'/%3E%3Cstop offset='1.00' stop-color='%23c6c8c2'/%3E%3C/linearGradient%3E%3ClinearGradient id='h2' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23717978'/%3E%3Cstop offset='0.45' stop-color='%23aeb2ad'/%3E%3Cstop offset='1.00' stop-color='%23aeb2ad'/%3E%3C/linearGradient%3E%3ClinearGradient id='h3' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%234b5353'/%3E%3Cstop offset='0.45' stop-color='%23868c89'/%3E%3Cstop offset='1.00' stop-color='%23868c89'/%3E%3C/linearGradient%3E%3ClinearGradient id='h4' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%232a2f2f'/%3E%3Cstop offset='0.45' stop-color='%234e5554'/%3E%3Cstop offset='1.00' stop-color='%234e5554'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0H2560V1440H0z'/%3E%3Cpath fill='url(%23h0)' d='M0 720C320 640 520 560 800 600S1290 760 1560 690S2210 520 2560 610V1440H0z'/%3E%3Cpath fill='url(%23h1)' d='M0 840C260 850 470 700 760 730S1220 900 1500 850S2130 720 2560 790V1440H0z'/%3E%3Cpath fill='url(%23h2)' d='M0 960C380 900 620 980 900 940S1420 820 1760 900S2310 1010 2560 930V1440H0z'/%3E%3Cpath fill='url(%23h3)' d='M0 1130C300 1060 560 1010 860 1090S1500 1190 1820 1110S2380 1060 2560 1120V1440H0z'/%3E%3Cpath fill='url(%23h4)' d='M0 1290C420 1200 780 1260 1180 1300S2080 1240 2560 1310V1440H0z'/%3E%3C/svg%3E"
+   "id": "8574037b",
+   "hash": "0e253cf0",
+   "width": 2576,
+   "height": 1932,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#a8a8a8",
+   "preview": "data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAAAwBACdASoYABIAPtFOokyoJCMiN/qoAQAaCWcAygAh2ahKQKAmO3OW1gAA/udb0PpIay/hiPZXpDnuA6dRma17ylcOIlIR19253GDuBp2ElGgaqgz0c4Qj/MhfqpMsyQTnLWAAAAA=",
+   "title": {
+    "zh": "中华神盾",
+    "en": "The Chinese Aegis"
+   },
+   "date": "2024"
   },
   {
-   "id": "sample-5",
-   "width": 1600,
-   "height": 1600,
-   "color": "#33322f",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1600' viewBox='0 0 1600 1600'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0.00' stop-color='%233a3936'/%3E%3Cstop offset='0.50' stop-color='%23262523'/%3E%3Cstop offset='1.00' stop-color='%23191918'/%3E%3C/linearGradient%3E%3ClinearGradient id='o' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0.00' stop-color='%23f6f0e2'/%3E%3Cstop offset='1.00' stop-color='%23cfd1cc'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='0.36' cy='0.33' r='0.6'%3E%3Cstop offset='0.00' stop-color='%23d8d0bd' stop-opacity='0.5'/%3E%3Cstop offset='0.50' stop-color='%238a857a' stop-opacity='0.16'/%3E%3Cstop offset='1.00' stop-color='%238a857a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23w)' d='M0 0H1600V1600H0z'/%3E%3Cpath fill='url(%23g)' d='M0 0H1600V1600H0z'/%3E%3Ccircle cx='570' cy='530' r='286' fill='%23141413'/%3E%3Ccircle cx='582' cy='540' r='272' fill='url(%23o)'/%3E%3Cg fill='%23cfc6b2' stroke='%23cfc6b2' stroke-linejoin='round' opacity='0.5'%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='46' opacity='0.14'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='39' opacity='0.16'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='33' opacity='0.19'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='26' opacity='0.23'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='20' opacity='0.28'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='13' opacity='0.37'/%3E%3Cpath d='M774 1230a236 118 -14 1 0 472 0a236 118 -14 1 0 -472 0z' stroke-width='7' opacity='0.54'/%3E%3C/g%3E%3C/svg%3E"
+   "id": "5decb099",
+   "hash": "bc5da40b",
+   "width": 2576,
+   "height": 1932,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#a8b8b8",
+   "preview": "data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAQBQCdASoYABIAPt1orFEopaQiqAgBEBuJZQC06BEWDdyt6jcls1p89UIu+bfW0ivAAP3LnKMFdw8+oUgyASHnmeC277cS3TwW9c3auziOSzMY9YkswU/hA95g2ENQ0VDi68Y6IcB99Lf85kPDG7jh/V8zYqNT5KWkblTLUWOWCtPQbibyaZsoI2pG94u+AVfKAAAA",
+   "title": {
+    "zh": "信号满格",
+    "en": "Full signal"
+   },
+   "date": "2025"
   },
   {
-   "id": "sample-6",
-   "width": 1600,
-   "height": 2000,
-   "color": "#a5a49c",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='2000' viewBox='0 0 1600 2000'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%238b989e'/%3E%3Cstop offset='0.50' stop-color='%23b9c0bf'/%3E%3Cstop offset='1.00' stop-color='%23d9d8cf'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='1' y2='0.3'%3E%3Cstop offset='0.00' stop-color='%23f1ebdc'/%3E%3Cstop offset='1.00' stop-color='%23d3ccbc'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' x1='1' y1='0' x2='0' y2='0.4'%3E%3Cstop offset='0.00' stop-color='%2333322f'/%3E%3Cstop offset='1.00' stop-color='%2354524d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0H1600V2000H0z'/%3E%3Cpath fill='url(%23l)' d='M820 170L1600 420V2000H820z'/%3E%3Cpath fill='url(%23d)' d='M820 170L250 360V2000H820z'/%3E%3Cg stroke-width='7' opacity='.55'%3E%3Cpath d='M820 250L1600 500' stroke='%238f8a7f'/%3E%3Cpath d='M820 250L250 440' stroke='%23201f1e'/%3E%3Cpath d='M820 368L1600 591' stroke='%238f8a7f'/%3E%3Cpath d='M820 368L250 537' stroke='%23201f1e'/%3E%3Cpath d='M820 486L1600 682' stroke='%238f8a7f'/%3E%3Cpath d='M820 486L250 634' stroke='%23201f1e'/%3E%3Cpath d='M820 604L1600 773' stroke='%238f8a7f'/%3E%3Cpath d='M820 604L250 731' stroke='%23201f1e'/%3E%3Cpath d='M820 722L1600 864' stroke='%238f8a7f'/%3E%3Cpath d='M820 722L250 828' stroke='%23201f1e'/%3E%3Cpath d='M820 840L1600 955' stroke='%238f8a7f'/%3E%3Cpath d='M820 840L250 925' stroke='%23201f1e'/%3E%3Cpath d='M820 958L1600 1046' stroke='%238f8a7f'/%3E%3Cpath d='M820 958L250 1022' stroke='%23201f1e'/%3E%3Cpath d='M820 1076L1600 1137' stroke='%238f8a7f'/%3E%3Cpath d='M820 1076L250 1119' stroke='%23201f1e'/%3E%3Cpath d='M820 1194L1600 1228' stroke='%238f8a7f'/%3E%3Cpath d='M820 1194L250 1216' stroke='%23201f1e'/%3E%3Cpath d='M820 1312L1600 1319' stroke='%238f8a7f'/%3E%3Cpath d='M820 1312L250 1313' stroke='%23201f1e'/%3E%3Cpath d='M820 1430L1600 1410' stroke='%238f8a7f'/%3E%3Cpath d='M820 1430L250 1410' stroke='%23201f1e'/%3E%3Cpath d='M820 1548L1600 1501' stroke='%238f8a7f'/%3E%3Cpath d='M820 1548L250 1507' stroke='%23201f1e'/%3E%3Cpath d='M820 1666L1600 1592' stroke='%238f8a7f'/%3E%3Cpath d='M820 1666L250 1604' stroke='%23201f1e'/%3E%3Cpath d='M820 1784L1600 1683' stroke='%238f8a7f'/%3E%3Cpath d='M820 1784L250 1701' stroke='%23201f1e'/%3E%3Cpath d='M820 1902L1600 1774' stroke='%238f8a7f'/%3E%3Cpath d='M820 1902L250 1798' stroke='%23201f1e'/%3E%3Cpath d='M820 2020L1600 1865' stroke='%238f8a7f'/%3E%3Cpath d='M820 2020L250 1895' stroke='%23201f1e'/%3E%3Cpath d='M820 2138L1600 1956' stroke='%238f8a7f'/%3E%3Cpath d='M820 2138L250 1992' stroke='%23201f1e'/%3E%3C/g%3E%3C/svg%3E"
+   "id": "1b7187cc",
+   "hash": "13e62236",
+   "width": 2576,
+   "height": 1932,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#a8b8d8",
+   "preview": "data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAAAwBQCdASoYABIAPt1cpUyopSOiMBgMARAbiUAVgAGeSObiAbCyLWUp57kONxHKyFZPKAD+r6OptRLjoLCA6AW2Fgpb3fgeZpMXtjhQfGGDsFeFV+0Ewlbc6uYxfLyqpd/ocwjujZtBNZ1D7N09Mp5Glr0SVH2U4g+G9K7EBmM5QtzhP1C57VenhdZqRi9hxZYoNH0gezTsR79haDa4ZodvgV34wMAA",
+   "title": {
+    "zh": "风华正茂",
+    "en": "In the prime of youth"
+   },
+   "date": "2025"
   },
   {
-   "id": "sample-7",
-   "width": 2400,
-   "height": 1600,
-   "color": "#9d9483",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2400' height='1600' viewBox='0 0 2400 1600'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23b4b6b1'/%3E%3Cstop offset='1.00' stop-color='%23dcd8cc'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0.6'%3E%3Cstop offset='0.00' stop-color='%23e9e0cc'/%3E%3Cstop offset='1.00' stop-color='%23cfc2a8'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0.2' y1='0' x2='0.7' y2='1'%3E%3Cstop offset='0.00' stop-color='%236b655a'/%3E%3Cstop offset='0.50' stop-color='%2346423b'/%3E%3Cstop offset='1.00' stop-color='%236f695e'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0.00' stop-color='%23f0e8d6'/%3E%3Cstop offset='0.50' stop-color='%23d8ccb3'/%3E%3Cstop offset='1.00' stop-color='%23b8ac94'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' x1='0' y1='0' x2='0.4' y2='1'%3E%3Cstop offset='0.00' stop-color='%2359544b'/%3E%3Cstop offset='1.00' stop-color='%2337342f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0H2400V1600H0z'/%3E%3Cpath fill='url(%23a)' d='M0 760C420 640 760 560 1120 600S1980 800 2400 700V1600H0z'/%3E%3Cpath fill='url(%23b)' d='M1120 600C1420 640 1560 760 1500 900S1130 1090 1010 1250S1100 1500 1180 1600H2400V700C2060 790 1500 640 1120 600z'/%3E%3Cpath fill='url(%23c)' d='M2400 930C2080 900 1800 1010 1610 1160S1330 1470 1300 1600H2400z'/%3E%3Cpath fill='url(%23e)' d='M0 1180C260 1130 520 1200 700 1330S900 1530 930 1600H0z'/%3E%3C/svg%3E"
+   "id": "5c5c0df6",
+   "hash": "c1edb695",
+   "width": 2576,
+   "height": 1449,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#989868",
+   "preview": "data:image/webp;base64,UklGRpIAAABXRUJQVlA4IIYAAABwAwCdASoYAA0APt1apkyopSOiMAgBEBuJQBhQAZBxaZDd1vAA92b6MHTJuVj/FeMShrbBp91+rCYUCwP1gE+9FO7xG0/E3lApmoFNQMXzBFrhEZIe+AMeXAcoTnzDkEVw1xHOqmqz5NwZYUlqihsMxIYm16nk/c2HjzCKQQjQzCc7vWAAAA==",
+   "title": {
+    "zh": "追上红牛了",
+    "en": "Caught the Bull"
+   },
+   "date": "2026"
   },
   {
-   "id": "sample-8",
-   "width": 1600,
-   "height": 2000,
-   "color": "#a39f94",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='2000' viewBox='0 0 1600 2000'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0.00' stop-color='%2387847c'/%3E%3Cstop offset='0.25' stop-color='%23e8e2d4'/%3E%3Cstop offset='0.50' stop-color='%23f3eee1'/%3E%3Cstop offset='0.75' stop-color='%23b9b4a8'/%3E%3Cstop offset='1.00' stop-color='%236b6862'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0.00' stop-color='%234e4b46' stop-opacity='0'/%3E%3Cstop offset='0.62' stop-color='%234e4b46' stop-opacity='0.55'/%3E%3Cstop offset='0.80' stop-color='%2337352f' stop-opacity='0.7'/%3E%3Cstop offset='1.00' stop-color='%234e4b46' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%233f3d39'/%3E%3Cstop offset='1.00' stop-color='%23282725'/%3E%3C/linearGradient%3E%3CradialGradient id='p' cx='0.45' cy='0' r='0.6'%3E%3Cstop offset='0.00' stop-color='%23d9d1be' stop-opacity='0.5'/%3E%3Cstop offset='1.00' stop-color='%23d9d1be' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23w)' d='M0 0H1600V2000H0z'/%3E%3Cpath fill='url(%23f)' opacity='0.50' d='M-10 0H68C82 700 50 1300 74 1820H-18C6 1200 -24 600 -10 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.79' d='M121 0H230C244 700 212 1300 236 1820H113C137 1200 107 600 121 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.68' d='M252 0H340C354 700 322 1300 346 1820H244C268 1200 238 600 252 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.57' d='M383 0H502C516 700 484 1300 508 1820H375C399 1200 369 600 383 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.86' d='M514 0H612C626 700 594 1300 618 1820H506C530 1200 500 600 514 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.75' d='M645 0H774C788 700 756 1300 780 1820H637C661 1200 631 600 645 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.64' d='M736 0H844C858 700 826 1300 850 1820H728C752 1200 722 600 736 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.53' d='M867 0H954C968 700 936 1300 960 1820H859C883 1200 853 600 867 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.82' d='M998 0H1116C1130 700 1098 1300 1122 1820H990C1014 1200 984 600 998 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.71' d='M1129 0H1226C1240 700 1208 1300 1232 1820H1121C1145 1200 1115 600 1129 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.60' d='M1260 0H1388C1402 700 1370 1300 1394 1820H1252C1276 1200 1246 600 1260 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.89' d='M1391 0H1498C1512 700 1480 1300 1504 1820H1383C1407 1200 1377 600 1391 0z'/%3E%3Cpath fill='url(%23f)' opacity='0.78' d='M1482 0H1568C1582 700 1550 1300 1574 1820H1474C1498 1200 1468 600 1482 0z'/%3E%3Cpath fill='url(%23g)' d='M0 1812H1600V2000H0z'/%3E%3Cpath fill='url(%23p)' d='M0 1812H1600V2000H0z'/%3E%3C/svg%3E"
+   "id": "2671fdba",
+   "hash": "d9e2f484",
+   "width": 2016,
+   "height": 1512,
+   "widths": [
+    640,
+    1280,
+    2016
+   ],
+   "color": "#c8c8c8",
+   "preview": "data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAADQBACdASoYABIAPt1cpUyopSOlsAgBEBuJZQC+SCHN60b3LHkvODF/REMptbe4AAD+5xMoeNMpcywUlgDrWqebfheOkOf+TZ7kD/vKewVSbf6VPkMMjk/tvNB50ctzGrucqMDJy0JgDF/km/tRz1Jqx7j2Kp8px4Z/dd1wEAA=",
+   "title": {
+    "zh": "咸蛋黄",
+    "en": "Salted egg yolk"
+   },
+   "date": "2026"
   },
   {
-   "id": "sample-9",
-   "width": 1600,
-   "height": 1600,
-   "color": "#b9bcb8",
-   "sample": true,
-   "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1600' viewBox='0 0 1600 1600'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%23a9afae'/%3E%3Cstop offset='0.33' stop-color='%23c9cbc6'/%3E%3Cstop offset='0.67' stop-color='%23c3c5c0'/%3E%3Cstop offset='1.00' stop-color='%238f9694'/%3E%3C/linearGradient%3E%3ClinearGradient id='p' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%233a3c3b'/%3E%3Cstop offset='1.00' stop-color='%23232424'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0.00' stop-color='%233a3c3b' stop-opacity='0.62'/%3E%3Cstop offset='1.00' stop-color='%233a3c3b' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0H1600V1600H0z'/%3E%3Cg opacity='1.00'%3E%3Cpath fill='url(%23p)' d='M300 560h34v450h-34z'/%3E%3Cpath fill='url(%23r)' d='M300 1014h34v414h-34z'/%3E%3C/g%3E%3Cg opacity='0.90'%3E%3Cpath fill='url(%23p)' d='M560 640h26v301h-26z'/%3E%3Cpath fill='url(%23r)' d='M560 945h26v277h-26z'/%3E%3C/g%3E%3Cg opacity='0.80'%3E%3Cpath fill='url(%23p)' d='M764 694h20v201h-20z'/%3E%3Cpath fill='url(%23r)' d='M764 899h20v185h-20z'/%3E%3C/g%3E%3Cg opacity='0.70'%3E%3Cpath fill='url(%23p)' d='M922 732h15v130h-15z'/%3E%3Cpath fill='url(%23r)' d='M922 866h15v120h-15z'/%3E%3C/g%3E%3Cg opacity='0.60'%3E%3Cpath fill='url(%23p)' d='M1046 758h11v82h-11z'/%3E%3Cpath fill='url(%23r)' d='M1046 844h11v75h-11z'/%3E%3C/g%3E%3Cg opacity='0.50'%3E%3Cpath fill='url(%23p)' d='M1144 776h8v48h-8z'/%3E%3Cpath fill='url(%23r)' d='M1144 828h8v44h-8z'/%3E%3C/g%3E%3Cg opacity='0.40'%3E%3Cpath fill='url(%23p)' d='M1222 790h6v22h-6z'/%3E%3Cpath fill='url(%23r)' d='M1222 816h6v20h-6z'/%3E%3C/g%3E%3C/svg%3E"
+   "id": "065ac73d",
+   "hash": "93f87837",
+   "width": 2576,
+   "height": 1158,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#585838",
+   "preview": "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAADQAwCdASoYAAsAPt1cp00opSOiMAgBEBuJQBWABD0WFHFpSu2xhbAA/p8Ce9btNT5Xx2sB+AXDhVL5ZLnBuyLBAeO+R5VMGnyEUhDJog+1jcjTwDGkHgAA",
+   "title": {
+    "zh": "新科冠军",
+    "en": "The new champion"
+   },
+   "date": "2026"
+  },
+  {
+   "id": "029a7396",
+   "hash": "fdd0f7c0",
+   "width": 2576,
+   "height": 1449,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#888858",
+   "preview": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAQBACdASoYAA0APt1apkyopSOiMAgBEBuJQBOgVdga3btfws7996ZDgAD+sglWrAYczPY2LEII7TrJeb7LHUx42gYQtE5Wysd9nDMMZYd4UA5uK4j3cFMLYl6L7v06me2cD3ieg6/By2jVVIkAAA==",
+   "title": {
+    "zh": "红色拖拉机",
+    "en": "The red tractor"
+   },
+   "date": "2026"
+  },
+  {
+   "id": "2fd594a9",
+   "hash": "946db9bf",
+   "width": 2576,
+   "height": 1449,
+   "widths": [
+    640,
+    1280,
+    2048
+   ],
+   "color": "#e8d8d8",
+   "preview": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAwBACdASoYAA0APt1cp00opSOiMAgBEBuJQBOgVf4b1C57Ah+ORQxQVQAA980CFKtEnbLeZV11YZiHM7jAyy9BfErFnjIGZqASkPEHdX0u6T1qXGMGlLNS+b1HzaUHd4uEjp7w/eaI4PCZvCQAAA==",
+   "title": {
+    "zh": "最快净水器",
+    "en": "The fastest water filter"
+   },
+   "date": "2026"
   }
  ]
 }

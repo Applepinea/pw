@@ -41,13 +41,26 @@ export function readPhotos(data, lang, text) {
  * The picture in the best format and size. Stand-ins carry their drawing with them (`src`).
  * @param {Photo} photo
  * @param {string} sizes How wide it is shown, as in the attribute
+ * @param {boolean} [later] Do not download it before fetchPicture() is called
  */
-export function pictureHtml(photo, sizes, lazy = false) {
+export function pictureHtml(photo, sizes, later = false) {
   const rest = `width="${photo.width}" height="${photo.height}" alt="${escape(photo.label)}" decoding="async" draggable="false"`;
   if (photo.src) return `<img src="${photo.src}" ${rest}>`;
   const set = (type) => photo.widths.map((w) => `photos/${photo.id}-${w}.${type} ${w}w`).join(', ');
   const middle = photo.widths[Math.min(1, photo.widths.length - 1)];
-  return `<picture><source type="image/avif" srcset="${set('avif')}" sizes="${sizes}"><img ${lazy ? 'loading="lazy" ' : ''}srcset="${set('webp')}" sizes="${sizes}" src="photos/${photo.id}-${middle}.webp" ${rest}></picture>`;
+  const hold = later ? 'data-' : '';
+  return `<picture><source type="image/avif" ${hold}srcset="${set('avif')}" sizes="${sizes}"><img ${hold}srcset="${set('webp')}" sizes="${sizes}" ${hold}src="photos/${photo.id}-${middle}.webp" ${rest}></picture>`;
+}
+
+/** Starts the download of the pictures in there that were put off. */
+export function fetchPicture(el) {
+  for (const it of el.querySelectorAll('[data-srcset]')) {
+    const { srcset, src } = it.dataset;
+    it.srcset = srcset;
+    if (src) it.src = src;
+    delete it.dataset.srcset;
+    delete it.dataset.src;
+  }
 }
 
 /** What is seen until the picture is there. */
