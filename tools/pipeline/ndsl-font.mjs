@@ -10,13 +10,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import subsetFont from 'subset-font';
-import { NAMES, unitOf } from '../../src/devices/ndsl-style.js';
+import { NAMES, PALETTE_NAMES, unitOf } from '../../src/devices/ndsl-style.js';
 import { FORMATS } from '../../src/content/ndsl/formats.js';
 import TEXT from '../../src/content/ndsl/text.js';
 
 const uniq = (s) => [...new Set(s)].sort().join('');
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
-const names = [...NAMES.zh, ...NAMES.en].join('');
+const names = [...NAMES.zh, ...NAMES.en, ...PALETTE_NAMES.zh, ...PALETTE_NAMES.en].join('');
 const units = [0, 1, 2, 3].map((i) => unitOf('zh', i, 1)).join('');
 const library = Object.values(JSON.parse(readFileSync('src/content/ndsl/library.json', 'utf8'))).flat();
 const titles = JSON.stringify(library.map(({ title }) => title));

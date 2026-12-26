@@ -18,7 +18,7 @@
 - 按钮是模型的一部分，射线检测点中，只做按下动画。
 - iPod 转盘固定不转；沿转盘划动每转过一格响一声咔嗒；四周 4 键 + 中间键有按下动画。
 - 全站唯一音效是 iPod 咔嗒，默认开，可静音。
-- 背景跟随系统深浅色；中英双语；PBR 材质；加载动画；系统“减少动态效果”时用简化过渡。
+- 背景默认浅色，可在 iPod 里改成深色或跟随系统；中英双语；PBR 材质；加载动画；系统“减少动态效果”时用简化过渡。
 - 性能：约 iPhone 11 档手机流畅（可略放宽），首屏约 5 MB（可略放宽），手机也要完整动效。
 - 纯静态，GitHub Pages（Actions 部署）。开发期用免费地址，最后绑自己的域名。
 - CC BY 模型必须在网站上署名。
@@ -82,9 +82,9 @@
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
    │  ├─ ipod-lcd.js ipod-os.js         iPod 的 160×130 点阵屏；菜单状态，设备和页面共用
    │  ├─ ipod-text.js ipod-wheel.js ipod-materials.js
-   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；配色都在 `COLOR`，图案在 `content/ndsl/skin.css`。`ndsl-ink.js` 生成墨迹、滴流、网点
+   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；两套配色在 `PALETTES`，当前的在 `STYLE`，图案在 `content/ndsl/palette-1.css`、`palette-2.css`。`ndsl-ink.js` 生成墨迹、滴流、网点
    │  ├─ f1-dash.js f1-lamps.js         F1 仪表画面、换挡灯
-   │  ├─ hasselblad-hood.js hasselblad-glass.js   取景器联动；毛玻璃上的照片
+   │  ├─ hasselblad-hood.js hasselblad-glass.js   取景器联动；毛玻璃上的照片和菲涅尔环纹
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
    │  ├─ logo.js  logo-art.js           顶部 logo；图形由 `tools/brand/logo.mjs` 生成
@@ -189,7 +189,7 @@ export const config = {
 | `lang:change` | `{ lang: 'zh' | 'en' }` | i18n |
 | `theme:change` | `{ mode: 'light' | 'dark' }` | theme |
 | `sound:change` | `{ muted }` | settings |
-| `settings:change` | `{ key, value }`，key 为 lang / theme / backlight / muted | settings |
+| `settings:change` | `{ key, value }`，key 为 lang / theme / backlight / muted / palette | settings |
 | `page:ready` | `{ id }`：内容页已挂上 | page |
 | `sheet:change` | —：盖在设备屏幕上的那层换了底色（`--sheet`） | 内容页 |
 | `render:request` | — | 任何模块 |
@@ -248,7 +248,7 @@ screen.redraw();   // 状态变了就调用
 - iPod：初代黑白单色菜单（顶部标题栏、列表、反色高亮）。
 - NDSL：上下双屏布局。
 - F1：方向盘仪表屏风格，照迈凯伦实车排版；屏幕只在操作时变化，不模拟行驶。
-- 哈苏：方形毛玻璃（左右镜像、网格线、四角暗角）。
+- 哈苏：方形毛玻璃（左右镜像、网格线、菲涅尔环纹、四角暗角）。
 
 ### 5.7 其他
 

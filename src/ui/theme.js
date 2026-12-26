@@ -3,7 +3,7 @@ import { config } from '../config.js';
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 /**
- * Light or dark: the system's choice, or the visitor's (core/settings.js). Sets data-theme on <html> and sends
+ * Light unless the visitor chose otherwise: dark, or whatever the system has (core/settings.js). Sets data-theme on <html> and sends
  * theme:change. index.html does the first half before anything is drawn.
  * @param {{ bus: import('../core/bus.js').EventBus, settings: ReturnType<typeof import('../core/settings.js').createSettings> }} opts
  */

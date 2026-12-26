@@ -1,8 +1,8 @@
 import { Raycaster, Vector2 } from 'three';
 import { isReducedMotion } from '../core/quality.js';
 import { createDeviceScreen } from './screen.js';
-import { BOTTOM, TITLE_MS, TOP, drawBottom, drawTop, forget, titleParts } from './ndsl-screens.js';
-import { CATEGORIES, FACES, NAMES } from './ndsl-style.js';
+import { BOTTOM, TITLE_MS, TOP, drawBottom, drawTop, forget, titleParts, under } from './ndsl-screens.js';
+import { CATEGORIES, FACES, NAMES, STYLE, usePalette } from './ndsl-style.js';
 
 /** @type {number[] | null} Items per category. The list may become long, so it is not part of the first download. */
 let counts = null;
@@ -45,7 +45,8 @@ export default {
   enterTarget: 'screen_top',
   cameraPhase: [0.35, 1],
   setup(root, ctx) {
-    const { bus, camera, requestRender } = ctx;
+    const { bus, camera, requestRender, settings } = ctx;
+    usePalette(settings.get('palette'));
     const pivot = root.getObjectByName('lid_pivot');
     root.traverse((o) => { if (o.material?.clearcoat) softenCoat(o.material); });
     const openAngle = pivot?.userData?.openAngle ?? -2.4435;
@@ -103,6 +104,17 @@ export default {
       bus.emit('ndsl:state', { selected: index, badge: state.badge });
     }
 
+    /** @param {number} i Which of the two. The title slams in again, in the new colours. */
+    function setPalette(i) {
+      const id = String(i + 1);
+      if (id === STYLE.id) return;
+      usePalette(id);
+      forget();
+      settings.set('palette', id); // tells the page, too
+      topScr.changed();
+      select(state.selected);
+    }
+
     /** What the page's layers lie on: the finished title, or only its background. */
     function setBare(bare) {
       state.bare = bare;
@@ -125,7 +137,7 @@ export default {
     const ray = new Raycaster();
     const spot = new Vector2();
     let finger = null;
-    /** A tap on the lower screen chooses what is under it. Everything that is not a button arrives here (core/picker.js). */
+    /** A tap on the lower screen chooses what is under it, a category or a palette. Everything that is not a button arrives here (core/picker.js). */
     function onPointer(e) {
       if (e.type === 'pointerdown') {
         finger = enterP > OPEN ? e : null;
@@ -137,7 +149,10 @@ export default {
       const { left, top, width, height } = e.target.getBoundingClientRect();
       ray.setFromCamera(spot.set(((e.clientX - left) / width) * 2 - 1, 1 - ((e.clientY - top) / height) * 2), camera);
       const uv = ray.intersectObject(touch, false)[0]?.uv;
-      if (uv) select((uv.x > 0.5 ? 1 : 0) + ((uv.y > 0.5) !== touch.material.map.flipY ? 2 : 0));
+      if (!uv) return;
+      const { palette, index } = under(uv.x, touch.material.map.flipY ? 1 - uv.y : uv.y);
+      if (palette === undefined) select(index);
+      else setPalette(palette);
     }
 
     select(0, false);
@@ -177,6 +192,7 @@ export default {
       library: {
         get selected() { return state.selected; },
         select,
+        setPalette,
         setBare,
         parts: () => titleParts(document.createElement('canvas').getContext('2d'), { index: state.selected, lang: state.lang, count: counts?.[state.selected] }),
         set player(fn) {

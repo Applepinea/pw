@@ -9,7 +9,7 @@ const MAIN = ['lang', 'theme', 'backlight', 'muted', 'extras', 'about'];
 const LISTS = {
   main: MAIN,
   lang: ['zh', 'en'],
-  theme: ['system', 'light', 'dark'],
+  theme: ['light', 'dark', 'system'],
   extras: ['brick', 'twenty', 'blocks'],
   about: ['site', 'credits'],
 };

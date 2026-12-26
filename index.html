@@ -12,7 +12,7 @@
     <meta property="og:description" content="以四台交互式 3D 设备（iPod Classic、Nintendo DS Lite、McLaren F1 方向盘、哈苏 500C/M）为入口的个人空间。" />
     <title>个人空间 · 4 台设备</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>try{const t=localStorage.getItem('pw.theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script>
+    <script>{let t;try{t=localStorage.getItem('pw.theme')}catch{}if(t!=='system'){t=t==='dark'?t:'light';document.documentElement.dataset.theme=t;for(const m of document.querySelectorAll('[name=theme-color]'))m.content=t==='dark'?'#121214':'#f2f2f0'}}</script>
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/content.css" />
   </head>

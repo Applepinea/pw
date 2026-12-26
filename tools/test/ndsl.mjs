@@ -194,7 +194,7 @@ async function run(name, browser, base) {
 
     // On the device: tapping a category on the lower screen
     await scrollP(0.5);
-    for (const [col, row, want] of [[0.75, 0.75, 3], [0.25, 0.25, 0], [0.75, 0.25, 1], [0.25, 0.75, 2]]) {
+    for (const [col, row, want] of [[0.75, 0.57, 3], [0.25, 0.25, 0], [0.75, 0.25, 1], [0.25, 0.57, 2]]) {
       const at = await lowerScreen(col, row);
       if (mobile) await page.touchscreen.tap(...at);
       else await page.mouse.click(...at);
@@ -202,7 +202,24 @@ async function run(name, browser, base) {
       else await page.waitForTimeout(120);
     }
     await shot('device');
-    const from = await lowerScreen(0.75, 0.75);
+    /** The palette everywhere: page, screen, what is stored, the buttons. */
+    const palette = () => page.evaluate(() => {
+      const { dataset, style } = document.documentElement;
+      const { screen } = window.__pw.app.getCurrent().instance;
+      return [dataset.palette, localStorage.getItem('pw.palette') ?? '1', document.querySelector('.nds-palettes [aria-pressed="true"]').dataset.paletteId, screen.bg, document.getElementById('content').style.getPropertyValue('--bg'), document.querySelector('.nds').style.getPropertyValue('--pink')].join();
+    });
+    const [ONE, TWO] = [['1', '#6a45ff'], ['2', '#f9a9bc']].map(([id, c]) => [id, id, id, c, c, c].join());
+    check(await palette() === ONE, `the first palette at first (${await palette()})`);
+    for (const [col, want] of [[0.75, TWO], [0.25, ONE], [0.75, TWO]]) {
+      const at = await lowerScreen(col, 0.87);
+      if (mobile) await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+      await calm();
+      const got = await palette();
+      check(got === want && (await state()).startsWith('2'), `a tap on a palette on the lower screen changes the colours, not the category (${got})`);
+    }
+    await shot('device-two');
+    const from = await lowerScreen(0.75, 0.57);
     if (mobile) {
       const y = await page.evaluate(() => scrollY);
       await touch('touchStart', [{ x: from[0], y: from[1] }]);
@@ -231,6 +248,15 @@ async function run(name, browser, base) {
     await inStep(1, 'chosen on the stage');
     const fits = await page.evaluate(() => [...document.querySelectorAll('.nds-stage button')].map((b) => b.getBoundingClientRect()).every((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 60 && r.bottom <= innerHeight));
     check(fits, 'every button of the stage is inside the window and below the logo');
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.nds-stage button')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') !== b;
+    }).map((b) => b.textContent.trim()));
+    check(covered.length === 0, `no button of the stage lies under something else (${covered})`);
+    await shot('stage-two');
+    await tap(page.locator('[data-palette-id="1"]'));
+    await calm();
+    check(await palette() === ONE, `the buttons on the page change the colours, too (${await palette()})`);
     // A new title comes in as layers. Where they come to rest, the canvas below must have the very same picture.
     const raw = async () => sharp(await page.screenshot({ scale: 'device' })).removeAlpha().raw().toBuffer();
     await page.evaluate(() => {

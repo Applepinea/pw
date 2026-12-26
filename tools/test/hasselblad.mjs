@@ -16,7 +16,7 @@ const shots = opt('shots', '.tmp/shots');
 mkdirSync(shots, { recursive: true });
 const DIR = '.tmp/hasselblad-test';
 const [SRC, OUT, DATA] = [`${DIR}/src`, `${DIR}/out`, `${DIR}/photos.json`];
-const BEFORE = '0f9e45b'; // the last version of the camera without photos; its empty glass must stay as it is
+const BEFORE = '0f9e45b'; // the last version of the camera without photos; its empty glass must stay as it is, but for the rings of the Fresnel lens
 
 sharp.cache(false); // it would keep the files open, and Windows then does not delete them
 let failed = 0;
@@ -206,10 +206,28 @@ async function visit(browser, base, form, photos) {
         };
         return [0, 0.5, 1].map((open) => {
           const [a, b] = [draw(now, open), draw(old, open)];
-          return a.reduce((n, v, i) => n + (v !== b[i]), 0);
+          // 384 units, 3 px each; the frame is 22 units in, the rings begin 42 units from the middle and are 2 apart
+          let outside = 0;
+          for (let y = 0; y < 1152; y++) for (let x = 0; x < 1152; x++) {
+            const i = (y * 1152 + x) * 4;
+            const far = Math.max(Math.abs(x - 575.5), Math.abs(y - 575.5));
+            // The outermost pixel of the frame's own line is only partly covered, and the browser rounds it differently.
+            const most = far > 513 ? 0 : 3;
+            if (far > 512 && [0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > most)) outside++;
+          }
+          const turns = [10, 100, 190, 280, 55].map((deg) => {
+            let [n, was] = [0, 0];
+            for (let r = 50; r < 150; r += 0.25) {
+              const [x, y] = [Math.cos, Math.sin].map((f) => Math.floor(576 + f(deg * Math.PI / 180) * r * 3));
+              const sign = Math.sign(a[(y * 1152 + x) * 4] - b[(y * 1152 + x) * 4]);
+              if (sign && sign !== was) { n++; was = sign; }
+            }
+            return n;
+          });
+          return [outside, ...turns];
         });
       });
-      check(same.every((n) => n === 0), `the camera's empty glass is drawn exactly as before (${same} values differ)`);
+      check(same.every(([outside, ...turns]) => outside === 0 && turns.every((n) => n > 90 && n < 110)), `the empty glass has the rings of a Fresnel lens inside its frame, and is as before around it (${same.join(' | ')})`);
     } else {
       await page.waitForTimeout(500);
       const wind = async (n) => {
@@ -220,7 +238,9 @@ async function visit(browser, base, form, photos) {
           app.getCurrent().instance.motion.tap('crank');
         });
         await page.waitForFunction((k) => window.__pw.app.getCurrent().instance.shots === k, n, { timeout: 4000 });
-        await page.waitForTimeout(900);
+        // The page follows once the crank is at rest: building it earlier would hold up the movement.
+        await page.waitForFunction(() => !window.__pw.app.getCurrent().instance.motion.moving);
+        await page.waitForTimeout(700);
       };
       const glass = [await onGlass()];
       await wind(1);

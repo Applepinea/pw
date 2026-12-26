@@ -1,9 +1,10 @@
 import { drips, halftone, waves } from '../../devices/ndsl-ink.js';
-import { choicesHtml, starHtml } from './letters.js';
+import { choicesHtml, palettesHtml, starHtml } from './letters.js';
 import { createTitle } from './title.js';
 
 const ARRIVED = 0.985; // progress at which the menu comes in, when the camera has all but come to rest
 const BACK = [0.8, 0.05]; // below this h, and after so much of a turn back, it goes out again
+const PALETTES = 40; // px below the menu in an upright window, for the choice of colours
 const REST_MS = 260; // a visitor who then stays after all gets it back
 
 /**
@@ -20,6 +21,7 @@ export function createStage(ctx, { text, onChoose, onShelf }) {
     <div class="nds-title" aria-hidden="true"></div>
     <div class="nds-panel" aria-hidden="true"></div>
     <div class="nds-menu" role="group" aria-label="${text.categories}">${choicesHtml(lang)}</div>
+    ${palettesHtml(lang, text.palettes)}
     <button type="button" class="nds-down"><span>${text.shelf}<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M7 0h6v8h7L10 20 0 8h7Z"/></svg></span></button>`;
   stage.append(el);
   const panel = el.querySelector('.nds-panel');
@@ -33,11 +35,11 @@ export function createStage(ctx, { text, onChoose, onShelf }) {
         const [x0, x1, y0, y1] = [right + 96 - out, right - 12 - out * 1.3, safeHeight * 0.948 + out * 0.8, safeHeight * 0.88 + out * 0.8];
         return `M${x0} -40${waves(21, x0, -40, x1, y0, height / 5)}L${far} ${y1}V-40Z`;
       }
-      const [y0, y1] = [below + 20 - out, below + unit * 2.35 + 40 + out];
+      const [y0, y1] = [below + 20 - out, below + unit * 2.35 + PALETTES + 40 + out];
       return `M-90 ${y0 + 8}${waves(8, -90, y0 + 8, far, y0 - 14, width / 4)}V${y1 - 14}L-90 ${y1 + 8}Z`;
     };
     const long = size * 2.4;
-    const [x0, x1, y0, y1] = beside ? [right - 6, far, safeHeight * 0.948, safeHeight * 0.88] : [-90, far, below + unit * 2.35 + 48, below + unit * 2.35 + 26];
+    const [x0, x1, y0, y1] = beside ? [right - 6, far, safeHeight * 0.948, safeHeight * 0.88] : [-90, far, below + unit * 2.35 + PALETTES + 48, below + unit * 2.35 + PALETTES + 26];
     const dots = beside ? [right + 90, -10, width - right - 90, height * 0.5] : [width * 0.3, below + 6, width * 0.7, unit * 2];
     const svg = (cls, body) => `<svg class="${cls}">${body}</svg>`;
     panel.innerHTML = svg('is-ink', `<path d="${sheet(beside ? 34 : 17)}"/>`) + svg('is-paper', `<path d="${sheet(beside ? 18 : 9)}"/>`)
@@ -54,8 +56,8 @@ export function createStage(ctx, { text, onChoose, onShelf }) {
     // A phone held sideways has nothing below, so it is beside even if that is narrow.
     const beside = under < 420 && width - right > (under < 150 ? 200 : 330);
     el.dataset.layout = beside ? 'beside' : 'under';
-    const unit = Math.max(38, beside ? Math.min(safeHeight * 0.125, (width - right) * 0.23) : Math.min((under - 104) / 2.35, 74, width * 0.16));
-    const values = { left, top, right, card: h * k, below, unit, safe: safeHeight, w: width, h: height };
+    const unit = Math.max(38, beside ? Math.min(safeHeight * 0.125, (width - right) * 0.23) : Math.min((under - 112 - PALETTES) / 2.35, 74, width * 0.16));
+    const values = { palettes: PALETTES, left, top, right, card: h * k, below, unit, safe: safeHeight, w: width, h: height };
     for (const [key, v] of Object.entries(values)) el.style.setProperty(`--${key}`, `${v.toFixed(1)}px`);
     flood(beside, { right, below, unit, width, height, safeHeight });
   }
@@ -63,7 +65,11 @@ export function createStage(ctx, { text, onChoose, onShelf }) {
   el.addEventListener('click', (e) => {
     const button = e.target.closest('button');
     if (!button) return;
-    const { index } = button.dataset;
+    const { index, paletteId } = button.dataset;
+    if (paletteId) {
+      device.library.setPalette(Number(paletteId) - 1);
+      return;
+    }
     // Once more on the chosen one goes on to its shelf.
     if (index === undefined || Number(index) === device.library.selected) onShelf();
     else onChoose(Number(index));

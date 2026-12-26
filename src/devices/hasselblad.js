@@ -1,6 +1,6 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
 import { createHood } from './hasselblad-hood.js';
-import { drawGlassPhoto, edgeText, figure, FRAME_INSET, inkOf } from './hasselblad-glass.js';
+import { drawFresnel, drawGlassPhoto, edgeText, figure, FRAME_INSET, inkOf } from './hasselblad-glass.js';
 import { createMotion } from './motion.js';
 
 /**
@@ -47,6 +47,7 @@ function drawGroundGlass(ctx2d, state) {
 
   if (state.blink) return;
   if (state.photo) drawGlassPhoto(ctx2d, state, s);
+  drawFresnel(ctx2d, s);
   const ink = inkOf(state);
 
   // Outer framing inset
@@ -162,9 +163,22 @@ export default {
       drawBg: (g, open) => drawGlassBg(g, state, open),
     });
 
+    let hidden = true; // the finder is shut, nobody sees the glass
+    let stale = 0;
     function redraw() {
+      clearTimeout(stale);
+      stale = 0;
       screen.redraw();
       requestRender();
+    }
+    /** The picture is large, and handing it to the graphics chip would hold up the crank or ring that has just changed it. */
+    function refresh() {
+      if (!hidden) {
+        redraw();
+        return;
+      }
+      clearTimeout(stale);
+      stale = window.setTimeout(() => (motion.moving ? refresh() : redraw()), 80);
     }
 
     redraw();
@@ -195,7 +209,7 @@ export default {
         state[other] += by;
         motion.set(otherRing, state[other]);
       }
-      redraw();
+      refresh();
     };
 
     const motion = createMotion({
@@ -213,7 +227,7 @@ export default {
             state.frame = (state.frame % FRAMES) + 1;
             state.shots += 1;
             bus.emit('control:step', { device: 'hasselblad', name: 'crank', dir: 1 });
-            redraw();
+            refresh();
           },
         },
         // Film magazine: clockwise until it stops at the first frame, then back until the handle is home.
@@ -243,7 +257,7 @@ export default {
             const text = distanceText(angle);
             if (text === state.distance) return;
             state.distance = text;
-            redraw();
+            refresh();
           },
         },
         // The catch around the release button: O = normal, T = the release stays in until it is pushed back.
@@ -273,6 +287,7 @@ export default {
         state.held = true;
         state.wound = false;
         if (blinkTimer) window.clearTimeout(blinkTimer);
+        if (hidden) return;
         state.blink = true;
         redraw();
         blinkTimer = window.setTimeout(() => {
@@ -299,13 +314,15 @@ export default {
         if (photo === state.photo) return;
         state.photo = photo;
         state.light = photo ? light : [];
-        redraw();
+        refresh();
       },
       /** The engraved lines and figures alone, as they are over a photo. */
       engrave: (g, light) => drawGroundGlass(g, { ...state, photo: null, blink: false, light }),
       /** Buttons that stay in after the finger has gone. */
       latched: (name) => (name === 'btn_link' && state.linked) || (name === 'btn_shutter' && state.timeLock),
       setEnter(p) {
+        hidden = p <= 0;
+        if (stale && !hidden) redraw();
         const h = Math.max(0, Math.min(1, p / 0.5));
         const t = h * h * (3 - 2 * h);
         if (hood) hood(t);
@@ -314,6 +331,7 @@ export default {
       },
       dispose() {
         if (blinkTimer) window.clearTimeout(blinkTimer);
+        clearTimeout(stale);
         offLang();
         offBtn();
         offUp();

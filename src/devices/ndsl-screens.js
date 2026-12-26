@@ -1,10 +1,9 @@
-import { COLOR, EMBLEM, FACES, NAMES, cut, unitOf } from './ndsl-style.js';
+import { EMBLEM, FACES, NAMES, PALETTE_NAMES, STYLE, cut, swatch, unitOf } from './ndsl-style.js';
 import { drips, halftone, splat } from './ndsl-ink.js';
 
-/** What the DS shows: above the title card of the chosen category, below the menu with all four. */
-const { pink, rose, blue, deep, ink, paper, neon, mark, label } = COLOR;
-export const TOP = { w: 320, h: 232, bg: pink }; // 61.9 x 44.9 mm (~1.38:1)
-export const BOTTOM = { w: 320, h: 244, bg: blue }; // 60.3 x 46.0 mm (~1.31:1)
+/** What the DS shows: above the title card of the chosen category, below the menu with all four and the choice of two palettes. */
+export const TOP = { w: 320, h: 232, bg: () => STYLE.color.pink }; // 61.9 x 44.9 mm (~1.38:1)
+export const BOTTOM = { w: 320, h: 244, bg: () => STYLE.color.blue }; // 60.3 x 46.0 mm (~1.31:1)
 
 /** How long a new title takes to come in, and from when on the ink hides the old one (0 to 1) */
 export const TITLE_MS = 950;
@@ -130,13 +129,17 @@ function emblem(g, index, size, color) {
  */
 /** @type {Map<string, Part[]>} */
 let made = new Map();
-/** Measured with other fonts than those that are there now */
-export const forget = () => { made = new Map(); };
+/** Measured with other fonts or drawn in other colours than those that are there now */
+export const forget = () => {
+  made = new Map();
+  pictures.clear();
+};
 
 /** @param {{ index: number, lang: 'zh' | 'en', count?: number }} what @returns {Part[]} */
 export function titleParts(g, { index, lang, count }) {
   const key = [index, lang, count].join();
   if (made.has(key)) return made.get(key);
+  const { blue, ink, paper, neon, label } = STYLE.color;
   /** @type {Part[]} */
   const list = [];
   // Nothing may touch the screen's edges, whose pixels are repeated around it (devices/screen.js).
@@ -225,21 +228,54 @@ const field = () => halftone(300, 212, 11, (x, y) => 1.25 - 2.6 * Math.hypot(x -
  * @param {number[] | null} counts Items per category, once known
  */
 export function drawTop(g, { selected, before, lang, t, bare }, counts) {
-  backdrop(g, 'top', TOP, (c) => at(c, 10, 10, 0, 1, 1, () => pour(c, rose, 'field', field)));
+  backdrop(g, 'top', TOP, (c) => at(c, 10, 10, 0, 1, 1, () => pour(c, STYLE.color.rose, 'field', field)));
   if (bare) return;
   const parts = (index) => titleParts(g, { index, lang, count: counts?.[index] });
   if (t < HIDDEN) for (const p of parts(before)) drawPart(g, p, p.pose(1));
   for (const p of parts(selected)) drawPart(g, p, p.pose(t));
 }
 
-const PLACES = [[80, 72, -6], [239, 68, 5], [80, 182, 5], [239, 180, -6]];
+const PLACES = [[80, 60, -6], [239, 57, 5], [80, 139, 5], [239, 137, -6]];
+const ROWS = [98, 184]; // below these the second row begins, and the palettes
+
+/** What lies under a finger on the lower screen, u and v from its top left corner, 0 to 1 */
+export function under(u, v) {
+  const [right, y] = [u > 0.5 ? 1 : 0, v * BOTTOM.h];
+  return y > ROWS[1] ? { palette: right } : { index: right + (y > ROWS[0] ? 2 : 0) };
+}
+
+/** Two small slabs along the lower edge, each with its own colours. */
+function drawPalettes(g, lang, { ink, paper }) {
+  for (const i of [0, 1]) {
+    const on = STYLE.id === String(i + 1);
+    at(g, i ? 236 : 84, 211, i ? -2 : 2, 1, 1, () => {
+      if (on) slab(g, ink, 0, 0, 72, 23, 2);
+      slab(g, on ? paper : ink, 0, 0, on ? 68 : 66, on ? 19 : 18, 2);
+      const [a, b] = swatch(i);
+      g.lineWidth = 2;
+      g.strokeStyle = on ? ink : paper;
+      for (const [color, from] of [[a, 0.5], [b, 1.5]]) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(-46, 0, 10, from * Math.PI, (from + 1) * Math.PI);
+        g.fill();
+      }
+      g.beginPath();
+      g.arc(-46, 0, 10, 0, Math.PI * 2);
+      g.stroke();
+      say(g, PALETTE_NAMES[lang][i], lang === 'zh' ? 25 : 22, on ? ink : paper, 14);
+    });
+  }
+}
 
 export function drawBottom(g, { selected, lang, t }) {
+  const { pink, blue, deep, ink, paper, mark } = STYLE.color;
   backdrop(g, 'bottom', BOTTOM, (c) => {
     at(c, 0, 128, 0, 1, 1, () => pour(c, deep, 'floor', () => halftone(320, 124, 12, (x, y) => y * 0.95)));
     pour(c, pink, 'ceiling', () => `M0 0V15${drips(23, 0, 15, 320, 9, 13)}V0Z`);
   });
   // The chosen one last: it lies over its neighbours.
+  drawPalettes(g, lang, STYLE.color);
   for (const i of [0, 1, 2, 3, selected]) {
     const on = i === selected;
     const [x, y, turn] = PLACES[i];

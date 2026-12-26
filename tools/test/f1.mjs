@@ -378,7 +378,7 @@ async function run(name) {
       return { wall: getComputedStyle(document.querySelector('.f1-wall i')).backgroundColor, dark: display === 'none' ? null : Number(opacity), tone: logo.dataset.tone };
     });
     const inMode = async (colorScheme) => {
-      await page.emulateMedia({ colorScheme });
+      await page.evaluate((t) => window.__pw.settings.set('theme', t), colorScheme);
       await page.waitForFunction((m) => document.documentElement.dataset.theme === m, colorScheme);
       await page.waitForTimeout(750); // the empty blocks change slowly, as when the pointer leaves them
     };
@@ -436,7 +436,7 @@ async function run(name) {
     }
     await page.keyboard.press('Escape');
     await closed();
-      await page.emulateMedia({ colorScheme: null });
+      await page.evaluate(() => window.__pw.settings.set('theme', 'light'));
     }
     const heights = await page.evaluate(() => [document.querySelector('.f1-more').getBoundingClientRect().bottom, document.getElementById('stage').clientHeight]);
     check(heights[0] <= heights[1], `the start screen fits the sheet (${heights.map(Math.round)})`);

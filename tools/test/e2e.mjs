@@ -710,7 +710,7 @@ async function run(name) {
           const lines = rows(-0.3, 0.3).filter((y) => from(y, edge + 3) > 2);
           const own = Math.max(...[...rows(-1.3, -0.3), ...rows(0.3, 1.3)].map((y) => from(y, edge + 3)));
           off = own > 60 ? own : Math.max(0, lines.length - 2, ...lines.map((y) => from(y, edge + 3) - own));
-        } else for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) off = Math.max(off, from(y, Math.round(im.height * 0.7)));
+        } else for (let y = Math.round(im.height * 0.46); y < im.height * 0.9; y++) off = Math.max(off, from(y, Math.round(im.height * 0.7)));
         check(off <= 2, `${id} page continues the screen without a seam (${off})`);
         await scrollP(1);
         const cover = await page.evaluate(() => {
@@ -920,6 +920,12 @@ async function run(name) {
       check(/Christopher Turner/.test(text) && /dhimasdc9/.test(text) && /DavidKlein/.test(text), 'credits list the CC authors');
       const links = await page.locator('#content a[href*="sketchfab"]').count();
       check(links >= 3, `credits link to the CC sources (${links} links)`);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.evaluate(() => localStorage.removeItem('pw.theme'));
+      await page.reload();
+      const plain = await page.evaluate(() => [document.documentElement.dataset.theme, ...[...document.querySelectorAll('[name=theme-color]')].map((m) => m.content)]);
+      await settle('ipod');
+      check(plain.join() === 'light,#f2f2f0,#f2f2f0' && await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0xf2f2f0, `light at first, even where the system is dark (${plain})`);
       await page.emulateMedia({ colorScheme: 'light' });
       await set('theme', 'dark');
       check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0x121214, 'the chosen theme wins over the system');

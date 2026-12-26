@@ -53,11 +53,11 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
   const shots = {};
   for (const lang of ['zh', 'en']) {
     const context = await browser.newContext({
-      viewport: { width, height }, deviceScaleFactor: ratio, colorScheme: theme, isMobile: !!phone, hasTouch: !!phone,
+      viewport: { width, height }, deviceScaleFactor: ratio, isMobile: !!phone, hasTouch: !!phone,
       locale: lang === 'zh' ? 'zh-CN' : 'en-US',
     });
     const page = await context.newPage();
-    await page.addInitScript(() => localStorage.setItem('pw.guide', 'sd'));
+    await page.addInitScript((t) => { localStorage.setItem('pw.guide', 'sd'); localStorage.setItem('pw.theme', t); }, theme);
     const note = (msg) => console.log(`  ! ${tag} ${lang}: ${msg}`);
     page.on('pageerror', (e) => note(e.message));
     page.on('console', (m) => m.type() === 'error' && note(m.text().slice(0, 200)));

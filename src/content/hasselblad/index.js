@@ -67,7 +67,9 @@ export function mount(ctx) {
   const off = bus.on('control:step', (e) => {
     if (e.device !== 'hasselblad' || e.name !== 'crank') return;
     clearTimeout(later);
-    later = setTimeout(build, 250); // out of the way of the crank's movement
+    // Not while the crank turns: a tap reports the new frame at once, and building the page would hold up the movement.
+    const wait = () => { later = setTimeout(() => (device.motion?.moving ? wait() : build()), 60); };
+    wait();
   });
 
   return {

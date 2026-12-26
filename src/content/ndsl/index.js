@@ -4,8 +4,9 @@ import './stage.css';
 import './object.css';
 import './item.css';
 import './platforms.css';
-import './skin.css';
-import { FACES, NAMES, WIPE } from '../../devices/ndsl-style.js';
+import './palette-1.css';
+import './palette-2.css';
+import { FACES, NAMES, STYLE } from '../../devices/ndsl-style.js';
 import TEXT from './text.js';
 import { burstHtml, choicesHtml, cutHtml, dress } from './letters.js';
 import { createPour } from './pour.js';
@@ -39,7 +40,8 @@ export function mount(ctx) {
   });
   const stage = createStage(ctx, { text, onChoose: (i) => device.library.select(i), onShelf: () => toPage(el) });
 
-  for (const root of [el, stage.el]) {
+  const roots = [el, stage.el];
+  for (const root of roots) {
     dress(root);
     FACES.forEach((face, i) => root.style.setProperty(`--face${i}`, face));
   }
@@ -63,7 +65,7 @@ export function mount(ctx) {
     settle();
     wipeEl.hidden = false;
     shelfEl.classList.add('is-covered');
-    pour = createPour(wipeEl, WIPE);
+    pour = createPour(wipeEl, STYLE.wipe);
     const shout = document.createElement('div');
     shout.className = 'nds-shout';
     shout.innerHTML = burstHtml() + cutHtml(NAMES[lang][index], index);
@@ -111,15 +113,20 @@ export function mount(ctx) {
   });
 
   // The bar moves up into the logo's place while that is away (bar.css), but only once it is held at the top.
-  const stuck = new IntersectionObserver((list) => {
-    const { intersectionRatio, boundingClientRect: { top } } = list.at(-1);
-    bar.classList.toggle('is-stuck', intersectionRatio < 1 && top < 200);
-  }, {
-    threshold: [0, 1], // 0: a quick flick can bring it from below the window straight to the top
-    rootMargin: `-${Math.ceil(parseFloat(getComputedStyle(bar).top)) + 1}px 0px 0px`,
+  // Asked of the place where it stands by itself: the bar moves, and a jump could then go unnoticed.
+  const place = document.createElement('i');
+  place.style.cssText = 'position:absolute;width:1px;height:1px';
+  bar.before(place);
+  const stuck = new IntersectionObserver((list) => bar.classList.toggle('is-stuck', !list.at(-1).isIntersecting), {
+    rootMargin: `-${Math.ceil(parseFloat(getComputedStyle(bar).top)) + 1}px 0px 1000000px`, // however far below still counts
   });
-  stuck.observe(bar);
+  stuck.observe(place);
 
+  const offPalette = bus.on('settings:change', ({ key }) => {
+    if (key !== 'palette') return;
+    roots.forEach(dress);
+    for (const b of stage.el.querySelectorAll('[data-palette-id]')) b.setAttribute('aria-pressed', String(b.dataset.paletteId === STYLE.id));
+  });
   const offState = bus.on('ndsl:state', update);
   mark(device.library.selected);
   shelf.show(device.library.selected);
@@ -127,6 +134,7 @@ export function mount(ctx) {
   return {
     dispose() {
       offState();
+      offPalette();
       settle();
       stuck.disconnect();
       item?.dispose();

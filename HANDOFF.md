@@ -67,6 +67,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.15 | NDSL 页：PS Vita、Switch、Switch 2 的盒子照实物重做 | Claude | 完成 | 等书影音清单 |
 | C6.16 | NDSL 页：导入用户的 276 款游戏，封面、简介、中英文 | Claude | 完成 | 动漫、电影、音乐还是示例 |
 | C6.17 | NDSL 页换成斯普拉顿 3 配色，其余 7 套各放一个分支 | Claude | 完成 | 用户选定 |
+| C6.18 | 哈苏过片掉帧、菲涅尔取景屏、NDSL 两套配色切换、默认浅色 | Claude | 完成 | 真机 Safari 未测 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -88,6 +89,14 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-27 · Claude · C6.18 哈苏过片、取景屏、NDSL 配色切换、默认浅色
+- 掉帧：点过片摇把时，画面重画和页面重建落在摇把转动的半途，停约 40–60 ms。现在都等部件停下再做（`motion.moving`；取景器合着时 `hasselblad.js` 用 `refresh()`，不用 `redraw()`）。
+- 取景屏：`hasselblad-glass.js` 的 `drawFresnel` 在照片上叠同心环纹（间距约 0.28 mm，越往外越明显）和中央微棱镜环，只画在外框以内。
+- 配色：`ndsl-style.js` 的 `PALETTES` 有两套（1 斯普拉顿 3，2 孤独摇滚），当前的在 `STYLE`，**用时现读，不要在导入时解构**。图案在 `content/ndsl/palette-1.css`、`palette-2.css`（代替 `skin.css`）。存在 `pw.palette`。下屏最下一行和放大后的菜单都能切换。
+- 默认浅色：没选过外观的一律浅色；iPod 里仍可选深色或跟随系统（`settings.js`、`index.html`）。
+- 顺手修：选中项的墨迹会挡住旁边按钮；从书架跳回时顶栏没收起，盖住“去书架”。
+- PLAN 改了第 1、2、5、6 节的相应几行。截图：`review/2026-12-27/` 的 `ndsl-*`、`hasselblad-*`，新增 `ndsl-palette2-1440.jpg`、`ndsl-palette2-390.jpg`、`hasselblad-finder-1440.jpg`、`hasselblad-finder-414.jpg`。
 
 ### 2026-12-27 · Claude · C6.17 NDSL 页：斯普拉顿 3 配色
 - 蓝紫 #6a45ff 加荧光黄 #eaff3d，图案是干刷笔触。用户从 7 套 demo 里选的，替换原来的粉蓝
@@ -117,8 +126,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - `formats.js` 的 `name` 从此是全称，窄标签用 `short`。改了平台名字要重跑 `tools/pipeline/ndsl-font.mjs`
 - 测试的 boxes 再拆成 `boxes1`、`boxes2`，`all.mjs` 现在 16 部分。图：`review/2026-12-26/ndsl-boxes-sony-sega-1440-dark.jpg`、`ndsl-platforms-<1440|390>-dark.jpg`（游戏名是测试用的）。真机和 Safari 没测
 
-### 2026-12-26 · Claude · C6.13 NDSL 页：任天堂各代的盒子
-- 收藏清单的 `format` 多了 fc、nes、sfc、snes、n64、gc、wii、wiiu、gw、gb、gbc、vb，日版盒子不同的另有 n64-jp、gc-jp、gb-jp、gbc-jp、gba-jp（名单和写法见 `library.md`）。GBA 的侧条从紫色改成银灰，和实物一致
-- 尺寸按收藏者量的数据和包装扫描图的比例；Virtual Boy 和 Game & Watch 没查到毫米数，是按图推的。FC、NES 的实物盒子没有平台条，为了好认加了一条
-- 里面的卡带搬到 `src/content/ndsl/media.js`；`over` 是画在标签上面的细节，`turned` 是侧着放的（超任卡带比盒子宽，抽出来再横过来）
-- 测试分成 `--part shelf` 和 `--part boxes` 并行，新增“平台名没被裁掉”。图在 `review/2026-12-26/ndsl-boxes-<open|shelf>-1440-dark.jpg`（游戏名是测试用的）。真机和 Safari 没测

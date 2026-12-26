@@ -235,5 +235,6 @@ export function createMotion({ root, device, bus, requestRender, parts }) {
       all.clear();
     },
   };
+  Object.defineProperty(api, 'moving', { get: () => raf !== 0 }); // something still turns by itself or by hand
   return api;
 }

@@ -1,4 +1,3 @@
-import { COLOR } from '../../devices/ndsl-style.js';
 import covers from './covers.json';
 
 /**
@@ -6,7 +5,8 @@ import covers from './covers.json';
  * drawn from the title. The same title always gets the same poster.
  */
 
-const { pink, blue, ink, paper, rose, deep } = COLOR;
+// The page's own colours, so the posters follow the palette
+const [pink, blue, ink, paper, rose, deep] = ['pink', 'blue', 'ink', 'paper', 'rose', 'deep'].map((name) => `var(--${name})`);
 const TINTS = [[blue, paper, ink, pink], [ink, pink, paper, blue], [paper, blue, ink, pink], [pink, ink, paper, blue], [deep, ink, pink, paper], [ink, blue, pink, paper], [rose, paper, ink, blue]];
 
 export const escape = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
