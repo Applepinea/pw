@@ -60,6 +60,14 @@ async function run(name) {
   const holdAt = async (h) => {
     await page.evaluate(([v, end]) => { const d = window.__pw.scroll.distance; window.scrollTo(0, d + ((0, eval)(end) - d) * v); }, [h, END]);
     await page.waitForFunction((v) => Math.abs(window.__pw.scroll.hold - v) < 0.0015 && window.__pw.scroll.p === 1, h);
+    // Until it has come to rest entirely: the last hundredth of a pixel takes a moment.
+    await page.evaluate(async () => {
+      for (let same = 0, was = -1, i = 0; same < 6 && i < 600; i += 1) {
+        await new Promise((ok) => requestAnimationFrame(ok));
+        same = window.__pw.scroll.hold === was ? same + 1 : 0;
+        was = window.__pw.scroll.hold;
+      }
+    });
     await page.waitForTimeout(80);
   };
   const arrive = (p) => page.waitForFunction((v) => (v === 1 ? window.__pw.scroll.p === 1 : Math.abs(window.__pw.scroll.p - v) < 0.004), p);

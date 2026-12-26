@@ -3,14 +3,14 @@ import { OUT } from './motion.js';
 
 /**
  * From the wheel's display to the start screen, as one change up: the shift lights run across, the gear shoots past the
- * camera, the rest of the display follows it in a wave, thin lines draw the grid, and the tiles come out of the depth
- * into it. Then a light passes over them, and the words and numbers arrive.
+ * camera, the rest of the display follows it in a wave, thin lines draw the grid, and the tiles float up into it from
+ * below, each at a speed of its own, as on a Smartisan phone when it is unlocked. Then a light passes over them, and the words and numbers arrive.
  *
  * Nothing here runs on time. Every part is a paused animation, `seek` sets all of them to a share of the way, so the
  * change goes as the page is scrolled, stops with it, and runs backwards the same way.
  */
 const TOTAL = 1000;
-/** When each part begins and how long it takes, in thousandths of the way. The last two are counted from the tile's start. */
+/** When each part begins and how long it takes, in thousandths of the way. The words are counted back from the tile's arrival. */
 const LIT = { from: 8, each: 7, len: 14 };
 const UNLIT = { from: 165, each: 7, len: 45 };
 const DIP = [40, 140]; // the display steps back before it is let go
@@ -18,8 +18,10 @@ const BACK = 0.95; // to this size
 const GEAR = { from: 145, len: 235 };
 const CELLS = { from: 185, spread: 190, len: 290 };
 const LINES = { from: 360, spread: 130, len: 210, gone: [820, 960] };
-const TILES = { from: 420, spread: 128, len: 330 };
-const WORDS = { from: 215, each: 14, len: 165 };
+const TILES = { from: 400, len: 330, slower: 150 }; // the last one takes so much longer
+const APART = [0.62, 0.24]; // how far the rows and the columns are pulled apart below the window, in window heights
+const FLOAT = 'cubic-bezier(0.22, 0.7, 0.16, 1)';
+const WORDS = { before: 320, each: 14, len: 165 };
 const LIGHT = { from: 745, len: 190 };
 const MORE = [870, 985];
 
@@ -146,21 +148,25 @@ export function createUpshift({ root, device, place, getTiles }) {
   }
 
   function bringTiles(tiles) {
-    const width = root.clientWidth;
-    tiles.forEach(({ el, rect }, i) => {
-      const from = TILES.from + (TILES.spread * i) / Math.max(4, tiles.length - 1);
-      const to = from + TILES.len;
-      const far = `translate3d(0px, 0px, ${-2.4 * depth}px) rotateX(-38deg)`;
-      const here = 'translate3d(0px, 0px, 0px) rotateX(0deg)';
+    const [width, height] = [root.clientWidth, root.clientHeight];
+    const range = (key) => { const all = tiles.map((t) => t.rect[key]); return [Math.min(...all), Math.max(...all)]; };
+    const [[top, low], [left, right]] = [range('top'), range('left')];
+    tiles.forEach(({ el, rect }) => {
+      // All set off together. What stands lower or further right has further to go: the plate closes up as it arrives.
+      const [row, col] = [(rect.top - top) / (low - top || 1), (rect.left - left) / (right - left || 1)];
+      const from = TILES.from;
+      const to = from + TILES.len + TILES.slower * (row * 0.7 + col * 0.3);
+      const far = `translate3d(0px, ${Math.round(height - top + height * (APART[0] * row + APART[1] * col))}px, 0px)`;
+      const here = 'translate3d(0px, 0px, 0px)';
       part(el, [
-        { offset: 0, transform: far, opacity: 0 }, { offset: from, transform: far, opacity: 0, easing: OUT },
-        { offset: from + TILES.len * 0.3, opacity: 1 }, { offset: to, transform: here }, { offset: TOTAL, transform: here, opacity: 1 },
+        { offset: 0, transform: far }, { offset: from, transform: far, easing: FLOAT }, { offset: to, transform: here }, { offset: TOTAL, transform: here },
       ], from, to);
 
       const face = el.querySelector(el.classList.contains('is-turned') ? '.f1-face.is-back' : '.f1-face');
       let k = 0;
       for (const word of face.children) {
-        const [a, b] = [from + WORDS.from + k * WORDS.each, from + WORDS.from + k * WORDS.each + WORDS.len];
+        const a = to - WORDS.before + k * WORDS.each;
+        const b = a + WORDS.len;
         const ghost = word.classList.contains('f1-ghost'); // the gear, which has come round again
         const [away, there] = ghost ? ['scale(1.7)', 'scale(1)'] : ['translateY(0.9em)', 'translateY(0em)'];
         part(word, [

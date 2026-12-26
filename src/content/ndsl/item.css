@@ -64,8 +64,8 @@
 .nds-facts .is-sample { background: var(--ink); color: var(--paper); }
 .nds-rating { display: block; width: 220px; margin: 0 0 22px 6px; overflow: visible; transform: rotate(-2deg); }
 .nds-rating path { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
-.is-off path { fill: rgb(255 255 255 / 0.35); }
-.is-on path { fill: var(--neon); transform-box: fill-box; transform-origin: center; }
+.nds-rating .is-off path { fill: rgb(255 255 255 / 0.35); }
+.nds-rating .is-on path { fill: var(--neon); transform-box: fill-box; transform-origin: center; }
 .nds-note { max-width: 30em; margin: 0 0 18px 6px; padding: 16px 26px 18px 22px; background: var(--paper); font-size: 17px; line-height: 1.7; clip-path: polygon(0 6px, 100% 0, calc(100% - 10px) 100%, 8px calc(100% - 4px)); white-space: pre-line; }
 .nds-credit { margin: 0 0 0 8px; font-size: 13px; }
 .nds-credit a { color: inherit; }

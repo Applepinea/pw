@@ -57,6 +57,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.5 | F1 页 | Claude | 完成 | 等两个在做的项目的资料 |
 | C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
 | C6.7 | 内容页第一轮修改 | Claude | 完成 | 等用户看；真机没测 |
+| C6.8 | iPod 错字、F1 磁贴动效 | Claude | 完成 | 等用户看 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -79,6 +80,11 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · C6.8 iPod 错字、F1 磁贴动效
+- 电脑上“这个网站”的“这”“网”笔画错位：浏览器还缓存着旧的 `pixel.woff2`，里面没有这两个字，改用了系统字体。字体从 `public/fonts/` 移到 `src/fonts/`，打包后文件名带内容哈希，内容一变就会重新下载（授权文件仍在 `public/fonts/`）。**以后加字体也放 `src/fonts/`，CSS 里写相对路径**
+- F1 磁贴改成锤子手机解锁那样入场：一起从下方浮上来，各行各列速度不同，到位时合拢，图标和文字跟着一起来（`upshift.js` 的 `TILES`、`APART`、`FLOAT`）。往回滚照样倒放。图标、配色、材质没有动，用户说不要改
+- `src/content/ndsl/item.css` 的 `.is-on path` 会影响别的页，已限定在 `.nds-rating` 里
+
 ### 2026-12-26 · Claude · C6.7 F1 页
 - 去掉安卓感：深色磁贴、细体字（Titillium Web，`node tools/pipeline/f1-font.mjs`）、项目列表做成计时塔，项目页由磁贴的面板和名称飞成页头，关闭时原路飞回
 - 仪表到磁贴的过渡重做：换挡灯扫过，挡位数字冲出屏幕，其余格子跟着飞过，磁贴从深处归位。全部只按 h 定位（`src/content/f1/upshift.js`，`holdVh: 130`），所以往回滚就是倒放，停在半路也行
@@ -87,7 +93,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 
 ### 2026-12-26 · Claude · C6.7 NDSL 页
 - 在 P5R 剪报风格里加了斯普拉遁：墨迹、滴墨、网点、荧光黄、胶带（`src/devices/ndsl-ink.js` 生成，颜色仍只在 `COLOR`）
-- 粘成一坨的原因是系统字体没有这么粗的中文，浏览器硬加粗。现在自带粗体字 `public/fonts/cut-*.woff2`。**改了收藏清单或本页文字后要跑 `node tools/pipeline/ndsl-font.mjs`**，没跑的新字会用系统字体
+- 粘成一坨的原因是系统字体没有这么粗的中文，浏览器硬加粗。现在自带粗体字 `src/fonts/cut-*.woff2`。**改了收藏清单或本页文字后要跑 `node tools/pipeline/ndsl-font.mjs`**，没跑的新字会用系统字体
 - 进出、换分类、拿起和放回都有动画，都比以前长；往回滚时菜单先退场，镜头再动（`holdVh: 60`）。换标题时各部件分层动，大画布只重画两次
 - `ctx.place(true)` 是新的（PLAN 5.8）
 - 分类条吸顶时背后有墨垫着（`bar.css`），标题和盒子从后面经过不会和字混在一起；英文手机版的字号改小，不再挤到隔壁
@@ -126,10 +132,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 站长自己的话填进 `src/content/ipod/text.js` 的 `personal`，填完跑 `node tools/pipeline/pixel-font.mjs` 重新生成字体
 - 手机横屏时 logo 移到左上角，免得盖住屏幕（`base.css`）
 - `node tools/test/all.mjs` 全部通过；主包 gzip 244.6 KB。Safari 和真机没测
-
-### 2026-12-26 · Claude · C6.6 哈苏页
-- Cuberto 风格的照片页：取景器里的照片在推进到底时离开毛玻璃，翻正、展开成自己的比例，后面按行排列；点开是全屏看图器（拖动、捏合、键盘）。转一圈过片摇柄换下一张
-- 代码在 `src/content/hasselblad/`，毛玻璃上画照片的部分在 `src/devices/hasselblad-glass.js`。放照片的方法写在 `src/content/hasselblad/photos.md`：照片放 `assets-src/photos/`，跑 `node tools/content/photos.mjs`，拍摄信息会全部去掉
-- 现在是九张画出来的占位图，标着“示例图”；此时相机上的毛玻璃仍是空的
-- 顺带改了公共部分：logo 垫底从一团模糊改成贴着字形的描边，页面可用 `--paper` 告诉它底色（`ui/logo.js`）；引导在页面里隐藏后动画也停
-- `node tools/test/all.mjs` 全部通过；主包 gzip 243.1 KB，本页 15.4 KB。Safari 和真机没测
