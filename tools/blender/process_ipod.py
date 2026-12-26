@@ -330,9 +330,10 @@ def main():
     around = plate('surround', surround, [[(x, z, -nx, -nz) for x, z, nx, nz in hole(b * 1.05, 1.3 * MM)], hole(0, 0.5 * MM)],
                    floor - 0.35 * MM, floor, 0, 0)
     gap = lathe('gap', gap_mat, c, mm([(0, -7.6), (26.2, -7.6)]), 64)
-    # Steel: turned round at the back.
+    # Steel: as wide as the front, from right behind the rim's edge to the back, where it turns round.
+    flush = 0.05
     r = 4.2
-    rows = [(0.35, BACK + 0.05)] + [(0.35 + r * (1 - math.cos(a)), REAR - r + r * math.sin(a)) for a in np.linspace(0, math.pi / 2, 8)]
+    rows = [(flush, LEDGE + 0.9)] + [(flush + r * (1 - math.cos(a)), REAR - r + r * math.sin(a)) for a in np.linspace(0, math.pi / 2, 8)]
     loops = [squircle(d) for d, _ in rows]
     n = len(loops[0])
     verts = [(x, y * MM, z) for loop, (_, y) in zip(loops, rows) for x, z, _, _ in loop]
