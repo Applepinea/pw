@@ -63,6 +63,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.11 | 哈苏页换成用户的 11 张照片 | Claude | 完成 | 等用户看 |
 | C6.12 | F1 页：两个进行中项目的资料、方块归位即可点、浅色模式淡青色 | Claude | 完成 | 等用户看 |
 | C6.13 | NDSL 页：任天堂各代主机和掌机的盒子 | Claude | 完成 | 等书影音清单 |
+| C6.14 | NDSL 页：PlayStation、PSP 和世嘉的盒子，游戏按平台分类 | Claude | 完成 | 等书影音清单 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -84,6 +85,13 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.14 NDSL 页：索尼、世嘉的盒子和平台分类
+- PS1、PS2、PS3、PSP 的盒子照实物重做，新增 `ps1-jp`、`ps3-old`（2009 年以前的左侧竖条）、`saturn`、`saturn-jp`、`md`、`md-jp`、`dc`、`dc-jp`。名单见 `library.md`
+- 尺寸：PSP、PS2、PS3、MD 的盒子有实测来源；美版 Saturn 的长盒和 MD 卡带没查到毫米数，是按图推的。盒子上的标志是手画的简化版，在新文件 `signs.js`
+- 游戏架子上多了一排平台按钮（`platforms.js`、`platforms.css`），名字用全称，至少有两个平台才出现；手机上是一条可以横推的带子。平台从 `format` 推出来，数字版可以另写 `platform`。选平台时木板不动，只换上面的东西，页面不会跳
+- `formats.js` 的 `name` 从此是全称，窄标签用 `short`。改了平台名字要重跑 `tools/pipeline/ndsl-font.mjs`
+- 测试的 boxes 再拆成 `boxes1`、`boxes2`，`all.mjs` 现在 16 部分。图：`review/2026-12-26/ndsl-boxes-sony-sega-1440-dark.jpg`、`ndsl-platforms-<1440|390>-dark.jpg`（游戏名是测试用的）。真机和 Safari 没测
 
 ### 2026-12-26 · Claude · C6.13 NDSL 页：任天堂各代的盒子
 - 收藏清单的 `format` 多了 fc、nes、sfc、snes、n64、gc、wii、wiiu、gw、gb、gbc、vb，日版盒子不同的另有 n64-jp、gc-jp、gb-jp、gbc-jp、gba-jp（名单和写法见 `library.md`）。GBA 的侧条从紫色改成银灰，和实物一致
@@ -116,8 +124,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 首次进入时方块亮起那一下会卡 100 毫秒：显卡第一次画渐变要现编译。`base.css` 的 `#loading.is-first::after` 在加载时先画两个像素。圆形渐变是另一种，量到也要约 40 毫秒，所以这页没用
 - `base.css` 的“减弱动态效果”从极短过渡改成没有过渡：以前改完尺寸马上量，量到的是旧值，项目页会排错
 - 测试加了空格波浪、网格对齐、小窗口下项目页从顶部开始；全套通过。主包 gzip 248.9 KB，本页 JS 13.6、CSS 4.3 KB。`review/2026-12-26/f1-<1440|414>-<light|dark>.jpg` 已重拍。Safari 和真机没测
-
-### 2026-12-26 · Claude · C6.8 iPod 错字、F1 磁贴动效
-- 电脑上“这个网站”的“这”“网”笔画错位：浏览器还缓存着旧的 `pixel.woff2`，里面没有这两个字，改用了系统字体。字体从 `public/fonts/` 移到 `src/fonts/`，打包后文件名带内容哈希，内容一变就会重新下载（授权文件仍在 `public/fonts/`）。**以后加字体也放 `src/fonts/`，CSS 里写相对路径**
-- F1 磁贴的入场动效做了一版，已由 C6.9 取代。图标、配色、材质没有动，用户说不要改
-- `src/content/ndsl/item.css` 的 `.is-on path` 会影响别的页，已限定在 `.nds-rating` 里

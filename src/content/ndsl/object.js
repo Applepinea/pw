@@ -12,7 +12,7 @@ const inset = (list) => `inset:${list.map((v) => `calc(var(--mm)*${v})`).join(' 
 
 /** The printed front: picture, platform band, shine. */
 function front(item, format, lang) {
-  const { size: [w, h], art, strip, badge, align, kind } = format;
+  const { size: [w, h], art, strip, mark, badge, align, kind } = format;
   const [side, breadth, bg, color, text, letters] = strip ?? [];
   const room = [...art];
   if (side === 'top') room[0] += breadth;
@@ -27,7 +27,7 @@ function front(item, format, lang) {
       : side === 'top' ? [art[3], art[0], w - art[1] - art[3], breadth]
         : side === 'bottom' ? [art[3], h - art[2] - breadth, w - art[1] - art[3], breadth]
           : [side === 'left' ? art[3] : w - art[1] - breadth, art[0], breadth, h - art[0] - art[2]];
-    band = `<b class="nds-strip is-${side}${align ? ` at-${align}` : ''}" style="${box(place)};background:${bg};color:${color}${letters ? `;font-size:calc(var(--mm)*${letters})` : ''}"><span${across ? ' class="is-tall"' : ''}>${text}</span></b>`;
+    band = `<b class="nds-strip is-${side}${align ? ` at-${align}` : ''}" style="${box(place)};background:${bg};color:${color}${letters ? `;font-size:calc(var(--mm)*${letters})` : ''}"><span${across ? ' class="is-tall"' : ''}>${text}</span>${mark ? `<i class="nds-mark">${mark}</i>` : ''}</b>`;
   }
   if (badge) band += `<b class="nds-badge" style="${box(badge)};background:${badge[4]}">${badge[5]}</b>`;
   return `<div class="nds-art" style="${inset(room)}">${coverHtml(item, { ratio, lang })}</div>${band}${kind === 'case' || kind === 'tape' ? '<i class="nds-shine"></i>' : ''}`;
@@ -36,7 +36,7 @@ function front(item, format, lang) {
 function media(item, format, lang) {
   const m = MEDIA[format.media];
   const [w, h] = m.size;
-  const size = `--mw:${w};--mh:${h};--lift:${m.lift ?? 1}`;
+  const size = `--mw:${w};--mh:${h};--lift:${m.lift ?? 1}${m.middle ? ';--at:50%' : ''}`;
   const print = (ratio) => coverHtml(item, { ratio, lang, plain: true });
   if (format.media === 'record') {
     const grooves = [146, 134, 121, 108, 95, 82, 69].map((r) => `<circle cx="150" cy="150" r="${r}"/>`).join('');
@@ -67,7 +67,8 @@ export function objectHtml(item, { lang, whole = false }) {
   if (whole && kind === 'case') {
     const lining = format.manual ? `<div class="nds-manual">${coverHtml(item, { ratio: (w * 0.76) / (h * 0.82), lang })}</div>`
       : `<div class="nds-print">${coverHtml(item, { ratio: w / h, lang, plain: true })}</div><i class="nds-tint" style="opacity:${format.print}"></i>`;
-    parts = face('is-tray', `<i class="nds-well${MEDIA[format.media].round ? ' is-round' : ''}" style="--mw:${MEDIA[format.media].size[0]}"></i>${media(item, format, lang)}`)
+    const { size: [mw, mh], round, middle } = MEDIA[format.media];
+    parts = face('is-tray', `<i class="nds-well${round ? ' is-round' : ''}${middle ? ' is-middle' : ''}" style="--mw:${mw};--mh:${mh}"></i>${media(item, format, lang)}`)
       + `<div class="nds-hinge">${back}${face('is-spine-in')}<div class="nds-lid">${cover}${face('is-inner', lining)}</div></div>`;
   } else if (whole && kind !== 'flat') {
     parts = face('is-back') + media(item, format, lang) + (kind === 'box' ? face('is-flap') : '') + parts;

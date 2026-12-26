@@ -10,6 +10,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import subsetFont from 'subset-font';
 import { NAMES, unitOf } from '../../src/devices/ndsl-style.js';
+import { FORMATS } from '../../src/content/ndsl/formats.js';
 import TEXT from '../../src/content/ndsl/text.js';
 
 const uniq = (s) => [...new Set(s)].sort().join('');
@@ -18,7 +19,7 @@ const names = [...NAMES.zh, ...NAMES.en].join('');
 const units = [0, 1, 2, 3].map((i) => unitOf('zh', i, 1)).join('');
 const titles = JSON.stringify(JSON.parse(readFileSync('src/content/ndsl/library.json', 'utf8')));
 const han = (s) => s.replace(/[^\u2e80-\uffef]/g, '');
-const all = uniq(`${ascii}·—…“”、，。！？：${names}${units}我的收藏${JSON.stringify(TEXT)}${titles}`);
+const all = uniq(`${ascii}·—…“”、，。！？：${names}${units}我的收藏${JSON.stringify(TEXT)}${JSON.stringify(Object.values(FORMATS).map((f) => f.name))}${titles}`);
 
 const few = uniq(`${names}${units}${TEXT.zh.empty}`);
 const FONTS = [

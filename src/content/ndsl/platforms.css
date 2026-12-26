@@ -1,0 +1,36 @@
+/* The consoles over the shelf of games (platforms.js): strips of tape, the chosen one torn off in neon */
+.nds-platforms { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: 1240px; margin: 20px auto -8px; padding: 6px 22px; }
+.nds-platforms button { position: relative; flex: none; padding: 5px 0; border: 0; background: none; color: var(--paper); font: 400 19px / 1 var(--fat); cursor: pointer; rotate: -1.4deg; z-index: 0; }
+.nds-platforms button:nth-child(even) { rotate: 1.1deg; }
+.nds-platforms button:nth-child(3n) { rotate: -0.5deg; }
+.nds-platforms span { position: relative; display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 17px 0 16px; white-space: nowrap; }
+.nds-platforms span::before, .nds-platforms span::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--ink); clip-path: polygon(5px 6%, 100% 0, calc(100% - 7px) 100%, 0 93%); }
+.nds-platforms span::before { inset: -4px -5px; background: var(--ink); opacity: 0; }
+.nds-platforms b { font-weight: 400; color: var(--neon); }
+.nds-platforms [aria-pressed="true"] { z-index: 1; color: var(--ink); }
+.nds-platforms [aria-pressed="true"] span::before { opacity: 1; }
+.nds-platforms [aria-pressed="true"] span::after { background: var(--neon); }
+.nds-platforms [aria-pressed="true"] b { color: var(--ink); }
+
+/* They come in one after the other, like the title's letters, and the chosen one jumps. */
+.nds-platforms span { scale: 0 0.4; transform-origin: 0 50%; transition: scale 200ms ease-in; }
+.nds-shelf:not(.is-covered) .is-in.nds-platforms span { scale: 1; transition: scale 620ms var(--jelly) calc(300ms + var(--n) * 45ms); }
+.nds-shelf:not(.is-covered) .is-in.nds-platforms.is-used span { transition: scale 480ms var(--jelly); }
+.nds-shelf:not(.is-covered) .is-in.nds-platforms [aria-pressed="true"] span { scale: 1.08; }
+.nds-shelf:not(.is-covered) .is-in.nds-platforms button:active span { scale: 0.92; transition-duration: 80ms; }
+@media (hover: hover) {
+  .nds-shelf:not(.is-covered) .is-in.nds-platforms [aria-pressed="false"]:hover span { scale: 1.06; }
+  .nds-platforms [aria-pressed="false"]:hover { color: var(--neon); }
+}
+
+/* The planks that are needed again stay where they are while their things are changed. */
+.nds-shelf .nds-row.is-kept::before, .nds-shelf .nds-row.is-kept::after { transform: none; transition: none; }
+.nds-row.is-kept .nds-tag { transition: opacity 160ms; }
+.nds-row.is-kept:not(.is-in) .nds-tag { opacity: 0; }
+
+/* A phone has no room for a wall of names: one strip to push along with the finger, cut off where it goes on */
+@media (max-width: 619px) {
+  .nds-platforms { flex-wrap: nowrap; gap: 7px; margin-top: 14px; padding: 6px 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .nds-platforms::-webkit-scrollbar { display: none; }
+  .nds-platforms span { height: 38px; }
+}

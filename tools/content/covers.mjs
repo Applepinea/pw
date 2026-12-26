@@ -112,10 +112,11 @@ async function main() {
   const count = { local: 0, loaded: 0, kept: 0, missing: [] };
 
   const seen = new Set();
-  for (const { id, format } of all) {
+  for (const { id, format, platform } of all) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id ?? '')) throw new Stop(`id 只能用小写字母、数字和连字符：${JSON.stringify(id)}`);
     if (seen.has(id)) throw new Stop(`id 重复了：${id}`);
     if (!FORMATS[format]) throw new Stop(`${id} 的 format 不认识：${JSON.stringify(format)}。可以用的写在 src/content/ndsl/library.md。`);
+    if (platform !== undefined && !FORMATS[platform]) throw new Stop(`${id} 的 platform 不认识：${JSON.stringify(platform)}。写法和 format 一样。`);
     seen.add(id);
   }
 

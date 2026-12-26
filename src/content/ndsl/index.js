@@ -3,6 +3,7 @@ import './bar.css';
 import './stage.css';
 import './object.css';
 import './item.css';
+import './platforms.css';
 import { COLOR, FACES, NAMES } from '../../devices/ndsl-style.js';
 import TEXT from './text.js';
 import { burstHtml, choicesHtml, cutHtml, dress } from './letters.js';
@@ -30,7 +31,7 @@ export function mount(ctx) {
 
   let item = null;
   const shelf = createShelf({
-    el: shelfEl, lang, text,
+    el: shelfEl, lang, text, isStill,
     onPick(chosen, button) {
       item ??= openItem({ item: chosen, button, host: el, lang, text, isStill, onClosed: () => { item = null; } });
     },

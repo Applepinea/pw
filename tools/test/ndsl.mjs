@@ -1,5 +1,5 @@
-// Usage: node tools/test/ndsl.mjs [--only desktop,mobile,covers] [--part shelf | boxes] [--shots <dir>]
-// boxes: opens every format. shelf: everything else. Without --part both, one after the other.
+// Usage: node tools/test/ndsl.mjs [--only desktop,mobile,covers] [--part shelf | boxes | boxes1 | boxes2] [--shots <dir>]
+// boxes: opens every format; boxes1 and boxes2 are its halves. shelf: everything else. Without --part both, one after the other.
 // The DS Lite's library: categories in step on the device, the stage and the page; every format opened; the empty shelf;
 // both languages; and tools/content/covers.mjs against a mock server (never the real SteamGridDB).
 // The page gets a list of its own with one item of every format, so the owner's list does not matter here.
@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const shots = opt('shots', '.tmp/shots-ndsl');
 mkdirSync(shots, { recursive: true });
-const part = opt('part');
+const [, part, half] = /^(\D*)(\d?)$/.exec(opt('part', ''));
 const wanted = (n) => !opt('only') || opt('only').split(',').includes(n);
 
 const MUSIC = ['cd', 'vinyl', 'cassette'];
@@ -28,13 +28,14 @@ const make = (list) => list.map((format, i) => ({
 }));
 const LIBRARY = { anime: [], films: make(FILMS), games: make(GAMES), music: make(MUSIC) };
 Object.assign(LIBRARY.games[1], { title: { zh: '名字特别长的一个测试条目，看看会不会挤坏版面', en: 'A Test Entry With a Remarkably Long Name to See Whether Anything Breaks' }, by: '某个工作室', note: '很长的一段感想。'.repeat(24) });
+LIBRARY.games.find((g) => g.format === 'digital').platform = 'switch';
 LIBRARY.music[0].title = '<b>"&quot;';
 const COVERS = { 't-ps5': { v: 'abc', source: 'https://www.steamgriddb.com/grid/1', author: 'Somebody', game: 1 } };
 
 async function browserRuns(names) {
   const picture = await sharp({ create: { width: 560, height: 840, channels: 3, background: '#7a4' } }).webp().toBuffer();
   const server = await createServer({
-    server: { port: part === 'boxes' ? 5322 : 5312, strictPort: true, hmr: false, watch: null },
+    server: { port: part === 'boxes' ? 5322 + Number(half) : 5312, strictPort: true, hmr: false, watch: null },
     logLevel: 'error',
     plugins: [{
       name: 'pw-test-hooks',
@@ -120,9 +121,11 @@ async function run(name, browser, base) {
   /** Every format, opened. */
   const everyBox = async () => {
     const cells = [];
-    for (const [category, formats] of [[2, GAMES], [1, FILMS], [3, MUSIC]]) {
+    const middle = Math.ceil(GAMES.length / 2) + 3;
+    const parts = [[2, GAMES, GAMES.slice(0, middle)], [2, GAMES, GAMES.slice(middle)], [1, FILMS, FILMS], [3, MUSIC, MUSIC]];
+    for (const [category, all, formats] of parts.filter((_, i) => !half || (half === '1') === (i === 0))) {
       await page.evaluate((c) => window.__pw.app.getCurrent().instance.library.select(c), category);
-      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, formats.length);
+      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, all.length);
       await calm();
       for (const format of formats) {
         const button = page.locator(`[data-id="t-${format}"]`);
@@ -154,8 +157,8 @@ async function run(name, browser, base) {
     const [cw, ch] = [cells[0].info.width, cells[0].info.height];
     const cols = mobile ? 8 : 5;
     await sharp({ create: { width: cols * cw, height: Math.ceil(cells.length / cols) * ch, channels: 3, background: '#222' } })
-      .composite(cells.map((c, i) => ({ input: c.data, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 82 }).toFile(`${shots}/${name}-formats.jpg`);
-    check(await page.evaluate(() => document.querySelector('[data-id="t-cd"] b').textContent) === '<b>"&quot;', 'titles are shown as written, not as HTML');
+      .composite(cells.map((c, i) => ({ input: c.data, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 82 }).toFile(`${shots}/${name}-formats${half}.jpg`);
+    if (half !== '1') check(await page.evaluate(() => document.querySelector('[data-id="t-cd"] b').textContent) === '<b>"&quot;', 'titles are shown as written, not as HTML');
   };
 
   const walk = async () => {
@@ -276,6 +279,55 @@ async function run(name, browser, base) {
       return list.filter(([, b, o]) => o.left < b.left - 4 || o.right > b.right + 4 || o.height < 40).map(([id]) => id);
     });
     check(wide.length === 0, `every object fits its place on the shelf (${wide.join() || 'all'})`);
+    // One console at a time. Its name stands there in full, and both regions' boxes count as the same console.
+    const chip = (id) => page.locator(`[data-platform="${id}"]`);
+    const there = () => page.evaluate(() => [...document.querySelectorAll('.nds-pick')].map((e) => e.dataset.id.slice(2)).join());
+    const consoles = await page.evaluate(() => [...document.querySelectorAll('.nds-platforms button')].map((e) => [e.querySelector('span').firstChild.data, Number(e.querySelector('b').textContent)]));
+    const full = ['全部', 'Family Computer', 'Super Nintendo Entertainment System', 'PlayStation', 'PlayStation 2', 'PlayStation 3', 'PlayStation Portable', 'Sega Saturn', 'Sega Mega Drive', 'Sega Dreamcast'];
+    check(full.every((n) => consoles.some(([m]) => m === n)) && !consoles.some(([n]) => /日版|早期|数字版/.test(n)) && new Set(consoles.map(([n]) => n)).size === consoles.length, `the consoles are named in full, each once (${consoles.length - 1})`);
+    check(consoles[0][1] === GAMES.length && consoles.slice(1).reduce((n, [, v]) => n + v, 0) === GAMES.length, 'every game belongs to one of them');
+    await page.evaluate(() => window.scrollTo({ top: document.querySelector('.nds-shelf').getBoundingClientRect().top + scrollY - 60, behavior: 'instant' }));
+    await calm();
+    const at = await page.evaluate(() => scrollY);
+    for (const [id, want] of [['ps1', 'ps1,ps1-jp'], ['switch', 'switch,digital'], ['dc', 'dc,dc-jp']]) {
+      await tap(chip(id));
+      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, want.split(',').length);
+      await calm();
+      const now = await page.evaluate(() => {
+        const on = document.querySelectorAll('.nds-platforms [aria-pressed="true"]');
+        const { left, right } = on[0].getBoundingClientRect();
+        return { on: on.length, id: on[0].dataset.platform, seen: left >= 0 && right <= innerWidth, n: parseInt(document.querySelector('.nds-head p').textContent, 10), y: scrollY, up: [...document.querySelectorAll('.nds-stand')].every((e) => getComputedStyle(e).opacity === '1') };
+      });
+      check(await there() === want && now.on === 1 && now.id === id && now.seen && now.n === want.split(',').length && now.y === at && now.up, `only ${id}: ${await there()} (${JSON.stringify(now)}, was at ${at})`);
+    }
+    if (mobile) {
+      const strip = () => page.evaluate(() => [document.querySelector('.nds-platforms').scrollLeft, scrollY, document.querySelector('.nds-platforms [aria-pressed="true"]').dataset.platform]);
+      const was = await strip();
+      const y = await page.evaluate(() => { const { top, height } = document.querySelector('.nds-platforms').getBoundingClientRect(); return top + height / 2; });
+      await touch('touchStart', [{ x: 120, y }]);
+      for (let i = 1; i <= 10; i++) { await touch('touchMove', [{ x: 120 + i * 20, y: y + i }]); await page.waitForTimeout(16); }
+      await touch('touchEnd', []);
+      await page.waitForTimeout(300);
+      const is = await strip();
+      check(is[0] < was[0] - 100 && is[1] === was[1] && is[2] === was[2], `a finger pushes the strip of consoles along and chooses nothing (${was} / ${is})`);
+    }
+    await shot('platform');
+    await overflow('with one console');
+    await page.evaluate(() => { for (const id of ['ps2', 'psp', 'saturn', 'md']) document.querySelector(`[data-platform="${id}"]`).click(); });
+    await page.waitForTimeout(400);
+    check(await there() === 'md,md-jp', `four quick choices: the last one counts (${await there()})`);
+    if (!mobile) {
+      await page.setViewportSize({ width: 1000, height: 900 });
+      await page.waitForFunction(() => document.querySelector('.nds-shelf').style.getPropertyValue('--columns') === '4');
+      check(await there() === 'md,md-jp', 'another width keeps the choice');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForFunction(() => document.querySelector('.nds-shelf').style.getPropertyValue('--columns') === '5');
+    }
+    await tap(chip(''));
+    await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, GAMES.length);
+    await calm();
+    check(await page.locator('.nds-row.is-kept').count() === 0, 'all of them again');
+
     // Down the page: the bar stays, and moves up when the logo leaves
     await page.evaluate(() => scrollBy(0, 300));
     await page.waitForTimeout(500);
@@ -395,6 +447,10 @@ async function run(name, browser, base) {
     await tap(page.locator('.nds-bar .nds-choice').nth(1));
     await page.waitForTimeout(80);
     check(await state() === '1,1,1,1', 'reduced motion changes the shelf at once');
+    await tap(page.locator('.nds-bar .nds-choice').nth(2));
+    await page.waitForTimeout(80);
+    await tap(page.locator('[data-platform="psp"]'));
+    check(await page.evaluate(() => [...document.querySelectorAll('.nds-pick')].map((e) => e.dataset.id).join()) === 't-psp', 'and the console');
     await tap(page.locator('.nds-pick').first());
     check(await page.locator('.nds-item.is-open').count() === 1, 'and opens at once');
     await page.keyboard.press('Escape');
