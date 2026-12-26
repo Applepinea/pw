@@ -6,7 +6,7 @@
 const STORE = 'pw.guide'; // letters of what the visitor has already done: s = sideways, d = down
 const NUDGE_AFTER = 1400; // ms of quiet
 
-const CHEVRON = '<svg viewBox="0 0 12 24" aria-hidden="true"><path d="M10 2 2 12l8 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const chevron = (d) => `<svg viewBox="0 0 12 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /**
  * @param {{
@@ -28,8 +28,8 @@ export function createGuide({ el, bus, i18n, order, first, onSelect, onStep, onE
     b.addEventListener('click', act);
     return b;
   };
-  const prev = button('guide-side is-prev', () => onStep(-1), CHEVRON);
-  const next = button('guide-side is-next', () => onStep(1), CHEVRON);
+  const prev = button('guide-side is-prev', () => onStep(-1), chevron('M10 2 2 12l8 10'));
+  const next = button('guide-side is-next', () => onStep(1), chevron('M2 2l8 10-8 10'));
   const down = button('guide-down', onEnter, '<i></i>');
   const dots = document.createElement('div');
   dots.className = 'guide-dots';

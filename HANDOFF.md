@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
+P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，Gemini 不用再写 G6.1**
 
 线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
@@ -50,14 +50,19 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 | G5.2 | 无障碍 | Gemini | 完成 | Label-in-Name + canvas aria-label |
 | G5.3 | SEO 文案 | Gemini | 完成 | meta description + OG + theme-color |
 | C5.2 | 全站性能复测 | Claude | 完成 | 预算全部达标；iPhone 只有用户的体感确认 |
-| U6.1 | 定内容和内容页风格 | 用户 | 待办 | |
-| G6.1 | 内容页 | Gemini | 待办 | |
+| U6.1 | 定内容和内容页风格 | 用户 | 完成 | 手写大纲 |
+| C6.2 | logo、加载画面、引导、设置、内容页接口 | Claude | 完成 | 顶栏已去掉 |
+| C6.3 | iPod 页 | Claude | 进行中 | |
+| C6.4 | NDSL 页 | Claude | 进行中 | |
+| C6.5 | F1 页 | Claude | 进行中 | |
+| C6.6 | 哈苏页 | Claude | 进行中 | |
+| U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
 
 ## 等待中
 
-- 用户：补充四台设备的内容需求（U6.1）；需要域名的话自己购买（U6.2）。
+- 用户（U6.3）：书影音清单；照片放 `assets-src/photos/`；iPod neo 和 GBC 摄像头两个项目的资料；“关于本站”的文字。需要域名的话自己购买（U6.2）。
 
 ## 待议
 
@@ -72,6 +77,14 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.2 顶栏去掉，换成 logo 和引导
+- 用户的大纲：顶部中央放 CSA logo，点击小球旋转并回到最上方；加载画面用橙色的 A；顶栏完全去掉；所有设置放进 iPod
+- 新文件：`ui/logo.js`、`ui/logo-art.js`（由 `tools/brand/logo.mjs` 从原图重新拟合，143 KB 变 3.8 KB）、`ui/guide.js`（圆点、箭头、下划线；第一次来时下一台设备会探头）、`ui/page.js`（内容页按需加载）、`core/settings.js`、`core/glide.js`。删掉 `ui/nav.js`；`credits.js` 移到 `content/ipod/`
+- 引导做过一次就不再出现，记在 localStorage 的 `pw.guide`；要重看就清掉它
+- iPod 背光：开是黑白屏，关是绿屏；屏幕的 `bg` 现在可以是函数，内容页底色自动跟着变，不用再手动对齐
+- 改了 `PLAN.md` 第 3 节文件结构、5.1、5.3，新增 5.8 内容页接口，任务表 P5
+- e2e 四组通过，JS gzip 242 KB（预算 250）；真机没测
 
 ### 2026-12-26 · Claude · F1 仪表照迈凯伦实车重做，每个操作都有反馈
 - 用户点名要做，改了 `src/`：`devices/f1.js` 重写逻辑；新增 `devices/f1-dash.js`（画面，三页 RACE / QUALI / SETUP）和 `devices/f1-lamps.js`（21 颗灯，一次 draw call）；`devices/motion.js` 的 hold 类零件加 `onHold(share)`
@@ -89,24 +102,3 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - NDSL logo：两圈凸起的圆边（0.4 mm 高）；网站的光从下方来，凸边会看成凹槽，所以它的法线前后翻转过，看着像光从上方来
 - NDSL 下屏：按实物照片重做凸台（等宽弧面升起、钻到转轴下面，用不带清漆的 `matte` 材质，否则展开途中会反出两条亮线；烘焙阴影换成均匀的、细边、低一级的磨砂框、黑边），`screen_bottom` 抬高到接近齐平；十字键刻线改细，按键缝加宽，字母调淡。节点名没变。注意：按键必须是单材质的一个网格，否则会被拆成 `btn_dpad_1` 之类的子块，点击认不出来
 - 没改 `src/`。NDSL 13.9k 面、1.57 MB，iPod 17.4k 面、0.81 MB；e2e 四组通过；真机没测
-
-### 2026-12-26 · Claude · NDSL 外盖去掉亚克力层
-- 用户看过后要求去掉：外盖改成一整块不透明塑料，节点 `lid_glass` 没有了；圆角和其他小零件不变。12.2k 面，1.56 MB。iPod 的亚克力保留
-- 改了 `src/`（用户点名）：`devices/ndsl.js` 撤掉亚克力材质，加 `softenCoat`（清漆在掠射角淡出，否则浅色背景下外盖有一圈黑线）；`devices/ipod-materials.js` 还原到上一版
-- 实测：e2e 四组通过，JS gzip 238.2 KB；真机没测。截图 `review/2026-12-26/ndsl-*` 已重拍
-
-### 2026-12-26 · Claude · NDSL 外盖和小零件对照实物重做
-- 模型：外盖重建（圆角曲率连续，彩色内胆外包一层薄亚克力，节点 `lid_glass`）；新做扬声器孔、麦克风和 MIC 字、转轴上两盏灯、耳机孔、屏幕黑边；底座前角改圆。13.2k 面，1.57 MB
-- 按钮边缘的脏痕：原因是烘焙阴影被压缩成色块。已从贴图里清掉，缝隙改用模型做；粗糙度贴图改用 UASTC（`optimize.mjs --data-codec`）
-- 改了 `src/`（用户点名）：`devices/ndsl.js` 给 `lid_glass` 接亚克力材质；`devices/ipod-materials.js` 的 `makeAcrylic` 加反光强度参数
-- iPod 用户已确认定稿
-- 实测：e2e 四组通过，JS gzip 238.2 KB；真机没测
-- 改了 `PLAN.md` 预算里 NDSL 一行；截图在 `review/2026-12-26/` 的 `ndsl-*`
-
-### 2026-12-26 · Claude · iPod 外形、按键、屏幕对照实物重做
-- 模型：正面和背壳按照片重建；圆角曲率连续，各层由同一轮廓等距内缩，透明边四周等宽；四个外圈键做成鼓起的圆环，转盘改平，屏幕加黑框；亚克力前缘是 2.5D 弧面，最外圈透出不锈钢边。17.7k 面，0.81 MB
-- 改了 `src/`（用户点名）：新增 `devices/ipod-materials.js`（亚克力和亮面塑料）；`devices/ipod.js` 接材质、转盘随手指微倾；`devices/ipod-lcd.js`、`styles/content.css`、`devices/placeholder.js` 屏幕改黑白；`core/press.js` 支持 `pressTilt`；`config.js` 的 iPod `pitch` 改 0
-- 注意：正面不要画有形状的反光，用户说太刻意；光泽只留在曲面和边缘
-- 注意：内容页底色要和 `ipod-lcd.js` 的 `LCD_BG` 一致（现在 `#cdd1d4`）
-- 实测：e2e 四组通过；五个键和转盘用真实鼠标按过，松手都回位；JS gzip 238.1 KB；真机没测
-- 改了 `PLAN.md` 文件结构、模型约定、预算的相关行；截图在 `review/2026-12-26/` 的 `ipod-*`

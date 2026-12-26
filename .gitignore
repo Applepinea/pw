@@ -9,3 +9,8 @@ assets-src/
 Thumbs.db
 .claude/settings.local.json
 __pycache__/
+.claude/worktrees/
+# Keys, such as STEAMGRIDDB_API_KEY
+.env
+.env.*
+*.local

@@ -154,7 +154,7 @@ button:focus-visible {
   top: calc(14px + var(--safe-top));
   left: 50%;
   z-index: 30;
-  width: 92px;
+  width: 100px;
   padding: 6px;
   border: 0;
   background: none;
@@ -180,7 +180,15 @@ button:focus-visible {
   transform: translate(-50%, -140%);
 }
 
+#logo::before {
+  content: "";
+  position: absolute;
+  inset: -14px -26px;
+  background: radial-gradient(closest-side, var(--behind, transparent) 55%, transparent);
+}
+
 .logo-art {
+  position: relative;
   display: block;
   width: 100%;
 }
@@ -431,7 +439,7 @@ button:focus-visible {
 @media (max-width: 520px) {
   #logo {
     top: calc(8px + var(--safe-top));
-    width: 80px;
+    width: 84px;
   }
 
   #nav .guide-side {

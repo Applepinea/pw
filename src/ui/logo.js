@@ -26,6 +26,7 @@ export function createLogo({ el, bus, i18n, onClick, getScreenColor, getPageTop 
 
   function paint() {
     const color = p > 0.8 ? getScreenColor() : null;
+    el.style.setProperty('--behind', color || 'transparent'); // keeps text passing under it from running into it
     el.dataset.tone = (color ? isDark(color) : document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
   }
 

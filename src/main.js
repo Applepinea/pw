@@ -287,7 +287,7 @@ createGuide({
   onStep: (dir) => (dir > 0 ? app.next() : app.prev()),
   onEnter: () => glide.to(enterDistance(), 2.6),
   canNudge: () => !reducedMotion && scroll?.p === 0 && !carousel.active && Boolean(app.getNeighbor(1)?.drawn) && !document.hidden,
-  onNudge: () => carousel.nudge(window.innerWidth < window.innerHeight ? 0.24 : 0.3),
+  onNudge: () => carousel.nudge(window.innerWidth < window.innerHeight ? 0.24 : 0.37),
 });
 
 // A button that a device kept pressed (Hasselblad T catch)
