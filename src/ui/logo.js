@@ -14,7 +14,8 @@ const HALO = `<g class="logo-halo"><circle cx="41" cy="50" r="18"/>${LOGO.match(
 /**
  * The logo at the top. A click spins its ball and goes back to the top. Its letters take the colour that can be seen
  * on whatever is behind them: the scene, or the device's screen once that fills the window. Further down a page it
- * takes the page's own `--paper` (#rrggbb), if its styles have one. Pictures and text passing below end at its edge.
+ * takes the page's own `--paper` (#rrggbb), if its styles have one; a page that covers the screen in another colour says
+ * so by `--sheet` (and sends `sheet:change`). Pictures and text passing below end at its edge.
  * @param {{
  *   el: HTMLButtonElement, bus: import('../core/bus.js').EventBus, i18n: import('../i18n/index.js').I18n,
  *   onClick: () => void,
@@ -31,7 +32,8 @@ export function createLogo({ el, bus, i18n, onClick, getScreenColor, page, getPa
   let spin = null;
 
   function paint() {
-    const color = p > 0.8 ? (deep && getComputedStyle(page).getPropertyValue('--paper').trim()) || getScreenColor() : null;
+    const own = (name) => getComputedStyle(page).getPropertyValue(name).trim();
+    const color = p > 0.8 ? own('--sheet') || (deep && own('--paper')) || getScreenColor() : null;
     el.style.setProperty('--behind', color || 'transparent');
     el.dataset.tone = (color ? isDark(color) : document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
   }
@@ -66,7 +68,7 @@ export function createLogo({ el, bus, i18n, onClick, getScreenColor, page, getPa
     p = e.p;
     if (before !== p > 0.8) paint();
   });
-  for (const type of ['theme:change', 'settings:change', 'device:ready']) bus.on(type, paint);
+  for (const type of ['theme:change', 'settings:change', 'device:ready', 'sheet:change']) bus.on(type, paint);
   bus.on('lang:change', label);
   label();
   paint();

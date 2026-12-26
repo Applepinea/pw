@@ -15,8 +15,8 @@ function paint(hex) {
  *   id: string, name: string, line: string, text: string, paint: string, icon: string, tile: 'small' | 'medium' | 'wide',
  *   no: string, place in the list, for those that are done
  *   url: string, language: string, stars: number | null, pushed: Date | null, release: { tag: string, url: string } | null,
- *   doing: boolean, progress: number | null, links: { label: string, url: string }[],
- *   stages: { name: string, done: boolean }[], images: { src: string, alt: string }[],
+ *   doing: boolean, progress: number | null, in percent, note: string, or in words, links: { label: string, url: string }[],
+ *   stages: { name: string, done: boolean }[], images: { src: string, alt: string, width: number, height: number }[],
  * }} Project doing: still being worked on, without a repository. Whatever is missing is not shown.
  */
 
@@ -40,9 +40,10 @@ export function projectsIn(lang) {
       release: hub?.release || null,
       doing: !p.repo,
       progress: Number.isFinite(p.progress) ? Math.min(100, Math.max(0, p.progress)) : null,
+      note: Number.isFinite(p.progress) ? '' : say(p.progress),
       links: (p.links || []).map((l) => ({ label: say(l.label), url: l.url })),
       stages: (p.stages || []).map((s) => ({ name: say(s.name), done: Boolean(s.done) })),
-      images: (p.images || []).map((i) => ({ src: i.src, alt: say(i.alt) })),
+      images: (p.images || []).map((i) => ({ ...i, alt: say(i.alt) })),
     };
   }).sort((a, b) => a.doing - b.doing || (b.pushed ?? 0) - (a.pushed ?? 0)) // keeps the written order otherwise
     .map((p, i) => ({ ...p, no: p.doing ? '' : String(i + 1).padStart(2, '0') }));

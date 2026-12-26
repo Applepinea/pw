@@ -1,0 +1,65 @@
+/* The start screen, the list and the projects in light mode: a wall of pale cyan blocks, as in the wallpapers of a
+   Smartisan phone. The wheel's own display stays dark; on the way from it to the tiles the light comes on (.f1-night). */
+[data-theme="light"] :is(.f1-start, .f1-list, .f1-project) {
+  --accent-f1: #c25400;
+  --ink: #1f3a44;
+  --ink-soft: #38545e;
+  --dim: #4c6a74;
+  --panel: linear-gradient(180deg, #edf5f7, #e2eff2);
+  --blank: #c8e4ea;
+  --seam: rgba(38, 88, 104, 0.2);
+  --shine: rgba(255, 255, 255, 0.55); /* beside every seam: the edge of the next block, which catches the light */
+  --edge: inset 1px 0 0 var(--seam), inset 0 1px 0 var(--seam), inset 2px 0 0 var(--shine), inset 0 2px 0 #fff;
+  --hover: rgba(255, 255, 255, 0.5); /* goes under the text */
+  --base: #b4d0d8; /* behind the blocks */
+}
+
+[data-theme="light"] #content[data-device="f1"] { background: #b4d0d8; } /* --base */
+[data-theme="light"] #content[data-device="f1"][data-lit] { --sheet: #c8e4ea; } /* --blank, for the logo */
+
+[data-theme="light"] :is(.f1-start:not(.is-moving), .f1-project:not(.is-leaving)) { background: var(--base); }
+[data-theme="light"] .f1-pit { background: #7da0aa; }
+
+[data-theme="light"] .is-moving > .f1-night {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+[data-theme="light"] .is-moving > :is(.f1-lines, .f1-tile, .f1-more, .f1-space) { z-index: 1; } /* above it, in their order */
+
+[data-theme="light"] :is(.f1-wall i, .f1-side.is-blank) {
+  box-shadow: inset 1px 0 0 var(--seam), inset 0 1px 0 var(--seam), inset 2px 0 0 var(--shine), inset 0 2px 0 var(--shine);
+}
+
+[data-theme="light"] .f1-grid {
+  /* Two colours each, as in dark mode: one with three would have to be compiled when it is first seen, in 60 ms. */
+  background:
+    linear-gradient(90deg, var(--seam) 1px, transparent 1px) var(--left) 0 / var(--wide) 100%,
+    linear-gradient(180deg, var(--seam) 1px, transparent 1px) 0 var(--first) / 100% var(--cell),
+    linear-gradient(90deg, var(--shine) 1px, transparent 1px) calc(var(--left) + 1px) 0 / var(--wide) 100%,
+    linear-gradient(180deg, var(--shine) 1px, transparent 1px) 0 calc(var(--first) + 1px) / 100% var(--cell),
+    var(--blank);
+}
+
+/* On a project's colour the seams are as in dark mode, and small text a little stronger. */
+[data-theme="light"] :is(.f1-tile, .f1-head, .f1-box.is-no, dl + .f1-words + .f1-link) {
+  --edge: inset 1px 0 0 rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --hover: rgba(255, 255, 255, 0.07);
+  --dim: rgb(var(--on) / 0.92);
+}
+
+[data-theme="light"] .f1-side::after { z-index: -1; } /* under the text, which it would make paler */
+[data-theme="light"] .f1-start:not(.is-moving) .f1-dusk { background: rgba(8, 20, 26, 0.5); }
+[data-theme="light"] dl + .f1-words + .f1-link { box-shadow: var(--edge), inset 0 0 0 100vw rgba(10, 34, 42, 0.12); }
+[data-theme="light"] .f1-row.is-open .f1-side { box-shadow: none; } /* white lines would cross the colour */
+[data-theme="light"] .f1-start .f1-more { color: var(--ink-soft); }
+[data-theme="light"] .f1-source { color: var(--dim); }
+[data-theme="light"] .f1-strip button:not(.is-current, .is-double) { opacity: 0.6; }
+
+@media (hover: hover) {
+  [data-theme="light"] .f1-start:not(.is-moving) .f1-wall i:hover { background-color: #dceef2; }
+  [data-theme="light"] .f1-start .f1-more:hover { color: #0c232b; }
+}

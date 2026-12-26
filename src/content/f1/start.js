@@ -4,6 +4,8 @@ import { icon } from './icons.js';
 import { digits, ripple, tilt, turnBox } from './motion.js';
 
 const EVERY_MS = 4600; // a tile turns over
+const DAWN = [0.36, 0.74]; // of the change: in light mode the light comes on over the wall (light.css)
+const DEEP = [9, 62, 78]; // on its way the dark turns into this deep cyan
 
 const mark = '<i class="f1-mark"></i>';
 const value = (name, v) => (v ? `<span class="f1-value"><small>${name}</small>${digits(esc(v))}</span>` : '');
@@ -28,11 +30,14 @@ function projectFaces(p, { text, lang, gear }) {
  * }} opts
  */
 export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
-  const { stage, lang, device, isStill } = ctx;
+  const { stage, page, bus, lang, device, isStill } = ctx;
   const root = document.createElement('div');
   root.className = 'f1-start';
-  root.style.background = device.screen.bg;
+  root.style.setProperty('--screen', device.screen.bg);
   stage.append(root);
+  const night = document.createElement('i'); // the dark of the display over the empty blocks; the tiles have shadows of their own
+  night.className = 'f1-night';
+  const dark = [1, 3, 5].map((k) => parseInt(device.screen.bg.slice(k, k + 2), 16));
 
   const done = projects.filter((p) => !p.doing);
   const doing = projects.filter((p) => p.doing);
@@ -90,8 +95,24 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     }
     if (chosen) tiles.push(projectTile(chosen));
     for (const p of done) if (p !== chosen) tiles.push(projectTile(p));
-    root.replaceChildren(wall, ...tiles.map((t) => t.el), more);
+    root.replaceChildren(wall, night, ...tiles.map((t) => t.el), more);
   }
+
+  /** How light it is on the sheet. Once it is, the page has [data-lit], by which the logo changes its colour. */
+  function dawn() {
+    const { classList } = root;
+    const h = classList.contains('is-moving') ? ctx.hold() : Number(classList.contains('is-on'));
+    const t = Math.min(1, Math.max(0, (h - DAWN[0]) / (DAWN[1] - DAWN[0])));
+    const lit = t > 0.58;
+    night.style.opacity = String(1 - t * t * (3 - 2 * t));
+    night.style.backgroundColor = `rgb(${dark.map((v, i) => Math.round(v + (DEEP[i] - v) * Math.min(1, t * 2)))})`;
+    if (lit === page.hasAttribute('data-lit')) return;
+    page.toggleAttribute('data-lit', lit);
+    bus.emit('sheet:change');
+  }
+  const soon = () => queueMicrotask(dawn); // after index.js has moved everything
+  const offs = [bus.on('enter:progress', soon), bus.on('enter:hold', soon)];
+  soon();
 
   /** @returns the grid's measures, for the pages below to line up with */
   function arrange() {
@@ -153,6 +174,8 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     dispose() {
       setLive(false);
       untilt();
+      offs.forEach((off) => off());
+      page.removeAttribute('data-lit');
     },
   };
 }

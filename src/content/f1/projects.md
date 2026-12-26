@@ -36,7 +36,7 @@ node tools/content/projects.mjs
 ```json
 {
   "id": "ipod-neo",
-  "name": "iPod neo",
+  "name": "iPod Neo",
   "color": "orange",
   "icon": "player"
 }
@@ -50,9 +50,9 @@ node tools/content/projects.mjs
 
 | 字段 | 写法 | 显示 |
 | --- | --- | --- |
-| `progress` | `42`（百分比） | 进度条；开始屏幕的“进行中”磁贴上也有 |
+| `progress` | `42`（百分比），或一句话 `{ "zh": "…", "en": "…" }` | 百分比：进度条，开始屏幕的“进行中”磁贴上也有；一句话：项目页的“进度”一格 |
 | `stages` | `[{ "name": { "zh": "外壳", "en": "Shell" }, "done": true }]` | 阶段列表，完成的是白色 |
-| `images` | `[{ "src": "projects/a.jpg", "alt": { "zh": "说明", "en": "Caption" } }]` | 图片；文件放在 `public/projects/` |
+| `images` | `[{ "src": "projects/a.webp", "width": 600, "height": 500, "alt": { "zh": "说明", "en": "Caption" } }]` | 每张图占一格，`alt` 显示在图下面；宽高照实际像素写；文件放在 `public/projects/`，抠成透明底最好看 |
 | `links` | `[{ "label": { "zh": "演示", "en": "Demo" }, "url": "https://…" }]` | 更多按钮 |
 
 文字可以写成 `{ "zh": …, "en": … }`，两种语言一样时直接写一个字符串。

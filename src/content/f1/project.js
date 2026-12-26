@@ -1,3 +1,4 @@
+import './project.css';
 import { dayIn, esc } from './data.js';
 import { icon } from './icons.js';
 import { digits } from './motion.js';
@@ -18,7 +19,7 @@ export function createProject(p, { text, lang, onBack }) {
   el.dataset.id = p.id;
   el.style.cssText = p.paint;
   const facts = p.doing
-    ? fact(text.status, text.doing) + fact(text.progress, p.progress === null ? '' : `${p.progress}%`)
+    ? fact(text.status, text.doing) + (p.note ? `<div class="f1-block f1-note"><dt>${text.progress}</dt><dd>${esc(p.note)}</dd></div>` : fact(text.progress, p.progress === null ? '' : `${p.progress}%`))
     : fact(text.language, esc(p.language)) + fact(text.stars, p.stars)
       + fact(text.updated, p.pushed && dayIn(lang, p.pushed)) + fact(text.release, p.release && esc(p.release.tag));
   const links = [
@@ -35,7 +36,7 @@ export function createProject(p, { text, lang, onBack }) {
       <div class="f1-words f1-block">${p.text ? `<p>${esc(p.text)}</p>` : ''}${bare ? `<p class="f1-empty">${text.empty}</p>` : ''}${p.progress === null ? '' : bar(p.progress)}</div>
       ${links}
       ${p.stages.length ? `<ol class="f1-stages f1-block">${p.stages.map((s) => `<li${s.done ? ' class="is-done"' : ''}>${esc(s.name)}</li>`).join('')}</ol>` : ''}
-      ${p.images.length ? `<div class="f1-images f1-block">${p.images.map((i) => `<img src="${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy" decoding="async" />`).join('')}</div>` : ''}</div>`;
+      ${p.images.map((i) => `<figure class="f1-shot f1-block" style="--ratio:${i.width / i.height}"><img src="${esc(i.src)}" width="${i.width}" height="${i.height}" alt="${esc(i.alt)}" decoding="async" /><figcaption>${esc(i.alt)}</figcaption></figure>`).join('')}</div>`;
   el.querySelector('.f1-back').addEventListener('click', onBack);
   /** The header and the text end on a seam. The grid's measures are in the element's style (index.js). */
   function measure() {
@@ -43,7 +44,7 @@ export function createProject(p, { text, lang, onBack }) {
     const head = /** @type {HTMLElement} */ (el.querySelector('.f1-head'));
     head.style.height = '';
     head.style.height = `${top + Math.ceil((head.offsetHeight - top) / cell) * cell}px`;
-    for (const block of /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll('.f1-words, .f1-stages, .f1-images'))) {
+    for (const block of /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll('.f1-words, .f1-stages, .f1-shot'))) {
       Object.assign(block.style, { alignSelf: 'start', gridRowEnd: '' });
       const rows = Math.ceil(block.offsetHeight / cell);
       Object.assign(block.style, { alignSelf: '', gridRowEnd: `span ${rows}` });

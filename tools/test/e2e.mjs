@@ -702,12 +702,14 @@ async function run(name) {
         const { data: px, info: im } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         let off = 0;
         const from = (y, y0) => Math.max(...[0, 1, 2].map((c) => Math.abs(px[(y * im.width + 3) * 3 + c] - px[(y0 * im.width + 3) * 3 + c])));
-        if (id === 'f1') { // Its page goes on with the wall of blocks: the same block above and below the edge, no other line than the wall's own
+        if (id === 'f1') { // Its page goes on with the wall of blocks: the same block above and below the edge, no other line than the wall's own,
+          // which looks like the lines one block further up and down
           const edge = await page.evaluate(() => { document.querySelectorAll('.f1-heads').forEach((e) => { e.style.visibility = 'hidden'; }); return Math.round(document.querySelector('.f1-list').getBoundingClientRect().top); });
           const cell = await page.evaluate(() => parseFloat(document.querySelector('.f1-list').style.getPropertyValue('--cell')));
-          const rows = Array.from({ length: Math.round(cell * 0.6) }, (_, i) => edge - Math.round(cell * 0.3) + i);
-          const lines = rows.filter((y) => from(y, edge + 2) > 2);
-          off = Math.max(0, lines.length - 2, ...lines.map((y) => from(y, edge + 2) - 20));
+          const rows = (a, b) => Array.from({ length: Math.round(cell * (b - a)) }, (_, i) => edge + Math.round(cell * a) + i).filter((y) => y >= 0 && y < im.height);
+          const lines = rows(-0.3, 0.3).filter((y) => from(y, edge + 3) > 2);
+          const own = Math.max(...[...rows(-1.3, -0.3), ...rows(0.3, 1.3)].map((y) => from(y, edge + 3)));
+          off = own > 60 ? own : Math.max(0, lines.length - 2, ...lines.map((y) => from(y, edge + 3) - own));
         } else for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) off = Math.max(off, from(y, Math.round(im.height * 0.7)));
         check(off <= 2, `${id} page continues the screen without a seam (${off})`);
         await scrollP(1);

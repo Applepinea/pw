@@ -1,3 +1,4 @@
+@import "./light.css"; /* light mode: its selectors are stronger, so it may come first */
 /* A start screen as on Windows Phone, on a wall of blocks as on a Smartisan phone, in the manner of a racing car's
    display: carbon black, graphite panels, thin lines, thin large type. Every project has a flat tile in its own colour, with everything on it in white or black (--on, see data.js). */
 @font-face { font-family: "PW Titillium"; font-weight: 200; font-display: swap; src: url("../../fonts/titillium-200.woff2") format("woff2"); }
@@ -8,13 +9,16 @@
 .f1-list,
 .f1-project {
   --accent-f1: #ff8000;
+  --ink: #eef1f4;
+  --ink-soft: #cfd5db; /* longer texts */
   --dim: #8d959e;
   --panel: linear-gradient(180deg, #1b2027, #14181e);
   --blank: #10141a;
   --seam: rgba(214, 226, 240, 0.075);
   --edge: inset 1px 0 0 var(--seam), inset 0 1px 0 rgba(226, 236, 248, 0.13); /* every block draws two of its four seams */
+  --hover: rgba(226, 236, 248, 0.045); /* over a block under the pointer */
   --out: cubic-bezier(0.16, 1, 0.3, 1);
-  color: #eef1f4;
+  color: var(--ink);
   /* "Microsoft YaHei Light" is a family of its own. */
   font-family: "PW Titillium", "PingFang SC", "Microsoft YaHei Light", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, "Segoe UI", sans-serif;
   font-weight: 300;
@@ -98,6 +102,7 @@
   inset: 0;
   overflow: hidden;
   visibility: hidden;
+  background: var(--screen); /* as the wheel's display (start.js) */
 }
 
 .f1-start.is-on { visibility: visible; }
@@ -114,6 +119,8 @@
   inset: 0;
   background: #040609;
 }
+
+.f1-night { display: none; } /* light mode only */
 
 .f1-lines,
 .f1-space {
@@ -195,7 +202,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(226, 236, 248, 0.045);
+  background: var(--hover);
   opacity: 0;
   transition: opacity 320ms;
 }

@@ -58,16 +58,50 @@
       }
     },
     {
-      "id": "ipod-neo",
-      "name": "iPod neo",
+      "id": "gbcam-re",
+      "name": "GBCam:RE",
       "color": "orange",
-      "icon": "player"
+      "icon": "camera",
+      "line": { "zh": "可烧录的摄像头卡带", "en": "A rewritable camera cartridge" },
+      "text": { "zh": "把 Game Boy Color 的摄像头卡带改为可烧录的，以运行汉化的 ROM 以及限定款的 ROM。", "en": "Makes the Game Boy Color's camera cartridge rewritable, so that it can run ROMs translated into Chinese and those of the limited editions." },
+      "progress": { "zh": "已完成 PCB 的设计，还未进行打样", "en": "PCB designed, no prototype made yet" },
+      "images": [
+        {
+          "src": "projects/gbcam-re-front.webp",
+          "width": 474,
+          "height": 649,
+          "alt": { "zh": "PCB 元件面", "en": "PCB, component side" }
+        },
+        {
+          "src": "projects/gbcam-re-back.webp",
+          "width": 474,
+          "height": 650,
+          "alt": { "zh": "PCB 背面", "en": "PCB, other side" }
+        }
+      ]
     },
     {
-      "id": "gbc-camera",
-      "name": { "zh": "GBC 摄像头", "en": "GBC camera" },
+      "id": "ipod-neo",
+      "name": "iPod Neo",
       "color": "orange",
-      "icon": "camera"
+      "icon": "player",
+      "line": { "zh": "现代化 iPod 主板", "en": "A modern iPod mainboard" },
+      "text": { "zh": "基于 RK3566 开发的现代化 iPod 主板。", "en": "A modern mainboard for the iPod, built around the RK3566." },
+      "progress": { "zh": "已完成 PCB 设计，但没钱打样", "en": "PCB designed, but no money for a prototype" },
+      "images": [
+        {
+          "src": "projects/ipod-neo-front.webp",
+          "width": 611,
+          "height": 506,
+          "alt": { "zh": "PCB 按键面", "en": "PCB, button side" }
+        },
+        {
+          "src": "projects/ipod-neo-back.webp",
+          "width": 613,
+          "height": 505,
+          "alt": { "zh": "PCB 元件面", "en": "PCB, component side" }
+        }
+      ]
     }
   ]
 }

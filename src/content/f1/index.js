@@ -6,7 +6,7 @@ import { fade, fly, placesOf, recede, rise, roll } from './motion.js';
 import { createPivot } from './pivot.js';
 import { createProject } from './project.js';
 import { createStart } from './start.js';
-import { createUpshift } from './upshift.js';
+import { createUpshift, THERE } from './upshift.js';
 
 /**
  * The wheel's page: while the picture stands still, its display changes into a start screen with the projects on it
@@ -15,7 +15,8 @@ import { createUpshift } from './upshift.js';
  * everything still scrolls as one page.
  */
 const [NEAR, LEFT] = [0.985, 0.97]; // progress of the push-in: the camera has all but arrived, it is on its way back
-const THERE = 0.998; // of the change: the rest is less than a pixel of scrolling
+const SOON = 0.86; // of the change: to the eye the tiles are in their places, and a press can be taken
+const OUT = 2; // pixels a project's page is scrolled down out of the window, until it goes
 
 /** @param {import('../../ui/page.js').PageContext & { hold: () => number }} ctx */
 export function mount(ctx) {
@@ -29,6 +30,8 @@ export function mount(ctx) {
   let shown = null;
   /** @type {ReturnType<typeof createProject> | null} a project's page flying back into its tile */
   let leaving = null;
+  /** @type {{ on: Element, x: number, y: number } | null} pressed shortly before the end of the change */
+  let early = null;
   let turn = 0; // counts page changes, so that an overtaken one stops
   let running = []; // movements of the page change
   let inView = true;
@@ -44,7 +47,7 @@ export function mount(ctx) {
     getWall: () => ({ tiles: start.tiles, blanks: [...start.wall.children], plan: start.plan }) });
 
   function updateLive() {
-    start.root.inert = at < 1 || Boolean(shown);
+    start.root.inert = at < SOON || Boolean(shown);
     start.setLive(at === 1 && inView && !shown && !running.length && !document.hidden);
   }
 
@@ -82,6 +85,7 @@ export function mount(ctx) {
       arrange();
       if (next < 1) upshift.prepare();
     }
+    if (shown && !isStill() && page.getBoundingClientRect().top > OUT) dropProject();
     if (next === at) return;
     if (at === 1) {
       start.setLive(false);
@@ -90,6 +94,25 @@ export function mount(ctx) {
     at = next;
     upshift.seek(at);
     updateLive();
+    if (at < SOON) early = null;
+    if (at < 1 || !early) return;
+    const { on, x, y } = early;
+    early = null;
+    on.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+  }
+
+  /**
+   * A press in the last moment of the change counts once it is over: the page moves on to where the tiles stand still.
+   * Of that only their last pixel is seen, as the display does not move with the page yet.
+   */
+  function finish(e) {
+    if (at === 1) return;
+    e.stopPropagation();
+    const way = ctx.config.devices.f1.holdVh * 0.01 * stage.clientHeight;
+    const left = (page.getBoundingClientRect().top - stage.clientHeight) / way; // to scroll, as a share of the way
+    if (left > 1 - SOON + 0.01) return; // on the way back already
+    early = { on: e.target, x: e.clientX, y: e.clientY };
+    window.scrollBy({ top: Math.max(0, left - (1 - THERE) * 0.7) * way, behavior: 'instant' });
   }
 
   function stopRunning() {
@@ -226,6 +249,7 @@ export function mount(ctx) {
     if (e.key === 'Escape' && shown) closeProject();
   });
   listen(document, 'visibilitychange', updateLive);
+  listen(start.root, 'click', finish, true);
 
   const seen = new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;

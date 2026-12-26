@@ -191,6 +191,7 @@ export const config = {
 | `sound:change` | `{ muted }` | settings |
 | `settings:change` | `{ key, value }`，key 为 lang / theme / backlight / muted | settings |
 | `page:ready` | `{ id }`：内容页已挂上 | page |
+| `sheet:change` | —：盖在设备屏幕上的那层换了底色（`--sheet`） | 内容页 |
 | `render:request` | — | 任何模块 |
 
 ### 5.4 核心模块
@@ -265,7 +266,7 @@ screen.redraw();   // 状态变了就调用
 - `ctx.device`：设备模块 `setup()` 的返回值。各页用到的：iPod `os`、`watch(fn)`；NDSL `library`，变化时发 `ndsl:state`；F1 `dash`；哈苏 `shots`、`setPhoto`、`engrave`。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
 - 需要自己处理手指的区域（游戏、拖动）加属性 `data-own-touch`，否则上下滑会滚动页面。
 - 页面文字放自己的 `text.js`（中英都要）；`i18n/` 只放外壳的文字。样式都写在 `[data-device="<id>"]` 或自己的类名前缀下。
-- 顶部中央 60 px 留给 logo；手机上最底部留出安全区。页面底色和设备屏幕不同的话，在 `#content[data-device="<id>"]` 上写 `--paper: #rrggbb`，logo 的描边和明暗会跟着它。
+- 顶部中央 60 px 留给 logo；手机上最底部留出安全区。页面底色和设备屏幕不同的话，在 `#content[data-device="<id>"]` 上写 `--paper: #rrggbb`，logo 的描边和明暗会跟着它。盖住设备屏幕的那层颜色不同时写 `--sheet: #rrggbb`，变的时候发 `sheet:change`。
 
 ## 6. 性能预算
 

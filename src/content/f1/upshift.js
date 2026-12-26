@@ -11,6 +11,9 @@ import { OUT, swing } from './motion.js';
  * change goes as the page is scrolled, stops with it, and runs backwards the same way.
  */
 const TOTAL = 1000;
+const END = 880; // everything is where it stays. The rest of the way it stands still
+/** The share of the way from which on the tiles are nothing but tiles, and can be touched */
+export const THERE = END / TOTAL;
 /** When each part begins and how long it takes, in thousandths of the way. */
 const LIT = { from: 8, each: 7, len: 14 };
 const UNLIT = { from: 165, each: 7, len: 45 };
@@ -19,12 +22,12 @@ const BACK = 0.95; // to this size
 const GEAR = { from: 145, len: 235 };
 const CELLS = { from: 185, spread: 190, len: 290 };
 const LINES = { from: 290, spread: 120, len: 200, gone: [610, 720] };
-const BLOCKS = { from: 325, spread: 130, each: 50, len: 400, more: 80 }; // from the middle to the corners, and by chance
+const BLOCKS = { from: 325, spread: 130, each: 50, len: 400, more: 80 }; // from the middle to the corners, and by chance; until END at most
 const PIT = [330, 470]; // behind the blocks it gets darker still
 const LIGHT = 140; // a block has all its light
 const DEEP = [0.15, 0.48]; // of the way to the camera: how far below the surface they begin
 const DIGITS = { before: 300, len: 230 }; // before the tile is flush; not seen until then
-const MORE = [870, 985];
+const MORE = [765, END];
 
 const LAMPS = [...Array(5).fill('#2fe05a'), ...Array(5).fill('#ff3b3b'), ...Array(5).fill('#4d7dff')]; // as on the wheel
 const HORIZON = [192, 77]; // on the display, in its units: everything comes from there, and it is where the gear stands
@@ -53,6 +56,8 @@ export function createUpshift({ root, device, place, getWall }) {
   const space = document.createElement('div');
   lines.className = 'f1-lines';
   space.className = 'f1-space';
+  // Letters are smoothed with grey while they move. Without this they would get coloured edges, and look sharper, at the moment they stop.
+  root.style.willChange = 'transform';
 
   /** Copies every cell of the display into a canvas of its own, exactly where it is, without its background. */
   function copy(at) {
@@ -154,7 +159,7 @@ export function createUpshift({ root, device, place, getWall }) {
     const [w, h] = [root.clientWidth / 2, root.clientHeight / 2];
     const far = Math.min(1, Math.hypot((rect.left + rect.width / 2 - w) / w, (rect.top + rect.height / 2 - h) / h) / 1.3);
     const from = BLOCKS.from + BLOCKS.spread * far + BLOCKS.each * chance(i, 1);
-    const len = BLOCKS.len + BLOCKS.more * chance(i, 2);
+    const len = Math.min(END - from, BLOCKS.len + BLOCKS.more * chance(i, 2));
     const deep = depth * (DEEP[0] + (DEEP[1] - DEEP[0]) * chance(i, 3));
     const beat = 6.5 + 3.5 * chance(i, 4);
     const dusk = el.querySelector('.f1-dusk'); // below the surface a block is in the shadow of the others
@@ -215,7 +220,7 @@ export function createUpshift({ root, device, place, getWall }) {
     root.classList.remove('is-moving');
   }
 
-  /** @param {number} h 0: the display, 1: the tiles */
+  /** @param {number} h 0: the display, 1: the tiles, as they have been since THERE */
   function seek(h) {
     root.classList.toggle('is-on', h > 0);
     if (h >= 1) return clear();

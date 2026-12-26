@@ -18,6 +18,7 @@ const { repos } = JSON.parse(readFileSync('src/content/f1/github.json', 'utf8'))
 /** As the page should show them: last push first, then what is in progress */
 const done = projects.filter((p) => p.repo).map((p) => p.repo).sort((a, b) => new Date(repos[b].pushed) - new Date(repos[a].pushed));
 const doing = projects.filter((p) => !p.repo).map((p) => p.id);
+const inZh = (v) => (v && typeof v === 'object' ? v.zh : v);
 
 const server = await createServer({
   server: { port: 5313, hmr: false, watch: null },
@@ -93,6 +94,11 @@ async function run(name) {
   }, id).then(() => true, () => false);
   const closed = () => page.waitForFunction(() => !document.querySelector('.f1-project')
     && !document.getAnimations().some((a) => a.playState === 'running' && a.effect.target.closest('#stage, #content'))).then(() => true, () => false);
+  /** The middle of an empty block that can be touched */
+  const emptyBlock = () => page.evaluate(() => {
+    const free = [...document.querySelectorAll('.f1-wall i')].map((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    return free.find(([x, y]) => document.elementFromPoint(x, y)?.matches('.f1-wall i'));
+  });
   const top = () => page.evaluate(() => Math.round(document.querySelector('.f1-project').getBoundingClientRect().top));
 
   try {
@@ -226,6 +232,107 @@ async function run(name) {
       check(await enter() && await leave() && await left() === 0 && await moving() === 0, `display page ${n + 1}: turns round on the way, and is back at the display with nothing left over`);
     }
     await dash({ page: 0 });
+
+    // As soon as every block is where it stays the tiles can be touched, long before the screen begins to move on.
+    const THERE = await page.evaluate(async () => (await import('/src/content/f1/upshift.js')).THERE);
+    /** Every block and the button below them: where it is on the sheet, and how much of it can be seen */
+    const blocks = () => page.evaluate(() => {
+      const o = document.querySelector('.f1-start').getBoundingClientRect();
+      return [...document.querySelectorAll('.f1-start :is(.f1-tile, .f1-wall i, .f1-more)')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { at: [b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top], opacity: Number(getComputedStyle(el).opacity), more: el.matches('.f1-more') };
+      });
+    });
+    const touchable = () => page.evaluate(() => !document.querySelector('.f1-start').inert);
+    const resting = () => page.evaluate(() => !document.querySelector('.f1-start.is-moving, .f1-lamp, .f1-line, .f1-pit'));
+    const pointAt = async (q) => { if (!mobile) { const b = await page.locator(q).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(500); } };
+    await enter();
+    const final = await blocks();
+    const [wide0, high0] = await page.evaluate(() => [innerWidth, innerHeight]);
+    const inside = final.map(({ at: [a, b, c, d] }) => c > 0 && a < wide0 && d > 0 && b < high0);
+    const from = (now) => Math.max(...now.map((b, i) => (inside[i] ? Math.max(...b.at.map((v, k) => Math.abs(v - final[i].at[k]))) : 0)));
+    const faint = (now) => Math.min(...now.filter((b, i) => inside[i] && !b.more).map((b) => b.opacity));
+    let calm = 0; // the first place where all of them look settled
+    let ready = null;
+    for (let h = 0.8; h < 0.96 && !calm; h += 0.005) {
+      await holdAt(h);
+      const now = await blocks();
+      if (from(now) < 1 && faint(now) > 0.98) { calm = h; ready = { off: from(now), faint: faint(now), live: await touchable() }; }
+    }
+    check(calm > 0 && calm < 0.9 && ready.live, `the blocks are in their places from ${calm.toFixed(3)} of the way on (${ready?.off.toFixed(2)} px off, opacity ${ready?.faint.toFixed(2)}), and can be touched there`);
+    const stand = [];
+    for (const h of [THERE + 0.002, 0.93, 1]) {
+      await holdAt(h);
+      const now = await blocks();
+      stand.push(from(now) < 0.01 && now.every((b) => b.opacity === 1) && await touchable() && await resting());
+    }
+    check(THERE <= 0.9 && stand.every(Boolean), `from ${THERE} on they stand still, all there and nothing left over (${stand})`);
+    // The moment the parts of the change are taken away, a pixel of scrolling before and after
+    await holdAt(THERE - 0.0015);
+    await pointAt('.f1-tile.is-wide');
+    const [with1, was1] = [await resting(), await seen()];
+    await holdAt(THERE + 0.0015);
+    await page.waitForTimeout(400);
+    const [with2, was2] = [await resting(), await seen()];
+    const [swapMean, swapShare] = apart(was1, was2);
+    check(!with1 && with2 && swapMean < 0.1 && swapShare < 0.0001, `nothing jumps as they are taken away (mean ${swapMean.toFixed(3)}, ${(100 * swapShare).toFixed(3)}% differ)`);
+    await shot('settled');
+    // Into a project and out again from there: while the last pixel is still missing, and where the screen stands still
+    await holdAt(0.6);
+    const midway = await pose();
+    for (const h of [calm, 0.93]) {
+      await holdAt(h);
+      await pointAt('.f1-tile.is-wide');
+      const y0 = await page.evaluate(() => scrollY);
+      await press('.f1-tile.is-wide');
+      const free = await page.waitForFunction(() => document.querySelector('.f1-project')).then(resting, () => false);
+      const ok = await opened(done[3]) && await top() === 0;
+      await press('.f1-back');
+      const shut = await closed();
+      const y1 = await page.evaluate(() => scrollY);
+      await pointAt('.f1-tile.is-wide');
+      const [mean, share] = apart(was2, await seen());
+      const back = await blocks();
+      // From the first place it returns to where the tiles stand still, a few pixels on.
+      const [hold, tail] = await page.evaluate(() => [window.__pw.scroll.hold, document.getElementById('stage').offsetHeight * 1.3]);
+      check(ok && free && shut && hold >= THERE && y1 - y0 >= 0 && y1 - y0 <= (h < THERE ? 0.08 * tail : 0) && from(back) < 0.01 && back.every((b) => b.opacity === 1) && mean < 0.1 && share < 0.0001,
+        `at ${h.toFixed(3)} a tile opens and closes, and all is as it was (${Math.round(y1 - y0)} px further, mean ${mean.toFixed(3)}, ${(100 * share).toFixed(3)}% differ)`);
+      await holdAt(0.6);
+      const again = await pose();
+      const same = again.filter((v, i) => v === midway[i]).length;
+      check(same === midway.length && again.length === same, `and scrolled back from there the change runs backwards (${same} of ${midway.length} parts in the same place)`);
+    }
+    await holdAt(calm);
+    const spot = await emptyBlock();
+    if (mobile) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot);
+    await page.waitForTimeout(200);
+    const waves = await moving();
+    await page.waitForFunction(() => !document.querySelector('.f1-start').getAnimations({ subtree: true }).length);
+    await holdAt(calm);
+    await press('.f1-more');
+    const list = await page.waitForFunction(() => Math.abs(document.querySelector('.f1-list').getBoundingClientRect().top) < 2).then(() => true, () => false);
+    await page.waitForTimeout(600); // the page glides to its end
+    check(waves > 10 && list, `at ${calm.toFixed(3)} an empty block answers as well (${waves} blocks), and the button leads to the list`);
+    if (!mobile) {
+      await holdAt(calm);
+      await page.locator('.f1-tile.is-wide').focus();
+      await page.keyboard.press('Enter');
+      const ok = await opened(done[3]);
+      await page.keyboard.press('Escape');
+      check(ok && await closed() && await page.evaluate(() => document.activeElement.dataset.id) === done[3], 'and the keyboard opens a tile there');
+    }
+    // Scrolled up a little, an open project leaves at once, and the tiles below it can be touched again.
+    await holdAt(0.93);
+    await press('.f1-tile.is-wide');
+    await opened(done[3]);
+    await page.evaluate(() => window.scrollBy(0, -8));
+    const gone = await closed();
+    const freed = await touchable() && await resting();
+    await press('.f1-tile.is-wide');
+    check(gone && freed && await opened(done[3]), 'scrolled up a few pixels a project makes way for the tiles, which can be touched');
+    await page.keyboard.press('Escape');
+    await closed();
+
     // However hard the flick, the change can be seen, and the camera waits for it.
     const fling = async (to) => {
       await page.evaluate(() => {
@@ -262,6 +369,75 @@ async function run(name) {
     await enter();
     check(await page.evaluate(() => document.querySelector('.is-wide .f1-ghost').textContent) === '4', 'and shows the gear');
     await shot('start');
+    {
+    // Light and dark: the wheel's display is dark in both. In light mode the wall behind the tiles is pale, the dark goes
+    // after the display has, and the logo changes its letters once it is light.
+    const room = () => page.evaluate(() => {
+      const [night, logo] = [document.querySelector('.f1-night'), document.getElementById('logo')];
+      const { display, opacity } = getComputedStyle(night);
+      return { wall: getComputedStyle(document.querySelector('.f1-wall i')).backgroundColor, dark: display === 'none' ? null : Number(opacity), tone: logo.dataset.tone };
+    });
+    const inMode = async (colorScheme) => {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForFunction((m) => document.documentElement.dataset.theme === m, colorScheme);
+      await page.waitForTimeout(750); // the empty blocks change slowly, as when the pointer leaves them
+    };
+    const rooms = {};
+    for (const colorScheme of ['dark', 'light']) {
+      await inMode(colorScheme);
+      rooms[colorScheme] = [];
+      for (const h of [0.3, 0.5, 0.7]) { await holdAt(h); rooms[colorScheme].push(await room()); }
+      await enter();
+      rooms[colorScheme].push(await room());
+    }
+    const say = (list) => list.map((r) => `${r.tone} letters${r.dark === null ? '' : `, ${r.dark.toFixed(2)} dark`}`).join('; ');
+    check(rooms.dark.every((r) => r.wall === 'rgb(16, 20, 26)' && r.dark === null && r.tone === 'light'), `dark mode: the wall is as dark as the display (${say(rooms.dark)})`);
+    const [early, middle, late, end] = rooms.light;
+    check(end.wall === 'rgb(200, 228, 234)' && early.dark === 1 && middle.dark > 0.6 && late.dark < 0.1 && end.dark === null
+      && [early, middle, late, end].map((r) => r.tone).join() === 'light,light,dark,dark', `light mode: the display is dark, then the light comes on over a pale wall (${say(rooms.light)})`);
+
+    /** The weakest contrast of a kind of text on the ground it stands on, in both colours if that is a gradient */
+    const weakest = (kinds) => page.evaluate((all) => {
+      const g = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      const read = (css) => { g.clearRect(0, 0, 1, 1); g.fillStyle = css; g.fillRect(0, 0, 1, 1); const [r, s, b, a] = g.getImageData(0, 0, 1, 1).data; return [r, s, b, a / 255]; };
+      const light = (c) => c.slice(0, 3).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const grounds = (el) => {
+        for (let e = el; e; e = e.parentElement) {
+          for (const part of [e, ...[...e.children].filter((k) => k.matches('.f1-head > .f1-plane, .f1-grid'))]) {
+            const { backgroundColor, backgroundImage } = getComputedStyle(part);
+            if (read(backgroundColor)[3] === 1) return [backgroundColor];
+            if (backgroundImage.startsWith('linear-gradient(') && !part.matches('.f1-grid')) return backgroundImage.match(/rgba?\([^)]+\)/g);
+          }
+        }
+        return [];
+      };
+      return Object.fromEntries(all.map((selector) => [selector, Math.min(...[...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length).flatMap((el) => grounds(el).map((css) => {
+        const [text, ground] = [read(getComputedStyle(el).color), read(css)];
+        const [a, b] = [light(text.map((v, i) => v * text[3] + ground[i] * (1 - text[3]))), light(ground)];
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      })))]));
+    }, kinds);
+    const readable = async (least) => {
+      const got = await weakest(Object.keys(least));
+      const text = Object.entries(got).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ');
+      return [Object.entries(least).every(([k, v]) => got[k] >= v && Number.isFinite(got[k])), text];
+    };
+    for (const colorScheme of ['dark', 'light']) {
+      await inMode(colorScheme);
+      const [ok, text] = await readable({ '.f1-list .f1-row .f1-title': 4.5, '.f1-list .f1-row em': 4.5, '.f1-box small': 3.5, '.f1-source': 3.5 });
+      check(ok, `${colorScheme} mode: the list can be read (${text})`);
+    }
+    await press('.f1-tile.is-wide');
+    await opened(done[3]);
+    for (const colorScheme of ['dark', 'light']) {
+      await inMode(colorScheme);
+      const [ok, text] = await readable({ '.f1-project .f1-words p': 4.5, '.f1-project dd': 4.5, '.f1-project dt': 3.5, '.f1-project h1': 4 });
+      check(ok, `${colorScheme} mode: a project's page can be read (${text})`);
+    }
+    await page.keyboard.press('Escape');
+    await closed();
+      await page.emulateMedia({ colorScheme: null });
+    }
     const heights = await page.evaluate(() => [document.querySelector('.f1-more').getBoundingClientRect().bottom, document.getElementById('stage').clientHeight]);
     check(heights[0] <= heights[1], `the start screen fits the sheet (${heights.map(Math.round)})`);
 
@@ -275,10 +451,7 @@ async function run(name) {
     check(new Set(paint.map((p) => p.ground)).size === paint.length && paint.every((p) => p.contrast >= 4), `every tile has its colour, and its name stands out (${paint.map((p) => p.contrast.toFixed(1))} : 1)`);
 
     // An empty block sends a wave through the wall, which comes to rest again.
-    const blank = await page.evaluate(() => {
-      const free = [...document.querySelectorAll('.f1-wall i')].map((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-      return free.find(([x, y]) => document.elementFromPoint(x, y)?.matches('.f1-wall i'));
-    });
+    const blank = await emptyBlock();
     if (mobile) await page.touchscreen.tap(...blank); else await page.mouse.click(...blank);
     await page.waitForTimeout(120);
     const wave = await moving();
@@ -353,13 +526,36 @@ async function run(name) {
       const y = await page.evaluate(() => scrollY);
       await press(`.f1-row[data-id="${id}"]`);
       const ok = await opened(id);
-      if (id === doing[0]) await shot('empty');
-      const text = await page.evaluate(() => document.querySelector('.f1-project').innerText);
-      const plain = text.includes('资料整理中') && !await page.locator('.f1-project a').count();
+      await shot(id);
+      // Everything projects.json says is on the page, only the links that are given there, and the pictures whole
+      const p = projects.find((x) => x.id === id);
+      const got = await page.evaluate(async () => {
+        const el = document.querySelector('.f1-project');
+        const pictures = [...el.querySelectorAll('.f1-shot img')];
+        await Promise.all(pictures.map((i) => i.decode().catch(() => {})));
+        return { text: el.innerText, links: el.querySelectorAll('a').length, pictures: pictures.map((i) => {
+          const [r, b] = [i.getBoundingClientRect(), i.closest('.f1-shot').getBoundingClientRect()];
+          return { size: `${i.naturalWidth}x${i.naturalHeight}`, whole: r.width > 100 && Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight) < 0.02 && r.left >= b.left && r.right <= b.right && r.bottom <= b.bottom };
+        }) };
+      });
+      const wanted = [p.name, p.line, p.text, typeof p.progress === 'number' ? `${p.progress}%` : p.progress, ...(p.images || []).map((i) => i.alt)].filter(Boolean).map(inZh);
+      const missing = wanted.filter((t) => !got.text.includes(t));
+      const sizes = (p.images || []).map((i) => `${i.width}x${i.height}`).join();
+      const bare = !p.text && !p.stages?.length && !p.images?.length;
+      const plain = !missing.length && got.text.includes('资料整理中') === bare && got.links === (p.links || []).length;
+      check(got.pictures.map((i) => i.size).join() === sizes && got.pictures.every((i) => i.whole), `${id}: its pictures are shown whole, and are as large as the data says (${sizes || 'none'})`);
       await press('.f1-back');
-      check(ok && plain && await closed() && Math.abs(await page.evaluate(() => scrollY) - y) < 1.5
-        && await page.evaluate(() => document.querySelector('#f1-tab-1').getAttribute('aria-selected')) === 'true', `${id}: opens from the list with its empty state and returns to the same place`);
+      const shut = await closed();
+      check(ok && plain && shut && Math.abs(await page.evaluate(() => scrollY) - y) < 1.5
+        && await page.evaluate(() => document.querySelector('#f1-tab-1').getAttribute('aria-selected')) === 'true', `${id}: opens from the list with ${bare ? 'its empty state' : 'what is known of it'} and returns to the same place`);
     }
+    const nothing = await page.evaluate(async () => {
+      const [{ createProject }, { default: TEXT }] = await Promise.all([import('/src/content/f1/project.js'), import('/src/content/f1/text.js')]);
+      const { el } = createProject({ id: 'x', name: 'X', line: '', text: '', paint: '', icon: 'camera', no: '', doing: true, progress: null, note: '', links: [], stages: [], images: [] },
+        { text: TEXT.zh, lang: 'zh', onBack() {} });
+      return el.textContent.includes(TEXT.zh.empty) && el.querySelectorAll('a, img').length === 0 && el.querySelectorAll('dd').length === 1;
+    });
+    check(nothing, 'a project without details says that they are to come');
     // The other section, by a pull of the finger or a click on its header
     if (mobile) {
       const { y } = await page.locator('.f1-panes').boundingBox();

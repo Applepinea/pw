@@ -1,0 +1,40 @@
+/* What a project's page has beside the figures and the text (project.js); the rest is in pages.css. */
+.f1-project dl > .f1-note { grid-column: span 2; }
+
+.f1-project .f1-note dd {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: keep-all; /* Chinese breaks after a comma only */
+}
+
+/* A picture, cut out, in a block of the wall that is as high as it needs */
+.f1-shot {
+  --ground: linear-gradient(180deg, #353d47, #262c34); /* lighter than the other blocks: a board may be black */
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  background: var(--ground);
+}
+
+.f1-shot img {
+  display: block;
+  width: min(95%, calc(var(--cell) * 3.4 * var(--ratio)));
+  height: auto;
+  margin: auto;
+}
+
+.f1-shot figcaption { color: var(--dim); font-size: 13px; font-weight: 400; }
+
+:root[data-theme="light"] .f1-shot { --ground: var(--panel); }
+
+[data-cols="6"] .f1-shot { grid-column: span 3; }
+
+@media (min-width: 700px) {
+  .f1-project[data-cols="6"] dl > .f1-note { grid-column: span 3; }
+  .f1-project[data-cols="6"] .f1-note dd { font-size: 19px; }
+}
