@@ -73,6 +73,15 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · F1 仪表照迈凯伦实车重做，每个操作都有反馈
+- 用户点名要做，改了 `src/`：`devices/f1.js` 重写逻辑；新增 `devices/f1-dash.js`（画面，三页 RACE / QUALI / SETUP）和 `devices/f1-lamps.js`（21 颗灯，一次 draw call）；`devices/motion.js` 的 hold 类零件加 `onHold(share)`
+- 排版照 motorsport.com 画的 2025、2026 款迈凯伦仪表。平时完全静止，只有操作后才变，几秒内停下
+- 操作：`−/+` 翻页，紫旋钮选菜单后 `−/+` 改数值；N 空挡、再按倒挡；PLS 限速并闪灯；OT 和最上面一对拨片用电、充电；按住无线电、离合时一直显示
+- 查不到、按常理补的：ACS 的含义、红键当 DRS、浅蓝键当喝水、两个拨杆、最上面的拨片、菜单 14 项的名字、灯的颜色顺序、提示框的样子
+- 屏幕文字只用英文，和实车一样；画面里不再有“下滑进入”的提示（页面底部有）。内容页底色仍是 `#0c0f14`，要和 `f1.js` 的 `bg` 一致
+- e2e 新增：27 个操作逐个检查屏幕有反应、之后静止。JS gzip 241.1 KB（预算 250）；真机没测
+- 改了 `PLAN.md` 文件结构和 F1 一行；截图 `review/2026-12-26/f1-*`，操作一览 `f1-display-1440-light.jpg`
+
 ### 2026-12-26 · Claude · iPod 钢壳、NDSL logo 和下屏
 - iPod：钢壳原来每边比正面窄 0.35 mm，中间还夹一段白边；现在与正面同宽，从透明前壳后面直接接上。正面没变
 - NDSL logo：两圈凸起的圆边（0.4 mm 高）；网站的光从下方来，凸边会看成凹槽，所以它的法线前后翻转过，看着像光从上方来
@@ -99,26 +108,3 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - 注意：内容页底色要和 `ipod-lcd.js` 的 `LCD_BG` 一致（现在 `#cdd1d4`）
 - 实测：e2e 四组通过；五个键和转盘用真实鼠标按过，松手都回位；JS gzip 238.1 KB；真机没测
 - 改了 `PLAN.md` 文件结构、模型约定、预算的相关行；截图在 `review/2026-12-26/` 的 `ipod-*`
-
-### 2026-12-26 · Claude · 哈苏取景器改成真正的联动结构
-- 用户指出上一版四片各转各的，物理上连不起来。改成后期一体展开的款式（用户给了照片）：侧板分前后两半，中间有合叶；前半连翻盖，后半连后板；后板外侧有短连杆接底座。整套只有一个自由度，由连杆角度算出其余各片
-- 新文件 `src/devices/hasselblad-hood.js`（用户要求的结构改动，不到 3 KB）；`src/devices/hasselblad.js` 只改了 `setEnter` 和取节点那几行。`tools/viewer` 共用同一个文件
-- 同时换成黑色开关、圆形放大镜（收起状态）、更高的底座；毛玻璃下沉约 7 mm，给折叠时下沉的板留位置
-- 模型 2.43 MB、38.2k 面、29 次 draw call，在预算内。脚本分 60 步检查，除合叶处外互不穿插；e2e 四组通过；哈苏截图和 `public/bench/` 图片已重做
-- 改了 `PLAN.md` 第 4 节哈苏一行
-
-### 2026-12-26 · Claude · 哈苏腰平取景器按实物重做
-- 用户指出取景器不准。对照 500C 和单独取景器的实物照片重建（`tools/blender/process_hasselblad.py`，没有改 `src/`）：翻盖是前厚后薄的浅盒，盖面有凸起的舌形装饰和圆形开关；围板高 46 mm（原来 28），带压花，后板前倾并包住两角；左右侧板合上时上下叠放；翻盖内侧有方形放大镜（收起状态）；镀铬底座随机身顶部弧度走，毛玻璃下沉到底座里
-- 展开顺序：翻盖 → 后板 → 右侧板 → 左侧板，时间上重叠。脚本逐步检查过，全程互不穿插
-- 模型 2.38 MB、35.9k 面、24 次 draw call，都在预算内；重新生成了 `public/bench/` 的图片
-- G5.1、G5.3 验收：滚动提示、导航底色、内容区留白、署名都正常；截图已重拍，另加 `hasselblad-finder-1440-light-dark.jpg`
-- 实测：e2e 四组通过。手机组不再检查 Chrome 自带的惯性（模拟触摸现在触发不了，旧版本也一样），网页自己的惯性照常检查
-- 改了 `PLAN.md` 第 4 节哈苏一行
-
-### 2026-12-26 · Gemini · G5.1–G5.3 完成（看截图修复、无障碍、SEO）
-- 改了（零新增依赖，未动 `main.js` 和渲染逻辑）：
-  - G5.1：`index.html` 与 `src/ui/nav.js` 接入首页 `#scroll-hint`（使用 `nav.scrollHint`，`p > 0.03` 自动淡出）；`src/styles/base.css` 提高 `#nav` 背景不透明度（浅 `0.92` / 深 `0.90`）并略微提亮深色 `--fg-muted`（`#b8b8c0`），电脑端 `#content` 顶部留白增至 `92px`；`src/config.js` 删除 NDSL/F1 多余的 `noteKey`；`src/ui/credits.js` 将 `Unknown` 按语言显示为“未知 / Unknown”。
-  - G5.2：`src/ui/nav.js` 修复音效和语言按钮的 `aria-label` 以包含可见文字（Label in Name）；`index.html` 的 `canvas#scene` 加 `role="img"` 与双语 `aria-label`。
-  - G5.3：`index.html` 补充 `<meta name="description">`、Open Graph 标签、`theme-color` 与完整 `<title>`；`src/i18n/{zh,en}.js` 同步新增 `site.description`、`scene.label`、`credits.unknown` 并删去 3 个废弃署名键（55/55 键对齐）。
-- 对方要做：可重跑 `node tools/review.mjs` 与 Lighthouse 复查 F1 导航对比度、iPod 内容页顶部留白、滚动提示和 SEO 满分（100）。
-- 注意：未在浏览器验证；全部 JS 已过 `node --check`，单文件均 ≤ 15 KB。

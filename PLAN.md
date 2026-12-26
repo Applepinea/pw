@@ -80,6 +80,7 @@
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
    │  ├─ ipod-lcd.js                    iPod 的 160×130 单色点阵屏
    │  ├─ ipod-materials.js              iPod 的亚克力和亮面塑料
+   │  ├─ f1-dash.js f1-lamps.js   （F1 仪表画面、换挡灯）
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
    │  ├─ nav.js  loading.js  credits.js  theme.js
@@ -235,7 +236,7 @@ screen.redraw();   // 状态变了就调用
 
 - iPod：初代黑白单色菜单（顶部标题栏、列表、反色高亮）。
 - NDSL：上下双屏布局。
-- F1：方向盘仪表屏风格（档位、转速条一类的数字显示）。
+- F1：方向盘仪表屏风格，照迈凯伦实车排版；屏幕只在操作时变化，不模拟行驶。
 - 哈苏：方形毛玻璃（左右镜像、网格线、四角暗角）。
 
 ### 5.7 其他

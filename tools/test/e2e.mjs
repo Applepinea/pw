@@ -406,6 +406,34 @@ async function run(name) {
           await point('up', clutch[0], clutch[1] - 40);
           await page.waitForTimeout(500);
           result.push([`clutch pulls, eases and lets go (${pulled.toFixed(1)}, ${half.toFixed(1)})`, pulled > 9 && half < 8 && half > 3 && near(await angle('clutch_l'), 0, 0.1)]);
+          // Every control answers on the display, and the display is still again afterwards.
+          const picture = () => page.evaluate(() => {
+            const c = window.__pw.app.getRoot().getObjectByName('screen').material.map.image;
+            const g = window.__spare ??= new OffscreenCanvas(c.width, c.height).getContext('2d', { willReadFrequently: true });
+            g.drawImage(c, 0, 0);
+            const d = g.getImageData(0, 0, c.width, c.height).data;
+            let h = 0;
+            for (let i = 0; i < d.length; i += 28) h = (h * 31 + d[i] + d[i + 1] * 7) | 0;
+            return h;
+          });
+          const silent = [];
+          for (const name of ['btn_l1', 'btn_l2', 'btn_l3', 'btn_l4', 'btn_l5', 'btn_r1', 'btn_r2', 'btn_r3', 'btn_r4', 'btn_r5', 'paddle_r', 'paddle_l',
+            'paddle_top_l', 'paddle_top_r', 'clutch_l', 'clutch_r', 'knob_1', 'knob_2', 'knob_3', 'toggle_l', 'toggle_r',
+            'roller_l1', 'roller_l2', 'roller_l3', 'roller_r1', 'roller_r2', 'roller_r3']) {
+            const before = await picture();
+            const [at] = await middle(name);
+            await point('down', ...at);
+            await page.waitForTimeout(110);
+            const during = await picture();
+            await point('up', ...at);
+            await page.waitForTimeout(60);
+            if (during === before && await picture() === before) silent.push(name);
+          }
+          result.push([`every control answers on the display (${silent.join() || 'all'})`, silent.length === 0]);
+          await page.waitForTimeout(4300);
+          const calm = await picture();
+          await page.waitForTimeout(500);
+          result.push(['the display comes to rest', await picture() === calm]);
           async function drag2([x, y]) { for (const k of [10, 20, 30, 40]) { await point('move', x, y - k); await page.waitForTimeout(16); } await page.waitForTimeout(250); }
         } else {
           const [, hub] = await middle('crank');

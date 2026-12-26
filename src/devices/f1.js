@@ -1,119 +1,53 @@
-import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
+import { createDeviceScreen } from './screen.js';
 import { createMotion } from './motion.js';
+import { DASH_H, DASH_W, PAGES, drawDash } from './f1-dash.js';
+import { createLamps } from './f1-lamps.js';
 
 /**
- * McLaren F1 steering wheel device module.
- * Clones screen_glass before fading (shared with led_glass in the GLB).
- * Central display uses a fresh CanvasTexture matching 94.4 x 56.1 mm (~1.68:1).
+ * McLaren F1 steering wheel. Nothing moves by itself: the display (f1-dash.js) and the lamps (f1-lamps.js) answer
+ * to the controls, which do what they do on McLaren's wheels as far as that is public.
  */
 
-const SCREEN_W = 384;
-const SCREEN_H = 228;
 const LCD_SCALE = 3;
-const GEARS = ['N', '1', '2', '3', '4', '5', '6', '7', '8'];
 const PIT_SPEED = 80;
-const MESSAGE_MS = 1800;
+const POPUP_MS = 1800;
+const MENU_MS = 4000; // the - and + buttons change the setting for as long as it is shown
+const LET_GO_MS = 500;
+const CHARGE_MS = 320; // one cell of the battery
+const BRAKE = 56; // % at the front, before the offset of the blue wheel
+const CELLS = 15;
+
 const DIAL_STEP = (Math.PI * 2) / 15; // 14 positions and one gap for the label
-const DIAL_START = { knob_1: 9, knob_2: 1, knob_3: 9 }; // where they point in the model
 const ROLLER_STEP = (Math.PI * 2) / 9; // numbered 1 to 9
-/** Paddles, from the top: free to assign, gears, clutch. All are pulled towards the driver and spring back. */
+/** Paddles, from the top: hybrid motor, gears, clutch. All are pulled towards the driver and spring back. */
 const PADDLE = { kind: 'hold', reach: 0.07 };
 const CLUTCH = { kind: 'hold', reach: 0.2, modulate: true, max: 1.6 };
 const TOGGLE = { kind: 'spring', reach: 0.42, travel: 14 };
-/** The rotary switches: what they are called on the display. */
-const DIALS = { knob_1: 'DIFF', knob_2: 'STRAT', knob_3: 'ENGINE' };
-/** What the display says for each control; the wheel's own labels where it has some (OT, N, PLS, ACS). */
-const LABELS = {
-  btn_l1: 'BBAL -', btn_r1: 'BBAL +', btn_l3: 'CANCEL', btn_l4: 'NEUTRAL', btn_l5: 'RADIO', btn_r4: 'DRINK', btn_r5: 'ACS',
-  paddle_l: 'SHIFT DOWN', paddle_r: 'SHIFT UP',
+
+const YELLOW = '#f0dc6a';
+const WHITE = '#e9ecee';
+const GREEN = '#54cf5b';
+const RED = '#f0606a';
+const BLUE = '#8fb4ff';
+const PURPLE = '#b997e0';
+/** Rotary switches and thumbwheels: name on the display, colour of the part, where it points in the model. */
+const DIALS = {
+  knob_1: ['MENU', PURPLE, 9],
+  knob_2: ['STRAT', WHITE, 1],
+  knob_3: ['ENGINE BRAKE', WHITE, 9],
+  roller_l1: ['RECHARGE', YELLOW, 2],
+  roller_l2: ['HYDRAULICS', RED, 2],
+  roller_l3: ['DIFF ENTRY', WHITE, 2],
+  roller_r1: ['BRAKE BALANCE', BLUE, 2],
+  roller_r2: ['ENGINE MAP', GREEN, 2],
+  roller_r3: ['DIFF EXIT', '#f29a55', 2],
 };
-
-function detectDocLang() {
-  const htmlLang = typeof document !== 'undefined' ? (document.documentElement?.lang || '') : '';
-  return htmlLang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-}
-
-function drawDash(ctx2d, state) {
-  const font = MONO;
-  const gearLabel = GEARS[state.gear];
-  const full = state.gear === 0 ? 0 : Math.min(342, Math.round(state.gear * 38 + state.rpm * 34));
-  const speed = state.limiter ? Math.min(PIT_SPEED, full) : full;
-
-  // Top RPM shift bar (15 segments)
-  const segs = 15;
-  const barX = 16;
-  const barY = 12;
-  const gap = 4;
-  const segW = (SCREEN_W - barX * 2 - gap * (segs - 1)) / segs;
-  const lit = Math.round(state.rpm * segs);
-  for (let i = 0; i < segs; i += 1) {
-    let color = '#1f2630';
-    if (i < lit) {
-      color = i < 6 ? '#34d399' : i < 11 ? '#f59e0b' : '#38bdf8';
-    }
-    ctx2d.fillStyle = color;
-    ctx2d.fillRect(barX + i * (segW + gap), barY, segW, 12);
-  }
-
-  // Left telemetry column
-  ctx2d.textBaseline = 'middle';
-  ctx2d.textAlign = 'left';
-  ctx2d.fillStyle = '#7e8ba0';
-  ctx2d.font = `600 12px ${font}`;
-  ctx2d.fillText('BBAL', 20, 62);
-  ctx2d.fillStyle = '#f8fafc';
-  ctx2d.font = `700 22px ${font}`;
-  ctx2d.fillText(`${state.bbal.toFixed(1)}`, 20, 86);
-
-  ctx2d.fillStyle = '#7e8ba0';
-  ctx2d.font = `600 12px ${font}`;
-  ctx2d.fillText('ERS', 20, 128);
-  ctx2d.fillStyle = state.overtake || state.drs ? '#34d399' : '#fbbf24';
-  ctx2d.font = `700 20px ${font}`;
-  ctx2d.fillText(state.overtake ? 'OVERTAKE' : state.drs ? 'DRS ON' : 'DEPLOY', 20, 152);
-
-  // Center gear indicator
-  ctx2d.fillStyle = '#141a24';
-  ctx2d.fillRect(138, 42, 108, 124);
-  ctx2d.strokeStyle = '#ff8000';
-  ctx2d.lineWidth = 2.5;
-  ctx2d.strokeRect(138, 42, 108, 124);
-  ctx2d.fillStyle = '#ff8000';
-  ctx2d.font = `700 11px ${font}`;
-  ctx2d.textAlign = 'center';
-  ctx2d.fillText('GEAR', 192, 58);
-  ctx2d.fillStyle = '#ffffff';
-  ctx2d.font = `700 76px ${font}`;
-  ctx2d.fillText(gearLabel, 192, 114);
-
-  // Right telemetry column
-  ctx2d.textAlign = 'right';
-  ctx2d.fillStyle = '#7e8ba0';
-  ctx2d.font = `600 12px ${font}`;
-  ctx2d.fillText('KM/H', SCREEN_W - 20, 62);
-  ctx2d.fillStyle = '#f8fafc';
-  ctx2d.font = `700 24px ${font}`;
-  ctx2d.fillText(String(speed).padStart(3, '0'), SCREEN_W - 20, 86);
-
-  ctx2d.fillStyle = '#7e8ba0';
-  ctx2d.font = `600 12px ${font}`;
-  ctx2d.fillText('DELTA', SCREEN_W - 20, 128);
-  ctx2d.fillStyle = '#34d399';
-  ctx2d.font = `700 20px ${font}`;
-  ctx2d.fillText('-0.24', SCREEN_W - 20, 152);
-
-  // Bottom mode bar
-  ctx2d.fillStyle = '#1a2230';
-  ctx2d.fillRect(-BLEED, SCREEN_H - 36, SCREEN_W + BLEED * 2, 36 - EDGE);
-  ctx2d.fillStyle = '#ff8000';
-  ctx2d.font = `700 13px ${font}`;
-  ctx2d.textAlign = 'left';
-  ctx2d.fillText(state.limiter ? 'PIT LIMITER' : `STRAT ${state.dials.knob_2}`, 18, SCREEN_H - 18);
-  ctx2d.fillStyle = '#9aa6b8';
-  ctx2d.font = `500 11px ${font}`;
-  ctx2d.textAlign = 'right';
-  ctx2d.fillText(state.message || (state.lang === 'zh' ? '拨片换挡 · 下滑进入' : 'PADDLES SHIFT · SCROLL'), SCREEN_W - 18, SCREEN_H - 18);
-}
+/** What the purple switch selects. */
+const MENU = [
+  'DIFF MID', 'DIFF HI SPEED', 'BRAKE MIGR', 'BRAKE SHAPE', 'TORQUE MAP', 'PEDAL MAP', 'FUEL MIX',
+  'TYRE COMP', 'SHIFT LIGHTS', 'RADIO VOLUME', 'DRINK', 'DASH LIGHT', 'CLUTCH BITE', 'TYRE TEMPS',
+];
+const DELTAS = [['BEST LAP', '-0.05'], ['LAST LAP', '-0.23'], ['TARGET', '-0.11']];
 
 /** @type {import('./registry.js').DeviceDef} */
 export default {
@@ -129,121 +63,232 @@ export default {
       // Clone shared glass material so led_glass stays unaffected
       glassMat = glass.material.clone();
       glass.material = glassMat;
+      glassMat.opacity *= 0.3; // the display is black when dark, not grey
     }
-    const baseOpacity = glassMat?.opacity ?? 0.12;
+    const baseOpacity = glassMat?.opacity ?? 0.04;
 
     const state = {
-      gear: 4,
-      rpm: 0.72,
-      bbal: 56.5,
-      drs: false,
-      overtake: false,
-      limiter: false,
-      dials: { ...DIAL_START },
-      message: '',
-      lang: detectDocLang(),
+      page: 0, gear: 4, rpm: 0.72, charge: 8, motor: 0.5,
+      drs: false, overtake: false, limiter: false, acs: false,
+      launch: 3, deltaRef: 0, marks: 0, blink: false, popup: null,
+      menu: MENU.map(() => 6),
+      dials: Object.fromEntries(Object.entries(DIALS).map(([name, d]) => [name, d[2]])),
+    };
+    const timers = {};
+    const after = (key, ms, fn) => {
+      window.clearTimeout(timers[key]);
+      timers[key] = window.setTimeout(fn, ms);
     };
 
+    /** Everything the drawing needs, worked out from the state. */
+    function view() {
+      const { gear, rpm, dials } = state;
+      let speed = gear < 1 ? 0 : Math.round(gear * 38 + rpm * 34) + (state.drs ? 12 : 0) + (state.overtake ? 8 : 0);
+      if (state.limiter) speed = Math.min(PIT_SPEED, speed);
+      return {
+        ...state,
+        speed,
+        brake: BRAKE,
+        brakeOffset: dials.roller_r1 * 0.5,
+        delta: DELTAS[state.deltaRef][1],
+        light: Math.min(1, 0.4 + state.menu[11] * 0.1),
+        setup: [
+          ...['knob_2', 'knob_3', 'roller_l1', 'roller_r2', 'roller_l3', 'roller_r3', 'roller_l2'].map((n) => [DIALS[n][0], dials[n], DIALS[n][1]]),
+          ['BRAKE BAL', (BRAKE + dials.roller_r1 * 0.5).toFixed(1), BLUE],
+          ['LAUNCH MAP', state.launch, PURPLE],
+          ['CLUTCH BITE', state.menu[12], PURPLE],
+        ],
+      };
+    }
+
     const screen = createDeviceScreen(root.getObjectByName('screen'), {
-      w: SCREEN_W, h: SCREEN_H, bg: '#0c0f14', scale: LCD_SCALE, draw: (g) => drawDash(g, state),
+      w: DASH_W, h: DASH_H, bg: '#0c0f14', scale: LCD_SCALE, draw: (g) => drawDash(g, view()),
     });
+    const lamps = createLamps(root);
+
+    /** Shift lights from left to right: green, red, blue. In the pit lane every other one, taking turns. */
+    function lampColors() {
+      const lit = Math.round(state.rpm * 15);
+      const top = Array.from({ length: 15 }, (_, i) => {
+        if (state.limiter) return (i % 2 === 0) === state.blink ? '#4d8dff' : null;
+        if (i >= lit) return null;
+        return i < 5 ? '#2fe05a' : i < 10 ? '#ff3b3b' : '#4d7dff';
+      });
+      const side = (color) => [color, color, color];
+      if (state.limiter) return [...top, ...side(state.blink ? '#ffffff' : null), ...side(state.blink ? null : '#ffffff')];
+      return [...top, ...side(state.drs ? '#2fe05a' : null), ...side(state.overtake ? '#ffc62e' : null)];
+    }
 
     function redraw() {
       screen.redraw();
+      lamps.show(lampColors());
       requestRender();
     }
 
     redraw();
 
-    const offLang = bus.on('lang:change', (detail) => {
-      const next = detail?.lang === 'zh' ? 'zh' : 'en';
-      if (next !== state.lang) {
-        state.lang = next;
+    /** @param {number} [ms] 0: stays until it is replaced */
+    function say(title, value, { color, note, bar, ms = POPUP_MS, menu = false } = {}) {
+      state.popup = { title, value: String(value), color, note, bar, menu };
+      window.clearTimeout(timers.popup);
+      if (ms) letGo(ms);
+      redraw();
+    }
+
+    function letGo(ms = LET_GO_MS) {
+      after('popup', ms, () => {
+        state.popup = null;
         redraw();
+      });
+    }
+
+    function shift(to) {
+      if (to < -1 || to > 8 || to === state.gear) return;
+      const up = to > state.gear;
+      state.gear = to;
+      state.popup = null;
+      // All lights at the moment of the upshift, then the revs drop; they jump when shifting down.
+      state.rpm = to < 1 ? 0 : up ? 1 : 0.93;
+      if (to > 0) {
+        after('rpm', up ? 130 : 400, () => {
+          state.rpm = up ? 0.55 : 0.72;
+          redraw();
+        });
+      } else window.clearTimeout(timers.rpm);
+      redraw();
+    }
+
+    /** The hybrid motor pushes (1) or charges (-1) until the battery is empty or full. */
+    function runMotor(way) {
+      state.motor = way;
+      after('charge', CHARGE_MS, () => {
+        state.charge = Math.min(CELLS, Math.max(1, state.charge - way));
+        if (state.charge > 1 && state.charge < CELLS) runMotor(way);
+        else restMotor();
+        redraw();
+      });
+    }
+
+    function restMotor() {
+      window.clearTimeout(timers.charge);
+      state.motor = state.gear > 0 ? 0.5 : 0;
+      state.overtake = false;
+    }
+
+    function blink(times) {
+      after('blink', 220, () => {
+        if (!state.limiter) return;
+        state.blink = !state.blink;
+        redraw();
+        if (times > 0) blink(times - 1);
+      });
+    }
+
+    const menuItem = () => state.dials.knob_1 - 1;
+    const sayMenu = () => say(`${menuItem() + 1}  ${MENU[menuItem()]}`, state.menu[menuItem()], { color: PURPLE, note: '-   CHANGE   +', ms: MENU_MS, menu: true });
+
+    /** The - and + buttons: change the setting on show, otherwise turn the page. */
+    function plusMinus(by) {
+      if (state.popup?.menu) {
+        const i = menuItem();
+        state.menu[i] = Math.min(12, Math.max(1, state.menu[i] + by));
+        sayMenu();
+        return;
       }
-    });
-
-    let messageTimer = 0;
-
-    function say(text) {
-      state.message = text;
-      window.clearTimeout(messageTimer);
-      messageTimer = window.setTimeout(() => {
-        state.message = '';
-        redraw();
-      }, MESSAGE_MS);
+      state.page = (state.page + by + PAGES.length) % PAGES.length;
+      say(`PAGE ${state.page + 1}/${PAGES.length}`, PAGES[state.page], { ms: 700 });
     }
 
-    function shift(by) {
-      const next = Math.min(8, Math.max(0, state.gear + by));
-      if (next === state.gear) return;
-      state.gear = next;
-      // Revs drop after shifting up and jump after shifting down.
-      state.rpm = next === 0 ? 0.2 : by > 0 ? 0.6 : 0.93;
-    }
+    const onOff = (key, title, color) => {
+      state[key] = !state[key];
+      say(title, state[key] ? 'ON' : 'OFF', { color: state[key] ? color : undefined, ms: 1200 });
+    };
+
+    const press = {
+      paddle_r: () => shift(state.gear + 1),
+      paddle_l: () => shift(state.gear - 1 < 0 ? state.gear : state.gear - 1),
+      paddle_top_l() { state.overtake = false; runMotor(-1); say('HARVEST', 'CHARGE', { color: GREEN, ms: 0 }); },
+      paddle_top_r() { runMotor(1); say('BOOST', 'DEPLOY', { color: YELLOW, ms: 0 }); },
+      btn_l1: () => plusMinus(-1),
+      btn_r1: () => plusMinus(1),
+      btn_l2() {
+        state.overtake = !state.overtake && state.charge > 1;
+        const on = state.overtake;
+        if (on) runMotor(1);
+        else restMotor();
+        say('OVERTAKE', on ? 'ON' : state.charge > 1 ? 'OFF' : 'NO CHARGE', { color: on ? YELLOW : undefined, ms: 1200 });
+      },
+      btn_l3() { state.marks += 1; say('CONFIRMED', `MARK ${state.marks}`, { note: 'SENT TO PIT WALL' }); },
+      btn_l4() { // neutral; once more for reverse
+        shift(state.gear === 0 ? -1 : 0);
+        restMotor();
+        say('GEARBOX', state.gear < 0 ? 'REVERSE' : 'NEUTRAL', { color: GREEN, ms: 1200 });
+      },
+      btn_l5: () => say('RADIO', 'TALK', { note: 'CHANNEL OPEN', ms: 0 }),
+      btn_r2() {
+        onOff('limiter', 'PIT LIMITER', WHITE);
+        if (!state.limiter) return;
+        say('PIT LIMITER', PIT_SPEED, { note: 'KPH' });
+        blink(12);
+      },
+      btn_r3: () => onOff('drs', 'DRS', RED),
+      btn_r4: () => say('DRINK', 'PUMP', { color: '#9fd3ea', ms: 0 }),
+      btn_r5: () => onOff('acs', 'ACS', WHITE),
+    };
+    const HELD = ['btn_l5', 'btn_r4', 'paddle_top_l', 'paddle_top_r'];
 
     const offBtn = bus.on('button:down', (detail) => {
-      if (detail?.device !== 'f1') return;
-      const name = String(detail.name || '');
-      say(LABELS[name] || '');
-      switch (name) {
-        case 'paddle_r':
-          shift(1);
-          break;
-        case 'paddle_l':
-          shift(-1);
-          break;
-        case 'btn_l4':
-          shift(-state.gear);
-          break;
-        case 'btn_r1':
-          state.bbal = Math.min(62, state.bbal + 0.5);
-          break;
-        case 'btn_l1':
-          state.bbal = Math.max(50, state.bbal - 0.5);
-          break;
-        case 'btn_l2':
-          state.overtake = !state.overtake;
-          say(`OVERTAKE ${state.overtake ? 'ON' : 'OFF'}`);
-          break;
-        case 'btn_r2':
-          state.limiter = !state.limiter;
-          say(`PIT LIMITER ${state.limiter ? 'ON' : 'OFF'}`);
-          break;
-        case 'btn_r3':
-          state.drs = !state.drs;
-          say(`DRS ${state.drs ? 'ON' : 'OFF'}`);
-          break;
-        case 'btn_l3':
-          state.overtake = false;
-          state.drs = false;
-          state.limiter = false;
-          break;
-        default:
-          break;
-      }
+      if (detail?.device === 'f1') press[detail.name]?.();
+    });
+    const offUp = bus.on('button:up', (detail) => {
+      if (detail?.device !== 'f1' || !HELD.includes(detail.name)) return;
+      if (detail.name.startsWith('paddle')) restMotor();
+      letGo();
       redraw();
     });
 
-    const dial = (name) => {
-      const slot = (k) => (((k + DIAL_START[name] - 1) % 15) + 15) % 15;
+    const dial = (name, step, count) => {
+      const [title, color, start] = DIALS[name];
+      const turn = Math.round((Math.PI * 2) / step);
+      const slot = (k) => (((k + start - 1) % turn) + turn) % turn;
       return {
         kind: 'turn',
-        step: DIAL_STEP,
-        skip: (k) => slot(k) === 14, // the label sits there
+        step,
+        skip: count < turn ? (k) => slot(k) >= count : undefined, // the label sits there
         onStep(k) {
           state.dials[name] = slot(k) + 1;
-          say(`${DIALS[name]} ${state.dials[name]}`);
-          redraw();
+          const n = state.dials[name];
+          if (name === 'knob_1') sayMenu();
+          else if (name === 'roller_r1') say(title, (BRAKE + n * 0.5).toFixed(1), { color, note: `OFFSET +${(n * 0.5).toFixed(1)}` });
+          else say(title, n, { color });
         },
       };
     };
+    const clutch = {
+      ...CLUTCH,
+      onHold: (share) => {
+        say('CLUTCH', `${Math.round(share * 100)}%`, { bar: share, ms: share > 0 ? 0 : LET_GO_MS });
+      },
+    };
     const parts = {
       paddle_l: PADDLE, paddle_r: PADDLE, paddle_top_l: PADDLE, paddle_top_r: PADDLE,
-      clutch_l: CLUTCH, clutch_r: CLUTCH, toggle_l: TOGGLE, toggle_r: TOGGLE,
+      clutch_l: clutch, clutch_r: clutch,
+      toggle_l: {
+        ...TOGGLE,
+        onStep(k, dir) {
+          state.launch = Math.min(5, Math.max(1, state.launch - dir));
+          say('LAUNCH MAP', state.launch, { color: PURPLE });
+        },
+      },
+      toggle_r: {
+        ...TOGGLE,
+        onStep(k, dir) {
+          state.deltaRef = (state.deltaRef - dir + DELTAS.length) % DELTAS.length;
+          say('DELTA TO', DELTAS[state.deltaRef][0], { color: PURPLE });
+        },
+      },
     };
-    for (const name of Object.keys(DIALS)) parts[name] = dial(name);
-    for (const side of ['l', 'r']) for (let i = 1; i <= 3; i += 1) parts[`roller_${side}${i}`] = { kind: 'turn', step: ROLLER_STEP };
+    for (const name of Object.keys(DIALS)) parts[name] = name.startsWith('knob') ? dial(name, DIAL_STEP, 14) : dial(name, ROLLER_STEP, 9);
     const motion = createMotion({ root, device: 'f1', bus, requestRender, parts });
 
     return {
@@ -258,10 +303,11 @@ export default {
         requestRender();
       },
       dispose() {
-        offLang();
         offBtn();
-        window.clearTimeout(messageTimer);
+        offUp();
+        Object.values(timers).forEach((t) => window.clearTimeout(t));
         motion.dispose();
+        lamps.dispose();
         screen.dispose();
         glassMat?.dispose();
       },

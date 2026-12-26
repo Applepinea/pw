@@ -18,6 +18,7 @@ import { Quaternion, Vector3 } from 'three';
  * @property {number} [max] Fastest it turns by itself, radians per second
  * @property {number} [tap] Angle a tap adds, where there are no click stops
  * @property {(k: number, dir: number) => void} [onStep] A new click stop, or a lever reaching its end (k = dir)
+ * @property {(share: number) => void} [onHold] hold: how far it is pulled, 0 to 1
  * @property {(angle: number, done: boolean) => void} [onTurn] Every movement by hand; done: let go
  */
 
@@ -198,6 +199,7 @@ export function createMotion({ root, device, bus, requestRender, parts }) {
       const p = all.get(name);
       p.goal = p.spec.reach;
       if (!p.spec.modulate) bus.emit('control:step', { device, name, dir: 1 });
+      p.spec.onHold?.(1);
       animate();
     },
     /** @param {number} up Pixels the finger has moved up since it took hold */
@@ -205,11 +207,13 @@ export function createMotion({ root, device, bus, requestRender, parts }) {
       const p = all.get(name);
       if (!p.spec.modulate) return;
       p.goal = p.spec.reach * (1 - Math.min(1, Math.max(0, up / LET_UP_PX)));
+      p.spec.onHold?.(p.goal / p.spec.reach);
       animate();
     },
     up(name) {
       const p = all.get(name);
       p.goal = 0;
+      p.spec.onHold?.(0);
       animate();
     },
     /** For tools/pipeline/cull-hidden.mjs: everything at share t of its travel; null = at rest. */
