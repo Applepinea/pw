@@ -430,6 +430,25 @@ async function run(name, browser, base) {
     await shot('item-long');
     const info = await page.evaluate(() => { const i = document.querySelector('.nds-info'); const r = i.getBoundingClientRect(); return [i.scrollWidth <= i.clientWidth + 1, r.bottom <= innerHeight + 1, i.scrollHeight > i.clientHeight]; });
     check(info[0] && info[1], `a long text stays inside its column (${info})`);
+    const inside = [];
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      inside.push(await page.evaluate(() => (document.activeElement.closest('.nds-item') ? document.activeElement.className || document.activeElement.tagName : 'OUTSIDE')));
+    }
+    check(!inside.includes('OUTSIDE') && new Set(inside).size > 1, `Tab goes round inside the opened item (${inside})`);
+    // It leaves at once, and nothing holds up its landing.
+    const leaving = await page.evaluate(() => new Promise((done) => {
+      const flight = document.querySelector('.nds-flight');
+      document.querySelector('.nds-back').click();
+      const at = performance.now();
+      const moves = flight.getAnimations().some((a) => a instanceof Animation && a.effect.getTiming().duration > 300) && getComputedStyle(flight).visibility === 'visible'; // no other page's style hides it
+      const look = () => (flight.isConnected ? requestAnimationFrame(look) : done([moves, Math.round(performance.now() - at)]));
+      look();
+    }));
+    check(leaving[0] && leaving[1] < 900, `it flies back at once, in full view (${leaving})`);
+    check(await page.evaluate(() => document.activeElement?.dataset.id) === 't-switch2', 'and gives the focus back');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.nds-item.is-open');
     await page.keyboard.press('Escape');
     await page.waitForSelector('.nds-item', { state: 'detached' });
     check(await page.evaluate(() => document.activeElement?.dataset.id) === 't-switch2', 'Escape puts it back and returns the focus');

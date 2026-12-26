@@ -14,6 +14,7 @@
   border: 0;
   overflow: hidden;
   overscroll-behavior: contain;
+  outline: none;
   background: none;
   color: var(--ink);
 }
@@ -89,7 +90,8 @@
 .nds-back:active span { transform: scale(0.92); transition-duration: 80ms; }
 .nds-item:not(.is-leaving) .nds-back { animation: nds-star 700ms var(--jelly) 700ms backwards; }
 .nds-back:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
-.is-leaving .nds-info { transform: translateX(60vw) skewX(-16deg); transition: transform 320ms cubic-bezier(0.6, 0, 0.9, 0.5); }
+.is-leaving .nds-info { transform: translateX(112vw) skewX(-16deg); transition: transform 300ms cubic-bezier(0.6, 0, 0.9, 0.5); }
+.is-leaving :is(.nds-turn, .nds-hinge, .nds-lid, .nds-media, .nds-turned, .is-flap) { transition: transform 260ms cubic-bezier(0.3, 0.5, 0.4, 1); }
 .is-leaving .nds-back { scale: 0; transition: scale 200ms ease-in; }
 .is-leaving .nds-burst { transform: scale(0) rotate(90deg); transition: transform 300ms ease-in 60ms; }
 

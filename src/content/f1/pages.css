@@ -256,8 +256,8 @@
 .f1-project.is-leaving,
 .f1-project.is-dropped { position: absolute; left: 0; right: 0; pointer-events: none; }
 .f1-project.is-leaving { min-height: 0; background: none; }
-.is-leaving > :not(.f1-head),
-.is-leaving > .f1-head > :not(.f1-plane, .f1-name) { visibility: hidden; } /* gone already */
+.f1-project.is-leaving > :not(.f1-head),
+.f1-project.is-leaving > .f1-head > :not(.f1-plane, .f1-name) { visibility: hidden; } /* gone already */
 
 .f1-head { /* ends on a seam (project.js) */
   position: relative;

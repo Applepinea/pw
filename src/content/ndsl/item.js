@@ -8,8 +8,7 @@ import { createPour } from './pour.js';
 
 const FLY_MS = 680;
 const OPEN_AFTER = 560; // the case opens while it is still coming to rest
-const SHUT_MS = 240;
-const BACK_MS = 520;
+const BACK_MS = 430; // it shuts on the way
 const MOST_MM = 3.4; // px per millimetre, so small editions do not become giants
 const TURN = 34; // degrees the hand can turn an object
 
@@ -39,6 +38,15 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
 
   const el = document.createElement('dialog');
   el.className = 'nds-item';
+  // Above everything, but not modal where popovers exist: coming and going, a modal dialog has the browser work out the
+  // styles of the whole page again, and hundreds of boxes held up the landing.
+  const light = typeof el.showPopover === 'function';
+  if (light) {
+    el.popover = 'manual';
+    el.tabIndex = -1; // a click on its empty parts keeps the focus inside
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+  }
   el.setAttribute('aria-label', title);
   el.innerHTML = `<div class="nds-sheet"></div>
     <div class="nds-hand">${burstHtml()}<div class="nds-flight">
@@ -92,6 +100,8 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
 
   function finish() {
     window.removeEventListener('resize', fit);
+    window.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('focusin', keepIn);
     clearTimeout(timer);
     pour.clear();
     onShelf.style.visibility = '';
@@ -100,7 +110,7 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
       const { transform } = getComputedStyle(landed);
       landed.animate(['translateY(5%) scale(1.14,.86)', 'translateY(-4%) scale(.94,1.08)', 'translateY(1%) scale(1.04,.97)', ''].map((by) => ({ transform: `${by} ${transform}` })), { duration: 420, easing: 'ease-out' });
     }
-    el.close();
+    if (!light) el.close();
     el.remove();
     if (button.isConnected) button.focus({ preventScroll: true });
     onClosed();
@@ -114,16 +124,13 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
       finish();
       return;
     }
-    const wasOpen = el.classList.contains('is-open');
     setOpen(false);
     turn.style.transform = '';
     el.classList.add('is-leaving');
-    timer = window.setTimeout(() => {
-      pour.drain({ duration: 440, gap: 50 }).catch(() => {});
-      flight.getAnimations().forEach((a) => a.cancel());
-      const way = path().reverse().map(({ transform }, i) => ({ transform, offset: [0, 0.42, 1][i], easing: ['cubic-bezier(.4,0,.6,1)', 'cubic-bezier(.5,0,.8,.6)', 'linear'][i] }));
-      flight.animate(way, { duration: BACK_MS, fill: 'both' }).finished.then(finish, finish);
-    }, wasOpen ? SHUT_MS : 0);
+    pour.drain({ duration: 350, gap: 40 }).catch(() => {});
+    flight.getAnimations().forEach((a) => a.cancel());
+    const way = path().reverse().map(({ transform }, i) => ({ transform, offset: [0, 0.42, 1][i], easing: ['cubic-bezier(.2,.4,.6,1)', 'cubic-bezier(.5,0,.8,.6)', 'linear'][i] }));
+    flight.animate(way, { duration: BACK_MS, fill: 'both' }).finished.then(finish, finish);
   }
 
   // The hand turns the object; let go, it swings back. A tap opens or shuts it.
@@ -162,7 +169,27 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   el.addEventListener('wheel', (e) => { if (!e.target.closest('.nds-info')) e.preventDefault(); }, { passive: false });
   el.addEventListener('keydown', (e) => { if (/^(Page|Home|End|Arrow)/.test(e.key) && !e.target.closest('.nds-info')) e.preventDefault(); });
 
-  el.showModal();
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'Tab') {
+      const stops = [...el.querySelectorAll('button, a')];
+      const at = stops.indexOf(document.activeElement);
+      e.preventDefault();
+      stops[(at + (e.shiftKey ? -1 : 1) + stops.length + (at < 0 && e.shiftKey ? 1 : 0)) % stops.length].focus();
+    }
+  }
+  function keepIn(e) {
+    if (!closing && !el.contains(e.target)) el.focus({ preventScroll: true });
+  }
+  if (light) {
+    el.showPopover();
+    el.querySelector('.nds-back').focus({ preventScroll: true });
+    window.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', keepIn);
+  } else el.showModal();
   fit();
   window.addEventListener('resize', fit);
   setOpen(false);
