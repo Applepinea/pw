@@ -21,6 +21,7 @@ npm run dev                 # 开发服务器
 npm run dev -- --host       # 手机在同一局域网访问
 npm run build               # 构建到 dist/
 npm run preview             # 预览构建结果
+node tools/review.mjs       # 先 build；拍全站截图到 review/<日期>/
 node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] [--wait 1500]
 ```
 
