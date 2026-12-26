@@ -66,13 +66,14 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.14 | NDSL 页：PlayStation、PSP 和世嘉的盒子，游戏按平台分类 | Claude | 完成 | 等书影音清单 |
 | C6.15 | NDSL 页：PS Vita、Switch、Switch 2 的盒子照实物重做 | Claude | 完成 | 等书影音清单 |
 | C6.16 | NDSL 页：导入用户的 276 款游戏，封面、简介、中英文 | Claude | 完成 | 动漫、电影、音乐还是示例 |
+| C6.17 | NDSL 页换成斯普拉顿 3 配色，其余 7 套各放一个分支 | Claude | 完成 | 用户选定 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
 
 ## 等待中
 
-- 用户（U6.3）：动漫、电影、音乐清单，游戏的评分和感想；从 7 套配色 demo 里挑 NDSL 页的配色；“关于本站”的文字。需要域名的话自己购买（U6.2）。
+- 用户（U6.3）：动漫、电影、音乐清单，游戏的评分和感想；“关于本站”的文字。需要域名的话自己购买（U6.2）。
 
 ## 待议
 
@@ -87,6 +88,13 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-27 · Claude · C6.17 NDSL 页：斯普拉顿 3 配色
+- 蓝紫 #6a45ff 加荧光黄 #eaff3d，图案是干刷笔触。用户从 7 套 demo 里选的，替换原来的粉蓝
+- 一套配色只占两个文件：`src/devices/ndsl-style.js`（颜色、剪字、倒墨顺序 `WIPE`、`SHEET`）和 `src/content/ndsl/skin.css`（颜色以外的图案，最后载入）。DS 小屏和页面共用前者。新颜色 `mark` 是黄底上选中项背后的墨，`label` 是标题牌上的胶带
+- 变量名 `--pink`、`--blue` 没改，现在表示“第一底色”和“第二底色”
+- 其余各套在分支 `ndsl/pink-blue`（原来的）、`ndsl/splatoon2`、`ndsl/raiders`、`ndsl/bocchi`、`ndsl/p5r`、`ndsl/p4`、`ndsl/p3`，每个分支只比 main 多一个提交，只改上面两个文件。想换就把那两个文件拿过来：`git checkout origin/ndsl/p3 -- src/devices/ndsl-style.js src/content/ndsl/skin.css`。推这些分支不会触发部署
+- PLAN 第 3 节和任务表里的配色说明已改。`review/2026-12-27/ndsl-*` 已重拍。真机和 Safari 没测
 
 ### 2026-12-27 · Claude · C6.16 NDSL 页：游戏清单
 - `library.json` 有 276 款游戏，中英文的名字、类型、简介齐全。新字段 `genre`、`about`，新格式 `steam`、`epic`、`dmm`、`dlsite`，写法在 `library.md`
@@ -114,17 +122,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 尺寸按收藏者量的数据和包装扫描图的比例；Virtual Boy 和 Game & Watch 没查到毫米数，是按图推的。FC、NES 的实物盒子没有平台条，为了好认加了一条
 - 里面的卡带搬到 `src/content/ndsl/media.js`；`over` 是画在标签上面的细节，`turned` 是侧着放的（超任卡带比盒子宽，抽出来再横过来）
 - 测试分成 `--part shelf` 和 `--part boxes` 并行，新增“平台名没被裁掉”。图在 `review/2026-12-26/ndsl-boxes-<open|shelf>-1440-dark.jpg`（游戏名是测试用的）。真机和 Safari 没测
-
-### 2026-12-26 · Claude · C6.12 F1 页：两个项目、点击、浅色模式
-- GBCam:RE 和 iPod Neo 有了介绍、进度和 PCB 图（`public/projects/`，从截图里抠出，透明底）。`progress` 现在也可以写一句话，`images` 要写宽高（`src/content/f1/projects.md`）
-- 方块看上去归位就能点（过渡到 0.86 起，以前是 0.998）；各部件最晚在 0.88 停下，之后是静止的停留段（`upshift.js` 的 `END`）
-- 浅色模式下墙面是淡青色，规则都在 `src/content/f1/light.css`；仪表屏仍是深色，过渡到一半时灯亮起来
-- PLAN 5.3、5.8 改了：新事件 `sheet:change`，页面可用 `--sheet` 告诉 logo 盖住屏幕的是什么颜色
-- 重拍 `review/2026-12-26/f1-<1440|414>-<light|dark>.jpg`。真机和 Safari 没测
-
-### 2026-12-26 · Claude · C6.11 哈苏页换成用户的照片
-- 11 张，按年份从 2017 到 2026；注释和年份写在本机的 `assets-src/photos/说明.txt`（不进仓库），改完运行 `node tools/content/photos.mjs`。用户要求不留位置和具体时间：注释不写地名，日期只写到年；测试会检查 `public/photos/` 里没有任何拍摄信息。第 1 张按用户意思裁掉了底边的路人
-- `review/2026-12-26/hasselblad-1440-*`、`hasselblad-414-*` 四张总览已重拍
-- 照片画质降了一档（`tools/content/photos.mjs`），共 3.5 MB，是各种尺寸和格式的总和；从头看到尾，手机下载约 0.42 MB，电脑约 0.57 MB
-- 列表里的照片离屏幕不到一屏才下载（`list.js` 的 `AHEAD`、`picture.js` 的 `fetchPicture`），不再用浏览器的 `loading="lazy"`，它会提前两三屏
-- 取景器里的数字压在亮天空上看不清，有照片时描边加深（`src/devices/hasselblad-glass.js` 的 `figure`）；空取景器不变。测试里的占位图改由 `samples.js` 直接给；哈苏交接处改成量两边画面错位几像素（应为 0），暗角不再影响结果。Safari 和真机没测

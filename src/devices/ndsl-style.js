@@ -3,14 +3,20 @@
  * All colours are here and nowhere else: the page gets them as CSS variables (--pink, --blue, ...).
  */
 export const COLOR = {
-  pink: '#fb7299', // upper screen and shelf
-  blue: '#00aeec', // lower screen and an opened item
-  rose: '#e85582', // patterns on pink
-  deep: '#0092cf', // patterns on blue
-  neon: '#e6ff3c', // in small doses: what is chosen, tape, numbers
-  ink: '#130c15',
-  paper: '#fff',
+  pink: '#6a45ff', // upper screen and shelf
+  blue: '#eaff3d', // lower screen and an opened item
+  rose: '#9a50ff', // patterns on pink
+  deep: '#c4f02a', // patterns on blue
+  neon: '#eaff3d', // in small doses: what is chosen, tape, numbers
+  mark: '#6a45ff', // behind what is chosen on blue
+  label: '#ffffff', // the tape on the title card
+  ink: '#0d0d0d',
+  paper: '#ffffff',
 };
+
+/** Ink that pours over the window, one after the other: to another category, and to an opened item */
+export const WIPE = [COLOR.blue, COLOR.pink, COLOR.ink];
+export const SHEET = [COLOR.ink, COLOR.rose, COLOR.blue];
 
 /** In the order of the lower screen: two above, two below. */
 export const CATEGORIES = ['anime', 'films', 'games', 'music'];
@@ -51,10 +57,10 @@ export const EMBLEM = [
  */
 const LOOKS = [
   [COLOR.paper, COLOR.ink, 0, 1.06, -6, -0.02],
-  [COLOR.blue, COLOR.ink, 2, 0.9, 5, 0.05],
+  [COLOR.pink, COLOR.paper, 2, 0.9, 5, 0.05],
   [null, COLOR.paper, 1, 1.1, -3, -0.04],
-  [COLOR.neon, COLOR.ink, 0, 0.96, 7, 0.03],
-  [COLOR.pink, COLOR.ink, 2, 0.92, -4, 0],
+  [COLOR.blue, COLOR.ink, 0, 0.96, 7, 0.03],
+  [COLOR.pink, COLOR.paper, 2, 0.92, -4, 0],
 ];
 /** Every word begins with another look, but always has the same one. */
 export function cut(word, from = 0) {

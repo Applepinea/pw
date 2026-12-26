@@ -698,7 +698,7 @@ async function run(name) {
         await page.evaluate((f1) => window.scrollBy(0, innerHeight * 0.5 + (f1 ? document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight - scrollY : 0)), id === 'f1');
         await page.waitForTimeout(id === 'f1' ? 2200 : 150);
         await shot(`${id}-5-page`);
-        await page.addStyleTag({ content: '.nds-tape, .nds-head { visibility: hidden }' }); // the tape is meant to be seen there, the title bounces past the edge
+        await page.addStyleTag({ content: '.nds-tape, .nds-head { visibility: hidden } .nds-page { background-image: none !important }' }); // the tape and the pattern below it are meant to be seen there, the title bounces past the edge
         const { data: px, info: im } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         let off = 0;
         const from = (y, y0) => Math.max(...[0, 1, 2].map((c) => Math.abs(px[(y * im.width + 3) * 3 + c] - px[(y0 * im.width + 3) * 3 + c])));

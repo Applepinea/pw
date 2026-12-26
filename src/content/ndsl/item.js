@@ -1,4 +1,4 @@
-import { COLOR } from '../../devices/ndsl-style.js';
+import { SHEET } from '../../devices/ndsl-style.js';
 import { FORMATS } from './formats.js';
 import { creditOf, escape, pick } from './cover.js';
 import { burstHtml } from './letters.js';
@@ -58,7 +58,7 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   const [hand, flight, obj, sheet] = ['.nds-hand', '.nds-flight', '.nds-obj', '.nds-sheet'].map((q) => el.querySelector(q));
   const turn = obj.querySelector('.nds-turn');
   const onShelf = button.querySelector('.nds-obj');
-  const pour = createPour(sheet, [COLOR.ink, COLOR.paper, COLOR.blue]);
+  const pour = createPour(sheet, SHEET);
   let closing = false;
   let timer = 0;
 

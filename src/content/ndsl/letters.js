@@ -37,6 +37,7 @@ const run = (color, seed) => picture(0, 0, 640, 70, `<path fill="${color}" d="M0
 const VARS = {
   ...COLOR,
   'blot-neon': blot(COLOR.neon, 12, 12, 0.68),
+  'blot-mark': blot(COLOR.mark, 12, 12, 0.68),
   'blot-blue': blot(COLOR.blue, 77, 13),
   'blot-rose': blot(COLOR.rose, 58, 11),
   'run-ink': run(COLOR.ink, 5),

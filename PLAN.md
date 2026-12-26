@@ -82,7 +82,7 @@
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
    │  ├─ ipod-lcd.js ipod-os.js         iPod 的 160×130 点阵屏；菜单状态，设备和页面共用
    │  ├─ ipod-text.js ipod-wheel.js ipod-materials.js
-   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；配色都在 `COLOR`。`ndsl-ink.js` 生成墨迹、滴流、网点
+   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；配色都在 `COLOR`，图案在 `content/ndsl/skin.css`。`ndsl-ink.js` 生成墨迹、滴流、网点
    │  ├─ f1-dash.js f1-lamps.js         F1 仪表画面、换挡灯
    │  ├─ hasselblad-hood.js hasselblad-glass.js   取景器联动；毛玻璃上的照片
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
@@ -355,7 +355,7 @@ screen.redraw();   // 状态变了就调用
 | U6.1 | 定内容和内容页风格 | — |
 | C6.2 | logo、加载画面、去掉顶栏、引导、设置、内容页接口 | U6.1 |
 | C6.3 | iPod 页：像素风；全部设置、小游戏、关于本站 | C6.2 |
-| C6.4 | NDSL 页：P5R 风格，粉蓝配色；动漫、电影、游戏、音乐的实体收藏 | C6.2 |
+| C6.4 | NDSL 页：P5R 风格，斯普拉顿 3 配色；动漫、电影、游戏、音乐的实体收藏 | C6.2 |
 | C6.5 | F1 页：Windows Phone 8 风格；GitHub 项目和在做的项目 | C6.2 |
 | C6.6 | 哈苏页：Cuberto 风格；照片 | C6.2 |
 | C6.7 | 内容页第一轮修改（用户 2026-12-26 的 7 条） | C6.3–C6.6 |

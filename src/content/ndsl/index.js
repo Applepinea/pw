@@ -4,7 +4,8 @@ import './stage.css';
 import './object.css';
 import './item.css';
 import './platforms.css';
-import { COLOR, FACES, NAMES } from '../../devices/ndsl-style.js';
+import './skin.css';
+import { FACES, NAMES, WIPE } from '../../devices/ndsl-style.js';
 import TEXT from './text.js';
 import { burstHtml, choicesHtml, cutHtml, dress } from './letters.js';
 import { createPour } from './pour.js';
@@ -62,7 +63,7 @@ export function mount(ctx) {
     settle();
     wipeEl.hidden = false;
     shelfEl.classList.add('is-covered');
-    pour = createPour(wipeEl, [COLOR.neon, COLOR.blue, COLOR.ink]);
+    pour = createPour(wipeEl, WIPE);
     const shout = document.createElement('div');
     shout.className = 'nds-shout';
     shout.innerHTML = burstHtml() + cutHtml(NAMES[lang][index], index);

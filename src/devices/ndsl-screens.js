@@ -2,7 +2,7 @@ import { COLOR, EMBLEM, FACES, NAMES, cut, unitOf } from './ndsl-style.js';
 import { drips, halftone, splat } from './ndsl-ink.js';
 
 /** What the DS shows: above the title card of the chosen category, below the menu with all four. */
-const { pink, rose, blue, deep, ink, paper, neon } = COLOR;
+const { pink, rose, blue, deep, ink, paper, neon, mark, label } = COLOR;
 export const TOP = { w: 320, h: 232, bg: pink }; // 61.9 x 44.9 mm (~1.38:1)
 export const BOTTOM = { w: 320, h: 244, bg: blue }; // 60.3 x 46.0 mm (~1.31:1)
 
@@ -189,7 +189,7 @@ export function titleParts(g, { index, lang, count }) {
   list.push({
     x: 68, y: 37, turn: -7, w: 60, h: 20,
     draw(c) {
-      shape(c, neon, [[-54, -13], [-49, -7], [-54, 0], [-49, 7], [-53, 15], [54, 13], [49, 6], [54, -1], [49, -8], [53, -15]]); // torn tape
+      shape(c, label, [[-54, -13], [-49, -7], [-54, 0], [-49, 7], [-53, 15], [54, 13], [49, 6], [54, -1], [49, -8], [53, -15]]); // torn tape
       say(c, lang === 'zh' ? '我的收藏' : 'MY LIBRARY', 21, ink, 0, 0);
     },
     pose: (t) => [-26 * (1 - snap(t, 0.52, 0.2)), 0, 14 * (1 - snap(t, 0.52, 0.26)), snap(t, 0.52, 0.2), 1],
@@ -246,7 +246,7 @@ export function drawBottom(g, { selected, lang, t }) {
     if (on) {
       const s = 0.3 + 0.7 * snap(t, 0, 0.26) + 0.1 * jelly(t, 0.24, 0.4);
       at(g, x, y, i * 70, s * 1.12, s, () => pour(g, ink, 'spot', () => splat(12, 86, 12)));
-      at(g, x - 3, y - 4, i * 70, s * 1.12, s, () => pour(g, neon, 'spot'));
+      at(g, x - 3, y - 4, i * 70, s * 1.12, s, () => pour(g, mark, 'spot'));
     }
     const j = on ? 0.14 * jelly(t, 0.1, 0.5) : 0;
     const s = on ? 0.7 + 0.3 * snap(t, 0, 0.3) : 1;
