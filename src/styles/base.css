@@ -369,7 +369,7 @@ button:focus-visible {
 }
 
 /* Two pixels of a gradient nobody sees. The graphics chip needs a moment to learn how to draw the first one (40 ms), and
-   that moment would otherwise come while the tiles of the F1 page light up. */
+   that moment would otherwise come while something moves, as on the F1 page. */
 #loading.is-first::after {
   content: "";
   position: absolute;

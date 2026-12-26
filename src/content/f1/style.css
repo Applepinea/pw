@@ -1,5 +1,5 @@
 /* A start screen as on Windows Phone, on a wall of blocks as on a Smartisan phone, in the manner of a racing car's
-   display: carbon black, graphite panels, thin lines, thin large type. One orange surface; a project's own colour only in a bar, a dot or a line drawing. */
+   display: carbon black, graphite panels, thin lines, thin large type. Every project has a flat tile in its own colour, with everything on it in white or black (--on, see data.js). */
 @font-face { font-family: "PW Titillium"; font-weight: 200; font-display: swap; src: url("../../fonts/titillium-200.woff2") format("woff2"); }
 @font-face { font-family: "PW Titillium"; font-weight: 300; font-display: swap; src: url("../../fonts/titillium-300.woff2") format("woff2"); }
 @font-face { font-family: "PW Titillium"; font-weight: 400; font-display: swap; src: url("../../fonts/titillium-400.woff2") format("woff2"); }
@@ -46,6 +46,7 @@
   outline-offset: 3px;
 }
 
+.f1-start .f1-tile:focus-visible { outline: 2px solid rgb(var(--on)); outline-offset: -5px; }
 .f1-title:focus { outline: 0; }
 
 .f1-icon {
@@ -57,6 +58,17 @@
 }
 
 .f1-mark { background: var(--tile); }
+
+/* On a project's colour */
+.f1-tile,
+.f1-head {
+  --dim: rgb(var(--on) / 0.85);
+  --edge: inset 1px 0 0 rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+:is(.f1-start .f1-tile, .f1-head) { color: rgb(var(--on)); }
+
+:is(.f1-tile, .f1-head) .f1-mark { background: rgb(var(--on)); }
 
 /* A digit that can roll like a counter: above it stand the three before it, out of sight. */
 .f1-d {
@@ -157,7 +169,7 @@
 }
 
 .f1-plane {
-  background: var(--panel);
+  background: var(--tile);
   box-shadow: var(--edge);
 }
 
@@ -171,7 +183,7 @@
 .f1-tile.is-boxed { overflow: hidden; perspective: 1000px; }
 .is-boxed .f1-body { transform-style: preserve-3d; }
 .is-boxed .f1-plane { visibility: hidden; }
-.f1-tile.is-boxed .f1-face { visibility: visible; background: var(--panel); box-shadow: var(--edge); transform: translateZ(var(--half)); }
+.f1-tile.is-boxed .f1-face { visibility: visible; background: var(--tile); box-shadow: var(--edge); transform: translateZ(var(--half)); }
 .f1-tile.is-boxed .f1-face.is-next { transform: rotateY(-90deg) translateZ(var(--half)); }
 
 .f1-face { overflow: hidden; }
@@ -194,7 +206,6 @@
   top: 0.8em;
   width: calc(var(--cell) * 0.42);
   height: calc(var(--cell) * 0.42);
-  color: var(--tile);
 }
 
 .f1-face > .f1-no {
@@ -269,7 +280,7 @@
   left: 0.8em;
   top: 3.55em;
   right: 9em;
-  color: #b9c0c8;
+  color: var(--dim);
   font-style: normal;
 }
 
@@ -287,7 +298,7 @@
   position: absolute;
   right: 0.06em;
   bottom: -0.13em;
-  color: rgba(214, 226, 240, 0.09);
+  color: rgb(var(--on) / 0.18);
   font-size: calc(var(--cell) * 2.05);
   font-weight: 200;
   line-height: 1;
@@ -295,10 +306,6 @@
 
 .is-small .f1-face > .f1-icon { left: 29%; top: 29%; width: 42%; height: 42%; }
 .is-small :is(.f1-name, .f1-no) { display: none; }
-
-.f1-tile[data-id="doing"] { color: #0c0f14; }
-.f1-tile[data-id="doing"] .f1-plane { background: var(--accent-f1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-.f1-tile[data-id="doing"] .f1-no { color: inherit; }
 
 .f1-tile[data-id="doing"] strong {
   position: absolute;

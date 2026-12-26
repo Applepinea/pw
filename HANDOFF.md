@@ -59,6 +59,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.7 | 内容页第一轮修改 | Claude | 完成 | 等用户看；真机没测 |
 | C6.8 | iPod 错字、F1 磁贴动效 | Claude | 完成 | 动效已由 C6.9 取代 |
 | C6.9 | F1 页照锤子录屏重做动效，网格铺满三个页面 | Claude | 完成 | 等用户看 |
+| C6.10 | F1 磁贴换成 Windows Phone 色块 | Claude | 完成 | 等用户看 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -80,6 +81,11 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.10 F1 磁贴换成 Windows Phone 色块
+- 用户要 Windows Phone 那种色块，先说饱和度不要太高，看后又说太暗淡、要有活力。每个项目一种纯色，五种颜色在 `src/content/f1/data.js` 的 `COLORS`；上面的字是白是黑由 `paint()` 按底色选（现在只有橙色用黑字）
+- 同一颜色也用在列表的图标格、项目页页头和主链接上，点开时磁贴或整行直接长成页头，中途不变色（`.is-open`）
+- 测试加了颜色各不相同、磁贴名称对比度 ≥ 4、开合后不留状态；`review/2026-12-26/f1-*` 四张总览已重拍。Safari 和真机没测
 
 ### 2026-12-26 · Claude · C6.9 F1 页照锤子录屏重做
 - 用户给了锤子手机的录屏。解锁：整面方块墙在暗处从中间向外亮起，每块深浅不同，起伏几下后压平（`upshift.js` 的 `BLOCKS`、`DEEP`，曲线在 `motion.js` 的 `swing`）。换主题：每格是立方体，转 90° 换面（`turnBox`），用在磁贴翻面和列表逐行出现
@@ -125,11 +131,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 修了公共的 `src/ui/page.js`：快速划过时，页面代码刚到而设备已经换了，会拿错设备而报错
 - `node tools/test/all.mjs` 全部通过；主包 gzip 246.2 KB。Safari 和真机没测
 - 改了 `PLAN.md` 第 3 节文件结构、4.3、5.6、5.8
-
-### 2026-12-26 · Claude · C6.4 NDSL 页
-- P5R 风格的收藏页，主色粉 #fb7299、蓝 #00aeec，全部颜色只在 `src/devices/ndsl-style.js` 的 `COLOR` 里。下屏选动漫、电影、游戏、音乐，进入页面后也能选；两边共用 `device.library`，变化时发 `ndsl:state`
-- 点开一件会飞到眼前打开盒子，露出卡带或光盘。22 种实体版写在 `src/content/ndsl/formats.js`；`digital` 只有封面
-- 清单是 `src/content/ndsl/library.json`，写法在同目录 `library.md`。现在是 15 件标着“示例”的占位
-- 封面：`node tools/content/covers.mjs`。游戏从 SteamGridDB 取，密钥由用户写进根目录 `.env.local`（不进 git）；其他三类把图放进 `assets-src/covers/<id>.jpg`。只对着模拟服务器测过，没用真密钥跑过
-- 顺带改 `src/core/picker.js`：手指点下屏边缘时不再被旁边的按键抢走
-- `node tools/test/all.mjs` 全部通过；主包 gzip 246.1 KB（预算 250）。Safari 和真机没测

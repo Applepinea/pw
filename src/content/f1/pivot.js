@@ -16,7 +16,7 @@ export function createPivot({ projects, text, lang, isStill, onOpen }) {
   // Every block of a row is a box: an empty side is seen until the row comes into view, then it turns.
   const box = (name, inner) => `<span class="f1-box is-${name}"><span class="f1-cube"><span class="f1-side">${inner}</span><i class="f1-side is-blank"></i></span></span>`;
   const value = (name, key, v) => box(name, `<small>${text[key]}</small><span>${v}</span>`);
-  const row = (p) => `<li><button type="button" class="f1-row${p.doing ? ' is-doing' : ''}" data-id="${esc(p.id)}" style="--tile:${p.color}"><i class="f1-plane"></i>
+  const row = (p) => `<li><button type="button" class="f1-row${p.doing ? ' is-doing' : ''}" data-id="${esc(p.id)}" style="${p.paint}"><i class="f1-plane"></i>
     ${box('no', `${icon(p.icon)}<span class="f1-no">${p.doing ? '<i class="f1-dot"></i>' : digits(p.no)}</span>`)}
     ${box('name', `<i class="f1-mark"></i><span class="f1-what"><strong class="f1-title">${esc(p.name)}</strong><em>${esc(p.line || (p.text ? text.doing : text.empty))}</em></span>`)}
     ${p.doing ? '' : value('language', 'language', esc(p.language)) + value('version', 'version', p.release ? digits(esc(p.release.tag)) : '–') + value('date', 'updated', digits(dayIn(lang, p.pushed, true)))}

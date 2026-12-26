@@ -1,12 +1,18 @@
 import { owner, projects } from './projects.json';
 import { fetched, repos } from './github.json';
 
-/** The colours of the wheel's buttons and thumbwheels, as they glow on its dark display. Only for bars and lines. */
-const COLORS = { orange: '#ff8000', red: '#f0474f', green: '#3fc46b', blue: '#4b8dff', purple: '#a07cf2' };
+/** The colours of the tiles: the hues of the wheel's buttons, lively, but short of glowing. */
+const COLORS = { orange: '#eb8e28', red: '#d44e4b', green: '#179060', blue: '#337ed3', purple: '#8a64ce' };
+
+/** A tile's colour, and white or black for what is on it, whichever can be read better. @param {string} hex */
+function paint(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return `--tile:${hex};--on:${0.2126 * r + 0.7152 * g + 0.0722 * b > 0.27 ? '12 15 20' : '255 255 255'}`;
+}
 
 /**
  * @typedef {{
- *   id: string, name: string, line: string, text: string, color: string, icon: string, tile: 'small' | 'medium' | 'wide',
+ *   id: string, name: string, line: string, text: string, paint: string, icon: string, tile: 'small' | 'medium' | 'wide',
  *   no: string, place in the list, for those that are done
  *   url: string, language: string, stars: number | null, pushed: Date | null, release: { tag: string, url: string } | null,
  *   doing: boolean, progress: number | null, links: { label: string, url: string }[],
@@ -24,7 +30,7 @@ export function projectsIn(lang) {
       name: say(p.name) || p.repo || p.id,
       line: say(p.line),
       text: say(p.text),
-      color: COLORS[p.color] || p.color || COLORS.orange,
+      paint: paint(COLORS[p.color] || p.color || COLORS.orange),
       icon: p.icon,
       tile: p.tile || 'medium',
       url: p.repo ? hub?.url || `https://github.com/${owner}/${p.repo}` : '',

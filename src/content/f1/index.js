@@ -155,7 +155,11 @@ export function mount(ctx) {
     stopRunning();
     const view = createProject(project, { text, lang, onBack: closeProject });
     const next = { view, from, list, scroll: window.scrollY };
-    if (!isStill() && !await play(recede(around(from, list), 'out', { step: 22, duration: 300 }), fade([...rest(from), ground(list)], 'out'))) return;
+    from.classList.add('is-open');
+    if (!isStill() && !await play(recede(around(from, list), 'out', { step: 22, duration: 300 }), fade([...rest(from), ground(list)], 'out'))) {
+      from.classList.remove('is-open');
+      return;
+    }
     const was = placesOf(from);
     shown = next;
     show(view);
@@ -177,12 +181,14 @@ export function mount(ctx) {
     hide();
     scrollTo(scroll);
     from.focus({ preventScroll: true });
-    if (!isStill()) {
+    if (isStill()) from.classList.remove('is-open');
+    else {
       leaving = view;
       view.el.classList.add('is-leaving');
       page.append(view.el);
       view.el.style.top = `${top - page.getBoundingClientRect().top}px`;
       const back = fly(view.el, placesOf(from), 'out');
+      from.classList.remove('is-open');
       const over = { wait: 600, duration: 180 };
       if (!await play(back, recede(around(from, list), 'in', { wait: 160, step: 36 }), fade([ground(list)], 'in', { wait: 160, duration: 500 }), fade([view.el], 'out', over), fade([from], 'in', over))) return;
       leaving = null;
@@ -195,7 +201,8 @@ export function mount(ctx) {
   function dropProject() {
     stopRunning();
     if (!shown) return;
-    const { view } = shown;
+    const { view, from } = shown;
+    from.classList.remove('is-open');
     const { top } = view.el.getBoundingClientRect();
     if (view.el.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
     hide();

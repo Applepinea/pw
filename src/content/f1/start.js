@@ -55,13 +55,13 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
   more.innerHTML = `${text.more}${icon('down')}`;
   more.addEventListener('click', onMore);
 
-  function tile({ id, label, color, size, front, back }) {
+  function tile({ id, label, paint, size, front, back }) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `f1-tile is-${size}`;
     el.dataset.id = id;
     el.setAttribute('aria-label', label);
-    el.style.setProperty('--tile', color);
+    el.style.cssText = paint;
     el.innerHTML = `<span class="f1-body"><i class="f1-plane"></i><span class="f1-face">${front}</span>${back ? `<span class="f1-face is-back">${back}</span>` : ''}<i class="f1-dusk"></i></span>`;
     return el;
   }
@@ -76,7 +76,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
       const live = size === 'medium' && (p.release || p.pushed);
       return {
         size, live,
-        el: tile({ id: p.id, label: p.name, color: p.color, size, front: size === 'wide' ? wide : front, back: live && back }),
+        el: tile({ id: p.id, label: p.name, paint: p.paint, size, front: size === 'wide' ? wide : front, back: live && back }),
       };
     };
     tiles = [];
@@ -84,7 +84,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
       const names = doing.map((p) => `<i>${esc(p.name)}${p.progress === null ? '' : `<u>${p.progress}%</u>`}</i>`).join('');
       tiles.push({
         size: 'medium', live: false,
-        el: tile({ id: 'doing', label: `${text.doing}: ${doing.map((p) => p.name).join(', ')}`, color: doing[0].color, size: 'medium',
+        el: tile({ id: 'doing', label: `${text.doing}: ${doing.map((p) => p.name).join(', ')}`, paint: doing[0].paint, size: 'medium',
           front: `<strong>${text.doing}</strong><span class="f1-no">${digits(String(doing.length))}</span><span class="f1-names">${names}</span>` }),
       });
     }

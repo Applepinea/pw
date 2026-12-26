@@ -265,6 +265,15 @@ async function run(name) {
     const heights = await page.evaluate(() => [document.querySelector('.f1-more').getBoundingClientRect().bottom, document.getElementById('stage').clientHeight]);
     check(heights[0] <= heights[1], `the start screen fits the sheet (${heights.map(Math.round)})`);
 
+    // Every tile has a colour of its own, and the text on it can be read (white on it as on Windows Phone, black where that is too weak).
+    const paint = await page.evaluate(() => [...document.querySelectorAll('.f1-tile')].map((t) => {
+      const light = (css) => css.match(/[\d.]+/g).slice(0, 3).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ground = getComputedStyle(t.querySelector('.f1-plane')).backgroundColor;
+      const [a, b] = [light(ground), light(getComputedStyle(t.querySelector('.f1-title, .f1-names')).color)];
+      return { ground, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+    }));
+    check(new Set(paint.map((p) => p.ground)).size === paint.length && paint.every((p) => p.contrast >= 4), `every tile has its colour, and its name stands out (${paint.map((p) => p.contrast.toFixed(1))} : 1)`);
+
     // An empty block sends a wave through the wall, which comes to rest again.
     const blank = await page.evaluate(() => {
       const free = [...document.querySelectorAll('.f1-wall i')].map((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
@@ -370,6 +379,8 @@ async function run(name) {
       await page.keyboard.press('Escape');
       check(ok && await closed(), `${id}: opens from the list, closes with Escape`);
     }
+
+    check(await page.evaluate(() => !document.querySelector('.f1-start .is-open, .f1-list .is-open')), 'nothing on the tiles and rows is left open');
 
     // Out of sight nothing moves, for longer than a live tile waits
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

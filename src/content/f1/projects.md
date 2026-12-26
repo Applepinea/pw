@@ -59,7 +59,7 @@ node tools/content/projects.mjs
 
 ## 可选的值
 
-- `color`：`orange`、`red`、`green`、`blue`、`purple`（方向盘上按钮和拨轮的颜色），或 `"#rrggbb"`。只用在名字旁的细竖条和线条图标上，底色都是深色，所以颜色不要太暗。
+- `color`：`orange`、`red`、`green`、`blue`、`purple`，或 `"#rrggbb"`。这是磁贴、列表图标格和项目页页头的底色，上面的字是白是黑会按底色自动选；五个名字对应的颜色写在 `data.js` 的 `COLORS`。
 - `icon`：`chat`（对话）、`clamshell`（翻盖掌机）、`handheld`（掌机）、`trophy`（奖杯）、`player`（播放器）、`camera`（摄像头）。新图标画在 `icons.js` 里，48 × 48 的细线条。
 - `tile`：`small`（只有图标）、`medium`、`wide`。
 

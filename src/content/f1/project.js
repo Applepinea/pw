@@ -16,7 +16,7 @@ export function createProject(p, { text, lang, onBack }) {
   const el = document.createElement('article');
   el.className = 'f1-project';
   el.dataset.id = p.id;
-  el.style.setProperty('--tile', p.color);
+  el.style.cssText = p.paint;
   const facts = p.doing
     ? fact(text.status, text.doing) + fact(text.progress, p.progress === null ? '' : `${p.progress}%`)
     : fact(text.language, esc(p.language)) + fact(text.stars, p.stars)

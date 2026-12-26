@@ -160,7 +160,6 @@
   top: 14px;
   width: calc(var(--cell) * 0.27);
   height: calc(var(--cell) * 0.27);
-  color: var(--tile);
 }
 
 .f1-row .f1-no {
@@ -173,6 +172,8 @@
   line-height: 1.2;
 }
 
+.f1-box.is-no { --dim: rgb(var(--on) / 0.85); color: rgb(var(--on)); }
+.f1-box.is-no .f1-side:not(.is-blank) { background: var(--tile); }
 .f1-box.is-name .f1-side { display: flex; align-items: center; gap: 13px; }
 .f1-row .f1-mark { flex: none; width: 3px; height: 38px; }
 .f1-row .f1-what { min-width: 0; }
@@ -197,14 +198,13 @@
 
 .f1-box small { color: var(--dim); font-size: 12px; font-weight: 400; }
 
-.f1-dot { /* a lamp that is on */
+.f1-dot { /* in place of a number: still going on */
   display: block;
   width: 7px;
   height: 7px;
   margin: 0 3px 0.35em 0;
   border-radius: 50%;
-  background: var(--tile);
-  box-shadow: 0 0 9px var(--tile);
+  background: currentcolor;
 }
 
 .f1-source { padding: 16px var(--pad) 0; color: #757d86; font-size: 13px; font-weight: 400; }
@@ -212,7 +212,7 @@
 /* Coming into view and leaving it: block after block turns, from left to right, and the digits roll. */
 .f1-heads .f1-strip button,
 .f1-cube,
-.f1-row :is(.f1-plane, .f1-d i),
+.f1-row .f1-d i,
 .f1-source {
   transition: transform 520ms cubic-bezier(0.4, 0, 0.7, 0.4), opacity 260ms;
 }
@@ -234,8 +234,14 @@
 .f1-pane li:not(.is-in) .f1-cube { transform: translateZ(calc(var(--half) * -1)) rotateY(-90deg); }
 .f1-pane li:not(.is-in) .f1-d i { transform: translateY(400%); }
 .f1-pane .f1-source:not(.is-in) { opacity: 0; }
-.f1-pane li:not(.is-in) .f1-plane { opacity: 0; transition: none; }
-.f1-pane li.is-in .f1-plane { transition: opacity 10ms calc(var(--late, 0ms) + 1400ms); } /* behind the blocks, for a project's page to grow from */
+
+/* A project's page grows out of its row: behind the blocks, which fade, the whole row has the project's colour. */
+.f1-row .f1-plane { opacity: 0; }
+.f1-row.is-open .f1-plane { opacity: 1; }
+.f1-row.is-open .f1-mark { background: rgb(var(--on)); }
+.f1-box.is-name .f1-side:not(.is-blank) { transition: background-color 200ms, color 200ms; }
+.f1-row.is-open .f1-box.is-name .f1-side { background: transparent; color: rgb(var(--on)); }
+.f1-row.is-open .f1-side::after { visibility: hidden; }
 
 /* A project's page */
 .f1-project {
@@ -288,7 +294,7 @@
   letter-spacing: -0.012em;
 }
 
-.f1-line-of { margin: 10px 0 0 20px; color: #b9c0c8; font-size: 17px; }
+.f1-line-of { margin: 10px 0 0 20px; color: var(--dim); font-size: 17px; }
 
 .f1-head > .f1-icon {
   position: absolute;
@@ -296,7 +302,6 @@
   top: calc(26px + var(--safe-top));
   width: 36px;
   height: 36px;
-  color: var(--tile);
 }
 
 .f1-head > .f1-ghost {
@@ -305,7 +310,7 @@
   bottom: 0;
   height: 0.86em;
   overflow: hidden;
-  color: rgba(214, 226, 240, 0.07);
+  color: rgb(var(--on) / 0.15);
   font-size: 128px;
 }
 
@@ -378,13 +383,13 @@
 .f1-link .f1-icon { flex: none; align-self: flex-start; width: 18px; height: 18px; stroke-width: 2.4; transition: transform 420ms var(--out); }
 
 dl + .f1-words + .f1-link { /* to the repository */
-  background: var(--accent-f1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  color: #0c0f14;
+  background: var(--tile);
+  box-shadow: var(--edge), inset 0 0 0 100vw rgba(12, 15, 20, 0.24); /* a shade darker than the header it may touch */
+  color: rgb(var(--on));
 }
 
 .f1-bar { height: 2px; margin-top: 26px; background: var(--seam); }
-.f1-bar i { display: block; height: 100%; background: var(--accent-f1); }
+.f1-bar i { display: block; height: 100%; background: var(--tile); }
 
 .f1-stages { grid-column: 1 / -1; margin: 0; list-style: none; font-size: 21px; }
 .f1-stages li { padding: 7px 0; color: var(--dim); }
@@ -408,7 +413,6 @@ dl + .f1-words + .f1-link { /* to the repository */
   .f1-row:hover .f1-side::after { opacity: 1; }
   .is-in .f1-row:hover .f1-mark { transform: scaleX(2.6); }
   .f1-strip button:not(.is-current, .is-double):hover { opacity: 0.6; }
-  .f1-back:hover { color: #fff; }
   .f1-link:hover .f1-icon { transform: translate(4px, -4px); }
 }
 
