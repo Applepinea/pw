@@ -1,0 +1,36 @@
+#content[data-device="ipod"] {
+  font-family: "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 18px; /* multiples of 6 keep the 12px pixel grid sharp on phone screens */
+  color: #1b1d20;
+  -webkit-font-smoothing: none;
+}
+
+@media (min-width: 900px) {
+  #content[data-device="ipod"] { font-size: 24px; }
+}
+
+.ipod-list {
+  max-width: 32em;
+  margin: 0 auto;
+  padding: 20vh 20px 15vh;
+}
+
+.ipod-list button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5em;
+  border: 0;
+  border-bottom: 1px solid;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ipod-list button:hover { background: #1b1d20; color: var(--bg); }
+.ipod-list h2 { margin: 3em 0 0.5em; font-size: 1em; font-weight: 400; }
+.ipod-list ul { margin: 0; padding: 0; list-style: none; }
+.ipod-list li { margin-bottom: 1em; }
+.ipod-list b { font-weight: 400; }
+.ipod-list a { color: inherit; }

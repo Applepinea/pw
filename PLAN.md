@@ -73,6 +73,8 @@
    │  ├─ picker.js                      射线检测按钮
    │  ├─ follow.js                      平滑追赶滚动位置
    │  ├─ pan.js                         iPhone 上自己处理上下滑和惯性
+   │  ├─ glide.js                       自动滚动：回到顶部、进入设备
+   │  ├─ settings.js                    访客的设置：语言、外观、背光、音效
    │  └─ press.js                       通用按下动画
    ├─ devices/
    │  ├─ registry.js                    按 config.order 导出设备
@@ -83,9 +85,12 @@
    │  ├─ f1-dash.js f1-lamps.js   （F1 仪表画面、换挡灯）
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
-   │  ├─ nav.js  loading.js  credits.js  theme.js
+   │  ├─ logo.js  logo-art.js           顶部 logo；图形由 `tools/brand/logo.mjs` 生成
+   │  ├─ guide.js                       四个圆点、左右箭头、下划提示、首次探头
+   │  ├─ loading.js  theme.js
+   │  ├─ page.js                        按需加载各设备的内容页
    │  └─ screenlayer.js                 屏幕占满窗口后接成页面
-   ├─ content/ipod.js ndsl.js f1.js hasselblad.js
+   ├─ content/<id>/index.js style.css text.js   内容页，见 5.8
    ├─ audio/click.js clip.js      （clip.js：播放 `public/audio/` 里的短录音）
    ├─ i18n/index.js  zh.js  en.js
    └─ styles/base.css  content.css（各设备内容页的配色和字体）
@@ -145,7 +150,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 ### 5.1 页面骨架（index.html）
 
-`<canvas id="scene">` 固定铺满；`#nav` 小导航；`#loading`；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面），里面有粘性定位的 `#screen-layer`；`#content` 当前设备的内容，在 spacer 之后正常排版。
+`<canvas id="scene">` 固定铺满；`#logo` 顶部 logo；`#nav` 引导（圆点、箭头、下划线）；`#loading`（标志直接写在 HTML 里，脚本没到就能看到）；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面），里面有粘性定位的 `#screen-layer` 和盖在它上面的透明层 `#stage`；`#content` 当前设备的内容，在 spacer 之后正常排版。
 
 ### 5.2 config.js
 
@@ -180,7 +185,9 @@ export const config = {
 | `wheel:step` | `{ dir: 1 | -1 }` | ipod |
 | `lang:change` | `{ lang: 'zh' | 'en' }` | i18n |
 | `theme:change` | `{ mode: 'light' | 'dark' }` | theme |
-| `sound:change` | `{ muted }` | nav |
+| `sound:change` | `{ muted }` | settings |
+| `settings:change` | `{ key, value }`，key 为 lang / theme / backlight / muted | settings |
+| `page:ready` | `{ id }`：内容页已挂上 | page |
 | `render:request` | — | 任何模块 |
 
 ### 5.4 核心模块
@@ -241,10 +248,20 @@ screen.redraw();   // 状态变了就调用
 
 ### 5.7 其他
 
-- `content/<id>.js`：`render(t) → HTML 字符串`。内容未定前放占位文字。
 - `i18n/index.js`：`t(key)`、`setLang()`、`getLang()`；默认按浏览器语言，存 localStorage。键名扁平，如 `nav.ipod`。
 - `audio/click.js`：首次用户手势后解锁 AudioContext；收到 `wheel:step` 且未静音就播一声；静音状态存 localStorage。
 - 减少动态效果：`prefers-reduced-motion` 时进入动画改成淡入淡出，不做镜头推进。
+
+### 5.8 内容页（ui/page.js、content/<id>/）
+
+每页一个目录，空闲时才加载，不占首屏的 JS 预算。`index.js` 导出 `mount(ctx)`，返回 `{ dispose() }`（没有要清理的就不返回）。`ctx` 的完整类型写在 `ui/page.js` 的 `PageContext`。
+
+- `ctx.stage`：一屏大的透明层，正好盖在放大后的设备屏幕上；p ≥ 0.93 可见，p 到 1 才能点。`ctx.place()` 给出屏幕画面在上面的位置和放大倍数。
+- `ctx.page`：下面正常滚动的页面，满宽、没有内边距。底色 `--bg` 自动等于设备屏幕的 `bg`，不要另设。
+- `ctx.device`：设备模块 `setup()` 的返回值。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
+- 需要自己处理手指的区域（游戏、拖动）加属性 `data-own-touch`，否则上下滑会滚动页面。
+- 页面文字放自己的 `text.js`（中英都要）；`i18n/` 只放外壳的文字。样式都写在 `[data-device="<id>"]` 或自己的类名前缀下。
+- 顶部中央 60 px 留给 logo；手机上最底部留出安全区。
 
 ## 6. 性能预算
 
@@ -331,9 +348,16 @@ screen.redraw();   // 状态变了就调用
 | 编号 | 任务 | 依赖 |
 |---|---|---|
 | U6.1 | 定内容和内容页风格 | — |
-| G6.1 | 写内容页 | U6.1 |
+| C6.2 | logo、加载画面、去掉顶栏、引导、设置、内容页接口 | U6.1 |
+| C6.3 | iPod 页：像素风；全部设置、小游戏、关于本站 | C6.2 |
+| C6.4 | NDSL 页：P5R 风格，粉蓝配色；动漫、电影、游戏、音乐的实体收藏 | C6.2 |
+| C6.5 | F1 页：Windows Phone 8 风格；GitHub 项目和在做的项目 | C6.2 |
+| C6.6 | 哈苏页：Cuberto 风格；照片 | C6.2 |
+| U6.3 | 给素材：书影音清单、照片、在做的项目、关于文字 | — |
 | U6.2 | 买域名 | — |
-| C6.1 | 绑定域名（CNAME、DNS 设置说明）、最终验收 | U6.2 G6.1 |
+| C6.1 | 绑定域名（CNAME、DNS 设置说明）、最终验收 | U6.2 C6.3–C6.6 |
+
+内容页改由 Claude 做（用户 2026-12-26 决定），Gemini 不用再写。
 
 ## 8. 我先替你定下的默认值（可改）
 

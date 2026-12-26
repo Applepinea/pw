@@ -1,0 +1,62 @@
+import { LOGO } from './logo-art.js';
+
+const HIDE_AFTER = 24; // px scrolled down inside a page before the logo leaves; up brings it back at once
+
+/** Whether text on this colour has to be light. @param {string} color #rrggbb */
+export function isDark(color) {
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16));
+  return r * 0.3 + g * 0.59 + b * 0.11 < 128;
+}
+
+/**
+ * The logo at the top. A click spins its ball and goes back to the top. Its letters take the colour that can be seen
+ * on whatever is behind them: the scene, or the device's screen once that fills the window.
+ * @param {{
+ *   el: HTMLButtonElement, bus: import('../core/bus.js').EventBus, i18n: import('../i18n/index.js').I18n,
+ *   onClick: () => void,
+ *   getScreenColor: () => string | undefined,
+ *   getPageTop: () => number, scroll position at which the page starts to move
+ * }} opts
+ */
+export function createLogo({ el, bus, i18n, onClick, getScreenColor, getPageTop }) {
+  el.innerHTML = LOGO;
+  const ball = el.querySelector('.logo-ball');
+  let p = 0;
+  let spin = null;
+
+  function paint() {
+    const color = p > 0.8 ? getScreenColor() : null;
+    el.dataset.tone = (color ? isDark(color) : document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+  }
+
+  function label() {
+    el.setAttribute('aria-label', i18n.t('logo.label'));
+  }
+
+  el.addEventListener('click', () => {
+    spin?.cancel();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      spin = ball.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(1080deg)' }], { duration: 1500, easing: 'cubic-bezier(.12,.6,.2,1)' });
+    }
+    onClick();
+  });
+
+  let last = 0;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y <= getPageTop() || y < last) el.classList.remove('is-away');
+    else if (y - last < HIDE_AFTER) return; // add small steps up
+    else el.classList.add('is-away');
+    last = y;
+  }, { passive: true });
+
+  bus.on('enter:progress', (e) => {
+    const before = p > 0.8;
+    p = e.p;
+    if (before !== p > 0.8) paint();
+  });
+  for (const type of ['theme:change', 'settings:change', 'device:ready']) bus.on(type, paint);
+  bus.on('lang:change', label);
+  label();
+  paint();
+}

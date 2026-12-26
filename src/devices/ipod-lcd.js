@@ -3,8 +3,11 @@
  */
 export const LCD_W = 160;
 export const LCD_H = 130;
-export const LCD_BG = '#cdd1d4';
-const INK = '#1b1d20';
+/** With the backlight on the screen is black on white; without it, it has the green of the bare LCD. */
+export const LCD = {
+  on: { bg: '#cdd1d4', ink: '#1b1d20' },
+  off: { bg: '#a3ae8c', ink: '#262c1f' },
+};
 const FONT = '12px "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif';
 const PAD = 4;
 const ROW = 18;
@@ -12,8 +15,8 @@ const TOP = 21; // first row; the title and a line are above it
 
 const HINT = { zh: '按 MENU 返回', en: 'Press MENU to go back' };
 
-/** @param {() => void} onFont Called once the pixel font is there */
-export function createLcd(onFont) {
+/** @param {() => void} onFont Called once the pixel font is there @param {() => { bg: string, ink: string }} colors */
+export function createLcd(onFont, colors) {
   const bitmap = document.createElement('canvas');
   bitmap.width = LCD_W;
   bitmap.height = LCD_H;
@@ -34,7 +37,7 @@ export function createLcd(onFont) {
   function render({ items, selected, playing, subTitle, lang }) {
     if (!g) return;
     g.clearRect(0, 0, LCD_W, LCD_H);
-    g.fillStyle = INK;
+    g.fillStyle = '#000';
     g.font = FONT;
     g.textBaseline = 'alphabetic';
     const right = LCD_W - PAD;
@@ -69,7 +72,8 @@ export function createLcd(onFont) {
 
     // One bit: no grey edges, whatever the browser's text smoothing does.
     const img = g.getImageData(0, 0, LCD_W, LCD_H);
-    const [r, gr, b] = [1, 3, 5].map((k) => parseInt(INK.slice(k, k + 2), 16));
+    const { ink } = colors();
+    const [r, gr, b] = [1, 3, 5].map((k) => parseInt(ink.slice(k, k + 2), 16));
     for (let k = 0; k < img.data.length; k += 4) {
       const on = img.data[k + 3] > 127;
       img.data.set(on ? [r, gr, b, 255] : [0, 0, 0, 0], k);
@@ -88,7 +92,7 @@ export function createLcd(onFont) {
     const strength = Math.min(1, Math.max(0, (unitPx - 2) / 3)) * 0.5;
     if (strength <= 0) return;
     ctx.globalAlpha = strength;
-    ctx.fillStyle = LCD_BG;
+    ctx.fillStyle = colors().bg;
     const gap = 0.12;
     for (let x = 0; x <= LCD_W; x += 1) ctx.fillRect(x - gap / 2, 0, gap, LCD_H);
     for (let y = 0; y <= LCD_H; y += 1) ctx.fillRect(0, y - gap / 2, LCD_W, gap);

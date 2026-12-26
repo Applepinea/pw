@@ -48,25 +48,25 @@ async function sheet(name, rows, cell) {
 async function shoot({ width, height, cell, ratio, phone }, theme) {
   const tag = `${width}-${theme}`;
   const shots = {};
-  const credits = [];
   for (const lang of ['zh', 'en']) {
     const context = await browser.newContext({
       viewport: { width, height }, deviceScaleFactor: ratio, colorScheme: theme, isMobile: !!phone, hasTouch: !!phone,
       locale: lang === 'zh' ? 'zh-CN' : 'en-US',
     });
     const page = await context.newPage();
+    await page.addInitScript(() => localStorage.setItem('pw.guide', 'sd'));
     const note = (msg) => console.log(`  ! ${tag} ${lang}: ${msg}`);
     page.on('pageerror', (e) => note(e.message));
     page.on('console', (m) => m.type() === 'error' && note(m.text().slice(0, 200)));
     await page.goto(url);
-    await page.waitForFunction(() => document.getElementById('loading').hidden && document.querySelector('#nav button[data-device]'));
+    await page.waitForFunction(() => document.getElementById('loading').hidden && document.querySelector('.guide-dot'));
     await page.waitForTimeout(1500);
     const check = async (where) => {
       const found = await page.evaluate(() => {
         const bad = [];
         const w = document.documentElement.clientWidth;
         if (document.documentElement.scrollWidth > w) bad.push(`page is ${document.documentElement.scrollWidth} wide`);
-        for (const el of document.querySelectorAll('#nav *, #content *, dialog[open] *')) {
+        for (const el of document.querySelectorAll('#nav *, #content *, #stage[data-near] *')) {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height) continue;
           const who = `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 24)}"`;
@@ -85,7 +85,7 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
       await page.waitForTimeout(1300);
     };
     for (const id of devices) {
-      await page.locator(`#nav button[data-device=${id}]`).click();
+      await page.locator(`.guide-dot[data-device=${id}]`).click();
       await page.waitForTimeout(id === 'ipod' ? 600 : 2200);
       const row = [await page.screenshot()];
       if (id === 'ipod') await check('home');
@@ -99,15 +99,9 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
       (shots[id] ??= []).push(row);
       await scroll(0);
     }
-    const open = page.locator('#nav button').last();
-    await open.click();
-    await page.waitForTimeout(600);
-    await check('credits');
-    credits.push(await page.screenshot());
     await context.close();
   }
   for (const id of devices) await sheet(`${id}-${tag}`, shots[id], cell);
-  await sheet(`credits-${tag}`, [credits], cell);
 }
 
 await Promise.all(sizes.flatMap((size) => ['light', 'dark'].map((theme) => shoot(size, theme))));

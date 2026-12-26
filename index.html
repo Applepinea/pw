@@ -11,16 +11,17 @@
     <meta property="og:title" content="个人空间 · 4 台设备" />
     <meta property="og:description" content="以四台交互式 3D 设备（iPod Classic、Nintendo DS Lite、McLaren F1 方向盘、哈苏 500C/M）为入口的个人空间。" />
     <title>个人空间 · 4 台设备</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>try{const t=localStorage.getItem('pw.theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script>
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/content.css" />
   </head>
   <body>
     <canvas id="scene" role="img" aria-label="交互式 3D 设备展示"></canvas>
-    <nav id="nav" aria-label="主导航"></nav>
-    <p id="scroll-hint" class="scroll-hint" aria-live="polite"></p>
-    <div id="loading" role="status" aria-live="polite" hidden></div>
-    <div id="spacer" aria-hidden="true"></div>
+    <button id="logo" type="button"></button>
+    <nav id="nav"></nav>
+    <div id="loading" role="status"><!--mark--><svg class="mark" viewBox="42 26 36 48" aria-hidden="true"><mask id="gap" maskUnits="userSpaceOnUse" x="40" y="20" width="40" height="60"><path fill="#fff" d="M40 20h40v60H40z"/><circle cx="60" cy="57" r="11.1"/></mask><path fill="currentColor" mask="url(#gap)" d="M60 26.7L76.9 73.3H67.75L60 51.92L52.25 73.3H43.1Z"/><g transform="translate(60 57)"><path class="mark-ball" fill="#ff5a1f" fill-rule="evenodd" d="M9.4 0A9.4 9.4 0 1 1 -9.4 0A9.4 9.4 0 1 1 9.4 0ZM1.63 -5.91C-0.92 -5.31 -3.39 -3.95 -3.58 -1.03C-3.64 -0.13 -3.43 0.79 -2.91 1.54C-1.88 3.05 0.25 3.9 1.73 2.5C2.05 2.2 2.32 1.84 2.47 1.43C2.85 0.44 2.26 -0.71 1.08 -0.39C1.54 1.05 0 1.64 -0.74 0.98C-0.99 0.76 -1.14 0.44 -1.22 0.12C-1.68 -1.74 0.56 -2.5 2.02 -2.24C4.18 -1.87 4.82 0.75 3.87 2.51C2.89 4.33 0.44 5.12 -1.48 4.5C-2.27 4.25 -2.98 3.81 -3.58 3.25C-5.12 1.83 -6.03 -0.48 -5.42 -2.55C-4.6 -5.33 -1.24 -7.9 1.66 -7.91L1.63 -5.91Z"/></g></svg><!--/mark--><i class="loading-track"><b></b></i><span class="sr-only"></span></div>
+    <div id="spacer"><div id="stage"></div></div>
     <main id="content"></main>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -4,8 +4,9 @@
  * While a finger drags a page with Safari's own scrolling, Safari calls the page back less and less often: from every
  * 17 ms down to every 80-100 ms within a second, however little there is to do (screen recordings, December 2026).
  * Gestures the page handles itself, such as the sideways slide, stay at full speed. So the canvas has
- * touch-action: none there, and this moves the page and lets it roll on the way iOS does.
- * The content below the devices scrolls natively as ever.
+ * touch-action: none there, and this moves the page and lets it roll on the way iOS does. The same goes for the sheet
+ * on top of the device's screen (`stage`, ui/page.js), except for parts marked data-own-touch, which want the finger
+ * for themselves. The content below scrolls natively as ever.
  */
 const START_PX = 8; // as in core/input.js, which takes the sideways drags
 const DOMINANCE = 1.2;
@@ -16,12 +17,13 @@ const REST = 0.02; // px per ms
 /**
  * @param {{
  *   canvas: HTMLCanvasElement,
+ *   stage: HTMLElement,
  *   addTicker: (fn: (dt: number, now: number) => any) => () => void,
  *   canSwitch: () => boolean, sideways drags belong to the carousel
  *   onStart?: () => void,
  * }} opts
  */
-export function createPan({ canvas, addTicker, canSwitch, onStart }) {
+export function createPan({ canvas, stage, addTicker, canSwitch, onStart }) {
   /** @type {{ id: number, x: number, y: number, from: number, on: boolean, samples: [number, number][] } | null} */
   let finger = null;
   /** @type {(() => void) | null} */
@@ -54,7 +56,8 @@ export function createPan({ canvas, addTicker, canSwitch, onStart }) {
   function onTouchStart(e) {
     stop(); // a finger put down anywhere holds the page
     finger = null;
-    if (e.touches.length !== 1 || e.target !== canvas) return;
+    if (e.touches.length !== 1) return;
+    if (e.target !== canvas && !(stage.contains(e.target) && !e.target.closest('[data-own-touch]'))) return;
     const t = e.touches[0];
     finger = { id: t.identifier, x: t.clientX, y: t.clientY, from: 0, on: false, samples: [] };
   }
@@ -97,6 +100,7 @@ export function createPan({ canvas, addTicker, canSwitch, onStart }) {
   }
 
   canvas.style.touchAction = 'none';
+  stage.style.touchAction = 'none';
   window.addEventListener('touchstart', onTouchStart, { passive: true });
   window.addEventListener('touchmove', onTouchMove, { passive: true });
   window.addEventListener('touchend', onTouchEnd, { passive: true });

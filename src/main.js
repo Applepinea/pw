@@ -14,26 +14,18 @@ import * as registry from './devices/registry.js';
 import { createI18n } from './i18n/index.js';
 import { initTheme } from './ui/theme.js';
 import { createLoading } from './ui/loading.js';
-import { createCredits } from './ui/credits.js';
-import { createNav } from './ui/nav.js';
+import { createGuide } from './ui/guide.js';
+import { createLogo } from './ui/logo.js';
+import { createPage } from './ui/page.js';
+import { createSettings } from './core/settings.js';
+import { createGlide } from './core/glide.js';
 import { createClickAudio } from './audio/click.js';
 import { createScreenLayer } from './ui/screenlayer.js';
-import * as contentIpod from './content/ipod.js';
-import * as contentNdsl from './content/ndsl.js';
-import * as contentF1 from './content/f1.js';
-import * as contentHasselblad from './content/hasselblad.js';
-
-const CONTENT = {
-  ipod: contentIpod,
-  ndsl: contentNdsl,
-  f1: contentF1,
-  hasselblad: contentHasselblad,
-};
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('scene'));
-const navEl = document.getElementById('nav');
 const loadingEl = document.getElementById('loading');
 const spacerEl = document.getElementById('spacer');
+const stageEl = document.getElementById('stage');
 const contentEl = document.getElementById('content');
 
 // Measuring on a phone: ?fps shows the frame rate panel, ?dpr=2 and ?aa=0 try cheaper settings (ui/fps.js).
@@ -48,11 +40,11 @@ const quality = detectQuality();
 let reducedMotion = isReducedMotion();
 
 const i18n = createI18n({ bus });
-initTheme({ bus });
+const settings = createSettings({ bus, i18n });
+initTheme({ bus, settings });
 const rendererCtx = createRenderer({ canvas, quality, bus });
 const { camera, requestRender, addTicker } = rendererCtx;
 
-const credits = createCredits({ config, i18n, bus });
 createLoading({ el: loadingEl, bus, i18n });
 createClickAudio({ bus });
 const press = createPress({
@@ -120,15 +112,10 @@ function canSwitch() {
   return !scroll || Math.max(scroll.p, scroll.target) <= config.switchLockProgress;
 }
 
-function renderContent(id) {
-  if (!contentEl) return;
-  const mod = CONTENT[id] || CONTENT[config.defaultDevice];
-  contentEl.dataset.device = id; // colours and type continue the device's screen (styles/content.css)
-  contentEl.innerHTML = mod?.render ? mod.render(i18n.t) : '';
-}
-
-function updateDocumentTitle() {
+function updateDocument() {
   document.title = i18n.t('site.title');
+  document.querySelector('meta[name="description"]')?.setAttribute('content', i18n.t('site.description'));
+  canvas.setAttribute('aria-label', i18n.t('scene.label'));
 }
 
 /** Progress the scene is posed for right now. */
@@ -177,6 +164,7 @@ const app = createApp({
   bus,
   config,
   quality,
+  settings,
   registry,
   canSwitch,
   onWarm: (entry) => screenLayer.rehearse(entry.instance?.screen),
@@ -199,7 +187,7 @@ const carousel = createCarousel({
   // Not at the start of the slide: laying out new text takes longer than a frame.
   onSettled: () => {
     const id = app.getCurrentId();
-    if (id && contentEl?.dataset.device !== id) renderContent(id);
+    if (id && page.id !== id) page.show(id);
   },
 });
 
@@ -215,6 +203,43 @@ scroll = createScroll({
   getDeviceId: () => app.getCurrentId(),
   spacerEl,
   addTicker: rendererCtx.addTicker,
+});
+
+const glide = createGlide({ addTicker: rendererCtx.addTicker, isStill: () => reducedMotion, onStart: () => pan?.stop() });
+/** Scroll distance from the device to its screen filling the window. */
+const enterDistance = () => Math.max(1, spacerEl.offsetHeight - stageEl.offsetHeight);
+
+/** To another device, from wherever the visitor is. */
+function go(id) {
+  if (!canSwitch()) {
+    glide.stop();
+    pan?.stop();
+    scroll.reset();
+  }
+  return app.switchTo(id);
+}
+
+const page = createPage({
+  stageEl,
+  pageEl: contentEl,
+  bus,
+  getEntry: () => app.getCurrent(),
+  makeContext: () => {
+    const { instance } = app.getCurrent();
+    return {
+      t: i18n.t,
+      lang: i18n.getLang(),
+      bus,
+      config,
+      settings,
+      device: instance,
+      isStill: () => reducedMotion,
+      place: () => screenLayer.place(instance.screen),
+      go,
+      toTop: () => glide.home(enterDistance()),
+      toPage: (el) => glide.to(el.getBoundingClientRect().top + window.scrollY),
+    };
+  },
 });
 
 createInput({
@@ -242,21 +267,27 @@ const picker = createPicker({
   },
 });
 
-const pan = ownPan ? createPan({ canvas, addTicker: rendererCtx.addTicker, canSwitch, onStart: picker.cancel }) : null;
+const pan = ownPan ? createPan({ canvas, stage: stageEl, addTicker: rendererCtx.addTicker, canSwitch, onStart: picker.cancel }) : null;
 
-createNav({
-  el: navEl,
+createLogo({
+  el: /** @type {HTMLButtonElement} */ (document.getElementById('logo')),
   bus,
-  config,
   i18n,
-  credits,
-  onSelect: (id) => {
-    if (!canSwitch() && scroll) {
-      pan?.stop();
-      scroll.reset();
-    }
-    app.switchTo(id);
-  },
+  onClick: () => glide.home(enterDistance()),
+  getScreenColor: () => app.getCurrent()?.instance?.screen?.bg,
+  getPageTop: enterDistance,
+});
+createGuide({
+  el: document.getElementById('nav'),
+  bus,
+  i18n,
+  order: config.order,
+  first: config.defaultDevice,
+  onSelect: go,
+  onStep: (dir) => (dir > 0 ? app.next() : app.prev()),
+  onEnter: () => glide.to(enterDistance(), 2.6),
+  canNudge: () => !reducedMotion && scroll?.p === 0 && !carousel.active && Boolean(app.getNeighbor(1)?.drawn) && !document.hidden,
+  onNudge: () => carousel.nudge(window.innerWidth < window.innerHeight ? 0.24 : 0.3),
 });
 
 // A button that a device kept pressed (Hasselblad T catch)
@@ -264,11 +295,7 @@ bus.on('button:release', ({ name }) => press.up(app.getRoot()?.getObjectByName(n
 
 bus.on('enter:progress', ({ p }) => applyEnter(p));
 
-bus.on('lang:change', () => {
-  updateDocumentTitle();
-  const id = app.getCurrentId() || config.defaultDevice;
-  renderContent(id);
-});
+bus.on('lang:change', updateDocument);
 
 let viewport = Object.values(getViewport()).join();
 window.addEventListener('resize', () => {
@@ -288,9 +315,10 @@ watchReducedMotion((reduced) => {
   applyEnter(scroll?.p ?? 0);
 });
 
-updateDocumentTitle();
+updateDocument();
 app.switchTo(config.defaultDevice);
 (window.requestIdleCallback || setTimeout)(() => screenLayer.prepare());
+bus.once('page:ready', () => window.setTimeout(page.prefetch, 1500));
 if (params.has('fps')) {
   import('./ui/fps.js').then(({ createFps }) => createFps({
     rendererCtx, app, params, getP: () => shownP, isSliding: () => carousel.active,

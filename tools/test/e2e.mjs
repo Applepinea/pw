@@ -24,7 +24,7 @@ const server = await createServer({
     name: 'pw-test-hooks',
     transform(code, id) {
       if (id.endsWith('/src/main.js')) {
-        return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, carousel, screenLayer, THREE: await import('three') };`;
+        return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, carousel, screenLayer, settings, page, glide, THREE: await import('three') };`;
       }
       if (id.endsWith('/src/config.js')) {
         return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');`;
@@ -56,6 +56,8 @@ async function run(name) {
     window.__clicks = 0;
     AudioBufferSourceNode.prototype.start = function (...a) { window.__clicks++; return start.apply(this, a); };
   });
+  // Someone who has been here before: the first-time hints have a check of their own at the end.
+  await page.addInitScript(() => { if (!sessionStorage.newcomer) localStorage.setItem('pw.guide', 'sd'); });
   page.setDefaultTimeout(5000);
   const problems = new Set();
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())
@@ -264,12 +266,14 @@ async function run(name) {
       await page.mouse.wheel(-90, 0);
       check(await settle('ipod'), `horizontal wheel -> ipod (${await current()})`);
     }
-    await page.locator('#nav button[data-device=f1]').click();
-    check(await settle('f1'), `nav click -> f1 (${await current()})`);
+    await page.evaluate(() => window.__pw.glide.to(0, 0.1)); // also stops the page rolling on
+    await page.waitForFunction(() => window.__pw.scroll.p === 0 && scrollY === 0);
+    await page.locator('#nav .guide-dot[data-device=f1]').click();
+    check(await settle('f1'), `dot click -> f1 (${await current()})`);
     // Arrow keys must keep working after the nav was clicked.
     if (!mobile) {
       await page.keyboard.press('ArrowRight');
-      check(await settle('hasselblad'), `ArrowRight right after a nav click -> hasselblad (${await current()})`);
+      check(await settle('hasselblad'), `ArrowRight right after a dot click -> hasselblad (${await current()})`);
     }
     // Quick change of mind while loading
     await goto('ipod');
@@ -612,11 +616,10 @@ async function run(name) {
         await scrollP(at + 0.005);
         await page.evaluate(() => { document.getElementById('screen-layer').style.opacity = '1'; });
         const a = await page.screenshot({ scale: 'css' });
-        await page.evaluate(() => { document.getElementById('screen-layer').style.display = 'none'; });
-        // Keep the scroll length: the layer is part of #spacer's flow.
+        await page.evaluate(() => { document.getElementById('screen-layer').style.visibility = 'hidden'; });
         await page.waitForTimeout(60);
         const b = await page.screenshot({ scale: 'css' });
-        await page.evaluate(() => { document.getElementById('screen-layer').style.display = ''; });
+        await page.evaluate(() => { document.getElementById('screen-layer').style.visibility = ''; });
         const [x, y] = await Promise.all([a, b].map((i) => sharp(i).blur(1.5).raw().toBuffer()));
         let [sum, max] = [0, 0];
         for (let k = 0; k < x.length; k++) { const d = Math.abs(x[k] - y[k]); sum += d; if (d > 60) max++; }
@@ -682,14 +685,20 @@ async function run(name) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(250);
     await shot('content');
+    await page.waitForFunction(() => document.getElementById('content').firstElementChild);
     check(await page.evaluate(() => {
       const el = document.getElementById('content').firstElementChild;
       const r = el.getBoundingClientRect();
       const top = document.elementFromPoint(innerWidth / 2, Math.max(r.top, 0) + Math.min(r.height, innerHeight) / 2);
       return document.getElementById('content').contains(top);
     }), 'content is readable and on top after the push-in');
-    await page.locator('#nav button[data-device=ipod]').click();
-    check(await settle('ipod') && await page.evaluate(() => scrollY) === 0, 'nav jumps out of the content back to a device');
+    check(await page.evaluate(() => document.getElementById('nav').inert && getComputedStyle(document.getElementById('nav')).opacity === '0'), 'the dots are gone inside a page');
+    await page.evaluate(() => window.scrollBy(0, -30));
+    await page.waitForTimeout(400);
+    await page.locator('#logo').click();
+    await page.waitForFunction(() => scrollY === 0 && window.__pw.scroll.p === 0, null, { timeout: 4000 }).catch(() => {});
+    check(await page.evaluate(() => scrollY === 0 && window.__pw.scroll.p === 0), 'the logo leads back to the device');
+    await goto('ipod');
 
     // Safari tells the page only every 100 ms where it is while a finger scrolls. The camera must not move in steps.
     const steps = await page.evaluate(async () => {
@@ -789,30 +798,88 @@ async function run(name) {
     });
     check(bar.sliding.join() === 'true,true' && bar.rebuilt === 0, `address bar leaves canvas and slide alone (${bar.sliding}, rebuilt ${bar.rebuilt})`);
 
-    // Language, sound, credits, theme
-    const nav = page.locator('#nav');
-    const before = await nav.innerText();
-    const util = page.locator('#nav .nav-group').last().locator('button');
-    await util.nth(1).click();
-    check(await nav.innerText() !== before && await page.evaluate(() => document.documentElement.lang.startsWith('en')), 'language toggles');
+    // The sheet lies exactly on the device's screen.
+    for (const id of IDS) {
+      await goto(id);
+      await scrollP(1);
+      const off = await page.evaluate(() => {
+        const { screenLayer, app, THREE, camera } = window.__pw;
+        const { screen } = app.getCurrent().instance;
+        const at = screenLayer.place(screen);
+        const { min, max } = screen.mesh.geometry.boundingBox;
+        const v = (x, y) => new THREE.Vector3(x, y, (min.z + max.z) / 2).applyMatrix4(screen.mesh.matrixWorld).project(camera);
+        const [tl, br] = [v(min.x, max.y), v(max.x, min.y)];
+        const [w, h] = [document.getElementById('scene').clientWidth, document.getElementById('scene').clientHeight];
+        const middle = [((tl.x + br.x) / 4 + 0.5) * w - at.left - (at.w * at.k) / 2, (0.5 - (tl.y + br.y) / 4) * h - at.top - (at.h * at.k) / 2];
+        const r = document.getElementById('stage').getBoundingClientRect();
+        return { middle: Math.hypot(...middle), top: Math.abs(r.top), live: !document.getElementById('stage').inert && document.getElementById('stage').contains(document.elementFromPoint(w / 2, h / 2)) };
+      });
+      check(off.middle < 0.6 && off.top < 0.6 && off.live, `${id}: the sheet lies on the screen and can be touched (off by ${off.middle.toFixed(2)}, ${off.top.toFixed(2)} px)`);
+      await scrollP(0);
+    }
+
+    // Settings: language, sound, backlight, theme. They live on the iPod's page.
+    await goto('ipod');
+    const set = (key, value) => page.evaluate(([k, v]) => window.__pw.settings.set(k, v), [key, value]);
+    const words = () => page.evaluate(() => document.getElementById('content').innerText);
+    await page.waitForFunction(() => document.getElementById('content').innerText.length > 20);
+    const before = await words();
+    await set('lang', 'en');
+    await page.waitForFunction((was) => { const now = document.getElementById('content').innerText; return now.length > 20 && now !== was; }, before).catch(() => {});
+    check(await words() !== before && await page.evaluate(() => document.documentElement.lang.startsWith('en')), 'language changes');
     await page.reload();
     await settle('ipod');
     check(await page.evaluate(() => document.documentElement.lang.startsWith('en')), 'language survives a reload');
-    await util.nth(0).click();
-    check(await page.evaluate(() => localStorage.getItem('pw.muted')) === 'true', 'mute toggles and is stored');
-    await util.nth(2).click();
-    await page.waitForTimeout(350);
-    await shot('credits');
-    const text = await page.locator('#credits-dialog').innerText();
+    await set('muted', true);
+    check(await page.evaluate(() => localStorage.getItem('pw.muted')) === 'true', 'mute is stored');
+    const lcd = () => page.evaluate(() => [window.__pw.app.getCurrent().instance.screen.bg, document.getElementById('content').style.getPropertyValue('--bg')]);
+    const lit = await lcd();
+    await set('backlight', false);
+    const dim = await lcd();
+    check(lit[0] === '#cdd1d4' && dim[0] !== lit[0] && dim[0] === dim[1] && lit[0] === lit[1], `the iPod's page has the colour of its screen, lit (${lit[0]}) or not (${dim[0]})`);
+    await set('backlight', true);
+    await page.waitForFunction(() => /dhimasdc9/.test(document.getElementById('content').textContent), null, { timeout: 5000 }).catch(() => {});
+    const text = await page.evaluate(() => document.getElementById('content').textContent);
     check(/Christopher Turner/.test(text) && /dhimasdc9/.test(text) && /DavidKlein/.test(text), 'credits list the CC authors');
-    const links = await page.locator('#credits-dialog a').count();
+    const links = await page.locator('#content a[href*="sketchfab"]').count();
     check(links >= 3, `credits link to the CC sources (${links} links)`);
-    await page.keyboard.press('Escape');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await set('theme', 'dark');
+    check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0x121214, 'the chosen theme wins over the system');
+    await page.reload();
+    check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the theme survives a reload');
+    await settle('ipod');
+    check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0x121214 && await page.evaluate(() => document.getElementById('logo').dataset.tone) === 'light', 'and is there from the start, logo included');
+    await set('theme', 'system');
+    check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0xf2f2f0, 'back to the system theme');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(250);
     check(await page.evaluate(() => window.__pw.rendererCtx.scene.background.getHex()) === 0x121214, 'dark theme reaches the scene');
     await shot('dark');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+
+    // A first visit: hints, and the next device peeking in
+    await page.evaluate(() => { sessionStorage.newcomer = '1'; localStorage.removeItem('pw.guide'); });
+    await page.reload();
+    await settle('ipod');
+    const hints = () => page.evaluate(() => ['.guide-side.is-next', '.guide-down'].map((q) => getComputedStyle(document.querySelector(q)).visibility === 'visible').join());
+    check(await hints() === 'true,true', `arrows and line show the way (${await hints()})`);
+    if (kind === 'real') { // placeholders are not loaded ahead of time
+      const peek = await page.waitForFunction(() => window.__pw.carousel.active, null, { timeout: 25000 }).then(() => true, () => false);
+      await page.waitForTimeout(650);
+      await shot('peek');
+      check(peek && await still() && await current() === 'ipod', 'the next device peeks in once and leaves again');
+    }
+    await page.locator('.guide-side.is-next').click();
+    check(await settle('ndsl') && await still(), 'the arrow leads to the next device');
+    await page.waitForTimeout(700);
+    check(await hints() === 'false,true', `the arrows have done their job (${await hints()})`);
+    await page.locator('.guide-down').click();
+    await page.waitForFunction(() => window.__pw.scroll.p === 1, null, { timeout: 6000 }).catch(() => {});
+    check(await page.evaluate(() => window.__pw.scroll.p === 1), 'the line leads into the device');
+    await scrollP(0);
+    await page.waitForTimeout(700);
+    check(await hints() === 'false,false', `only the dots are left (${await hints()})`);
 
     // Reduced motion
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
@@ -824,7 +891,7 @@ async function run(name) {
     await scrollP(0);
     const jump = await page.evaluate(async () => { await window.__pw.app.next(); return window.__pw.carousel.active; });
     check(!jump, 'reduced motion switches devices without a slide');
-    check(await page.evaluate(() => document.fonts.check('12px "PW Pixel"', '音乐')), 'pixel font is loaded');
+    check(await page.evaluate(() => document.fonts.check('12px "PW Pixel"', '语言')), 'pixel font is loaded');
 
     const mem = await page.evaluate(() => ({ ...window.__pw.rendererCtx.renderer.info.memory }));
     out.push(`      memory: ${JSON.stringify(mem)}`);

@@ -26,7 +26,7 @@ const css = `
 .bench td,.bench th{padding:3px 0;text-align:right}.bench td:first-child,.bench th:first-child{text-align:left}.bench .bad{color:#ff8a7a}
 .bench .dot{position:absolute;left:50%;bottom:20%;width:60px;height:60px;margin-left:-30px;border-radius:30px;background:#7aa7ff}
 .bench canvas{position:absolute;inset:0;width:100%;height:100lvh;z-index:-1}
-.benching #nav,.benching #screen-layer{display:none!important}`;
+.benching #nav,.benching #logo,.benching #screen-layer{display:none!important}`;
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 

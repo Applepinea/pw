@@ -27,6 +27,8 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
   /** @type {{ entry: any, home: any, side: number } | null} The other device; side: where it sits next to the current one */
   let other = null;
   let dragging = false;
+  let held = 0; // where the devices were when the finger caught them, during a nudge
+  let nudging = false;
   let stopTicker = null;
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3();
@@ -75,6 +77,7 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
     offset = 0;
     other = null;
     dragging = false;
+    nudging = false;
     delete canvas.dataset.sliding;
     rendererCtx.setRenderOverride(null);
     onSettled();
@@ -89,6 +92,7 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
 
   function settle() {
     stopTicker?.();
+    nudging = false;
     const from = offset;
     const time = Math.max(0.18, DURATION * Math.sqrt(Math.abs(from)));
     let t = 0;
@@ -105,11 +109,16 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
   function drag(px) {
     if (isStill() || !app.getCurrent()) return;
     if (!dragging) {
-      if (stopTicker) finish();
+      held = nudging ? offset : 0;
+      if (nudging) {
+        stopTicker?.();
+        stopTicker = null;
+        nudging = false;
+      } else if (stopTicker) finish();
       dragging = true;
       begin();
     }
-    const share = Math.max(-1, Math.min(1, px / (canvas.clientWidth || 1)));
+    const share = Math.max(-1, Math.min(1, held + px / (canvas.clientWidth || 1)));
     const side = share < 0 ? 1 : -1;
     if (other?.side !== side) {
       const entry = app.getNeighbor(side);
@@ -117,6 +126,27 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
     }
     offset = other ? share : share * RESIST;
     requestRender();
+  }
+
+  /**
+   * Lets the next device peek in from the right and go back, to show that there is one.
+   * @param {number} reach Share of the window width
+   */
+  function nudge(reach) {
+    const entry = app.getNeighbor(1);
+    if (!entry || stopTicker || dragging || isStill() || !canSwitch()) return;
+    other = { entry, home: homeOf(entry), side: 1 };
+    nudging = true;
+    begin();
+    const ease = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
+    let t = 0;
+    stopTicker = addTicker((dt) => {
+      t += dt;
+      offset = -reach * ease(t / 0.6) * (1 - ease((t - 0.75) / 0.75));
+      if (t < 1.5) return true;
+      finish();
+      return false;
+    });
   }
 
   /** @param {number} dir 1 = next, -1 = previous, 0 = stay */
@@ -147,5 +177,5 @@ export function createCarousel({ rendererCtx, app, homeOf, canSwitch, isStill, o
     settle();
   }
 
-  return { drag, release, switched, finish, get active() { return Boolean(canvas.dataset.sliding); } };
+  return { drag, release, switched, finish, nudge, get active() { return Boolean(canvas.dataset.sliding); } };
 }

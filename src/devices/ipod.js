@@ -1,7 +1,7 @@
 import {
   Matrix4, Plane, Quaternion, Raycaster, Vector2, Vector3,
 } from 'three';
-import { createLcd, LCD_BG, LCD_H, LCD_W } from './ipod-lcd.js';
+import { createLcd, LCD, LCD_H, LCD_W } from './ipod-lcd.js';
 import { makeAcrylic, makeGlossy } from './ipod-materials.js';
 import { createDeviceScreen } from './screen.js';
 
@@ -75,7 +75,7 @@ export default {
   enterTarget: 'screen',
   cameraPhase: [0, 1],
   setup(root, ctx) {
-    const { camera, bus, config, requestRender } = ctx;
+    const { camera, bus, config, settings, requestRender } = ctx;
     const glass = root.getObjectByName('front_glass');
     if (glass?.isMesh) makeAcrylic(glass);
     for (const name of ['wheel', 'btn_select', 'btn_menu', 'btn_prev', 'btn_next', 'btn_play']) {
@@ -91,9 +91,10 @@ export default {
     const stepsPerRev = Number(config?.wheelStepsPerRev) || 24;
     const stepRad = (Math.PI * 2) / stepsPerRev;
 
-    const lcd = createLcd(() => redraw());
+    const colors = () => (settings.get('backlight') ? LCD.on : LCD.off);
+    const lcd = createLcd(() => redraw(), colors);
     const screen = createDeviceScreen(root.getObjectByName('screen'), {
-      w: LCD_W, h: LCD_H, bg: LCD_BG, scale: 8, draw: lcd.draw,
+      w: LCD_W, h: LCD_H, bg: () => colors().bg, scale: 8, draw: lcd.draw,
     });
 
     const state = {
@@ -221,6 +222,8 @@ export default {
       }
     });
 
+    const offSettings = bus.on('settings:change', ({ key }) => { if (key === 'backlight') redraw(); });
+
     const offBtn = bus.on('button:down', (detail) => {
       if (detail?.device !== 'ipod') return;
       const items = MENU_LABELS[state.lang] || MENU_LABELS.en;
@@ -267,6 +270,7 @@ export default {
         tilt.dispose();
         sceneEl?.removeEventListener('touchstart', keepTouch);
         offLang();
+        offSettings();
         offBtn();
         screen.dispose();
       },

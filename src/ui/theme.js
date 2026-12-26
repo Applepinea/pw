@@ -1,52 +1,25 @@
+import { config } from '../config.js';
+
+const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+
 /**
- * Sync document theme attribute with prefers-color-scheme and emit theme:change.
- * @param {{ bus?: { emit: (type: string, detail?: any) => void } }} options
- * @returns {{ getMode: () => 'light' | 'dark', dispose: () => void }}
+ * Light or dark: the system's choice, or the visitor's (core/settings.js). Sets data-theme on <html> and sends
+ * theme:change. index.html does the first half before anything is drawn.
+ * @param {{ bus: import('../core/bus.js').EventBus, settings: ReturnType<typeof import('../core/settings.js').createSettings> }} opts
  */
-export function initTheme({ bus } = {}) {
-  const mq =
-    typeof window !== 'undefined' && window.matchMedia
-      ? window.matchMedia('(prefers-color-scheme: dark)')
-      : null;
+export function initTheme({ bus, settings }) {
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const bars = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
 
-  /** @type {'light' | 'dark'} */
-  let mode = mq && mq.matches ? 'dark' : 'light';
-
-  function apply(next) {
-    mode = next === 'dark' ? 'dark' : 'light';
-    if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.dataset.theme = mode;
-    }
-    bus?.emit('theme:change', { mode });
+  function apply() {
+    const wish = settings.get('theme');
+    const mode = wish === 'system' ? (system.matches ? 'dark' : 'light') : wish;
+    document.documentElement.dataset.theme = mode;
+    for (const bar of bars) bar.setAttribute('content', css(config.bg[wish === 'system' && bar.media.includes('dark') ? 'dark' : wish === 'system' ? 'light' : mode]));
+    bus.emit('theme:change', { mode });
   }
 
-  /** @param {MediaQueryListEvent} ev */
-  function onChange(ev) {
-    apply(ev.matches ? 'dark' : 'light');
-  }
-
-  apply(mode);
-
-  if (mq) {
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange);
-    } else if (typeof mq.addListener === 'function') {
-      mq.addListener(onChange);
-    }
-  }
-
-  function getMode() {
-    return mode;
-  }
-
-  function dispose() {
-    if (!mq) return;
-    if (typeof mq.removeEventListener === 'function') {
-      mq.removeEventListener('change', onChange);
-    } else if (typeof mq.removeListener === 'function') {
-      mq.removeListener(onChange);
-    }
-  }
-
-  return { getMode, dispose };
+  apply();
+  system.addEventListener('change', apply);
+  bus.on('settings:change', ({ key }) => { if (key === 'theme') apply(); });
 }

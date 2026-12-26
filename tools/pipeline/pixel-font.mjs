@@ -5,7 +5,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import subsetFont from 'subset-font';
 
 const pkg = 'node_modules/@fontsource/fusion-pixel-12px-proportional-sc';
-const used = ['src/i18n/zh.js', 'src/i18n/en.js', 'src/devices/ipod.js', 'src/devices/ipod-lcd.js', 'src/content/ipod.js']
+const used = ['src/i18n/zh.js', 'src/i18n/en.js', 'src/devices/ipod.js', 'src/devices/ipod-lcd.js', 'src/content/ipod/text.js', 'src/content/ipod/credits.js', 'src/config.js']
   .map((f) => readFileSync(f, 'utf8')).join('');
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
 const chars = [...new Set(`${ascii}${used}‹›▶◀▲▼·—…，。：；！？（）《》“”`)].join('');

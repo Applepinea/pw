@@ -12,12 +12,13 @@ export const EDGE = 3;
  * paints the same drawing at full resolution on top, and carries it into the page.
  * @param {import('three').Object3D | undefined} mesh
  * @param {{
- *   w: number, h: number, bg: string, scale: number,
+ *   w: number, h: number, bg: string | (() => string), scale: number,
  *   draw: (ctx: CanvasRenderingContext2D, unitPx: number) => void,
  *   drawBg?: (ctx: CanvasRenderingContext2D, open: number) => void,
- * }} opts  w/h: drawing units. unitPx: pixels per unit. open: 0 on the device, 1 as a page.
+ * }} opts  bg: #rrggbb, also the colour of the page. w/h: drawing units. unitPx: pixels per unit. open: 0 on the device, 1 as a page.
  */
 export function createDeviceScreen(mesh, { w, h, bg, scale, draw, drawBg }) {
+  const color = typeof bg === 'function' ? bg : () => bg;
   const canvas = document.createElement('canvas');
   canvas.width = w * scale;
   canvas.height = h * scale;
@@ -44,7 +45,7 @@ export function createDeviceScreen(mesh, { w, h, bg, scale, draw, drawBg }) {
    * @param {{ unitPx: number, fit?: number, open?: number }} view fit: size of the interface relative to the screen
    */
   function paint(ctx, { unitPx, fit = 1, open = 0 }) {
-    ctx.fillStyle = bg;
+    ctx.fillStyle = color();
     ctx.fillRect(-BLEED, -BLEED, w + BLEED * 2, h + BLEED * 2);
     drawBg?.(ctx, open);
     ctx.save();
@@ -56,7 +57,8 @@ export function createDeviceScreen(mesh, { w, h, bg, scale, draw, drawBg }) {
   }
 
   return {
-    mesh, w, h, bg, paint,
+    mesh, w, h, paint,
+    get bg() { return color(); },
     /** Size of the interface on the 3D screen. Around it the outermost pixels repeat: background, and the bars. */
     setFit(fit) {
       tex.repeat.setScalar(1 / fit);

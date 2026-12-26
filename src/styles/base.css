@@ -139,102 +139,198 @@ button:focus-visible {
   visibility: hidden;
 }
 
-/* Compact persistent floating navigation bar */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The logo, always in the same place. Its letters take the text colour (ui/logo.js). */
+#logo {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  left: 50%;
+  z-index: 30;
+  width: 92px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: #49484c;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: color var(--dur-mid) var(--ease), transform var(--dur-mid) var(--ease), opacity var(--dur-mid) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#logo[data-tone="light"] {
+  color: #cfced3;
+}
+
+#logo:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+/* While reading on down a page */
+#logo.is-away {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -140%);
+}
+
+.logo-art {
+  display: block;
+  width: 100%;
+}
+
+@media (hover: hover) {
+  #logo:hover .logo-ball {
+    animation: pw-spin 2.4s linear infinite;
+  }
+}
+
+/* The way around: dots, side arrows, and the line running down (ui/guide.js) */
 #nav {
   position: fixed;
-  top: calc(12px + var(--safe-top));
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
-  padding: 5px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  overflow-x: auto;
-  scrollbar-width: none;
+  pointer-events: none;
+  color: var(--fg);
+  transition: opacity var(--dur-mid) var(--ease);
 }
 
-#nav::-webkit-scrollbar {
-  display: none;
+#nav.is-away {
+  opacity: 0;
 }
 
-.nav-group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
-}
-
-.nav-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--surface-border);
-  flex: 0 0 auto;
-  margin: 0 2px;
-}
-
-.nav-btn {
-  appearance: none;
+#nav button {
+  position: absolute;
+  padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--fg-muted);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  padding: 7px 10px;
-  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.nav-btn:hover {
-  color: var(--fg);
-  background: rgba(127, 127, 127, 0.14);
+#nav.is-away button {
+  pointer-events: none;
 }
 
-.nav-btn.is-active,
-.nav-btn[aria-current="true"] {
-  background: var(--accent);
-  color: var(--accent-fg);
+.guide-dots {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+  transform: translateX(-50%);
 }
 
-.nav-btn[aria-pressed="true"] {
-  color: var(--fg);
-  background: rgba(127, 127, 127, 0.18);
+#nav .guide-dot {
+  position: relative;
+  width: 26px;
+  height: 32px;
 }
 
-/* Centered loading indicator */
+.guide-dot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.28;
+  transition: opacity var(--dur-mid) var(--ease), width var(--dur-mid) var(--ease);
+}
+
+.guide-dot:hover::before {
+  opacity: 0.6;
+}
+
+.guide-dot[aria-current]::before {
+  width: 18px;
+  opacity: 0.85;
+}
+
+#nav .guide-side {
+  top: calc(50% - 32px);
+  width: 48px;
+  height: 64px;
+  transition: opacity 600ms var(--ease);
+}
+
+.guide-side svg {
+  display: block;
+  width: 10px;
+  margin: auto;
+  opacity: 0.5;
+}
+
+#nav .guide-side:hover svg {
+  opacity: 1;
+}
+
+.guide-side.is-prev { left: calc(4px + var(--safe-left)); }
+.guide-side.is-next { right: calc(4px + var(--safe-right)); }
+.guide-side.is-prev svg { animation: guide-left 2.4s ease-in-out infinite; }
+.guide-side.is-next svg { animation: guide-right 2.4s ease-in-out infinite; }
+
+@keyframes guide-left { 50% { transform: translateX(-4px); } }
+@keyframes guide-right { 50% { transform: translateX(4px); } }
+
+#nav .guide-down {
+  left: calc(50% - 22px);
+  bottom: calc(48px + var(--safe-bottom));
+  width: 44px;
+  height: 60px;
+  transition: opacity 600ms var(--ease);
+}
+
+.guide-down i {
+  position: absolute;
+  left: calc(50% - 0.75px);
+  top: 6px;
+  width: 1.5px;
+  height: 48px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.guide-down i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, currentColor);
+  animation: guide-flow 1.9s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+@keyframes guide-flow {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+#nav[data-known*="s"] .guide-side,
+#nav[data-known*="d"] .guide-down {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 600ms var(--ease), visibility 0s 600ms;
+}
+
+/* Loading: the mark, its ball spinning, and the progress as a thin line. In index.html, so it needs no script. */
 #loading {
   position: fixed;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
   z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-width: 180px;
-  padding: 16px 20px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  opacity: 1;
-  transition: opacity var(--dur-mid) var(--ease);
+  width: 72px;
+  color: var(--fg);
   pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: opacity var(--dur-mid) var(--ease);
 }
 
 #loading[hidden] {
@@ -245,35 +341,30 @@ button:focus-visible {
   opacity: 0;
 }
 
-.loading-spinner {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--surface-border);
-  border-top-color: var(--fg);
-  animation: pw-spin 0.8s linear infinite;
+.mark {
+  display: block;
+  width: 100%;
+}
+
+.mark-ball {
+  animation: pw-spin 0.4s linear infinite; /* 900 degrees a second, as in the original */
 }
 
 .loading-track {
-  width: 148px;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-border);
+  display: block;
+  height: 2px;
+  margin-top: 18px;
   overflow: hidden;
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.loading-bar {
+.loading-track b {
+  display: block;
   height: 100%;
-  width: 0%;
-  border-radius: var(--radius-pill);
-  background: var(--fg);
-  transition: width 140ms var(--ease);
-}
-
-.loading-label {
-  font-size: 12px;
-  color: var(--fg-muted);
-  letter-spacing: 0.02em;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 140ms var(--ease);
 }
 
 @keyframes pw-spin {
@@ -297,211 +388,58 @@ button:focus-visible {
   visibility: hidden;
 }
 
+/* A transparent sheet exactly on top of it, for the page's own controls (ui/page.js) */
+#stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  margin-top: -100vh;
+  margin-top: -100lvh;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+#stage[data-near] {
+  visibility: visible;
+}
+
+#stage [data-own-touch] {
+  touch-action: none;
+}
+
 /* Scroll spacer driving enter progress */
 #spacer {
+  display: flow-root;
   position: relative;
   width: 100%;
   z-index: 1;
   pointer-events: none;
 }
 
-/* Content reading column */
-/* Opaque, in the colour of the device's screen: it continues the screen layer above it. */
+/* The page below. Opaque, in the colour of the device's screen (set by ui/page.js): it continues the screen layer. */
 #content {
   position: relative;
   z-index: 25;
+  min-height: 100vh;
   background: var(--bg);
-  box-shadow: 0 0 0 100vmax var(--bg);
-  clip-path: inset(0 -100vmax);
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: calc(92px + var(--safe-top))
-    calc(20px + var(--safe-right))
-    calc(64px + var(--safe-bottom))
-    calc(20px + var(--safe-left));
   color: var(--fg);
-}
-
-#content h1,
-#content h2,
-#content h3 {
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  margin-top: 1.6em;
-  margin-bottom: 0.5em;
-}
-
-#content p {
-  margin: 0 0 1em;
-  color: var(--fg);
-}
-
-#content .muted {
-  color: var(--fg-muted);
-}
-
-/* Credits dialog */
-#credits-dialog {
-  padding: 0;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
-  background: var(--surface-solid);
-  color: var(--fg);
-  box-shadow: var(--shadow);
-  width: min(560px, calc(100vw - 32px));
-  max-height: min(80vh, 640px);
-  overflow: hidden;
-}
-
-#credits-dialog::backdrop {
-  background: var(--backdrop);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-.credits-inner {
-  display: flex;
-  flex-direction: column;
-  max-height: min(80vh, 640px);
-}
-
-.credits-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--surface-border);
-}
-
-.credits-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.credits-close {
-  appearance: none;
-  border: 1px solid var(--surface-border);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.credits-close:hover {
-  background: rgba(127, 127, 127, 0.14);
-}
-
-.credits-list {
-  list-style: none;
-  margin: 0;
-  padding: 12px 20px 20px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.credits-item {
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-border);
-  background: var(--bg);
-}
-
-.credits-item-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.credits-item-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.credits-item-license {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-muted);
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--surface-border);
-}
-
-.credits-item-meta {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--fg-muted);
-}
-
-.credits-item-note {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--fg-muted);
-}
-
-
-/* Home scroll hint (hidden once scrolling into the device) */
-.scroll-hint {
-  position: fixed;
-  left: 50%;
-  bottom: calc(20px + var(--safe-bottom));
-  transform: translateX(-50%);
-  z-index: 26;
-  margin: 0;
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  color: var(--fg-muted);
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0.92;
-  transition: opacity var(--dur-mid) var(--ease);
-}
-
-.scroll-hint.is-hidden {
-  opacity: 0;
 }
 
 @media (max-width: 520px) {
-  .scroll-hint {
-    bottom: calc(64px + var(--safe-bottom));
-    font-size: 11px;
+  #logo {
+    top: calc(8px + var(--safe-top));
+    width: 80px;
   }
 
-  #nav {
-    top: auto;
-    bottom: calc(12px + var(--safe-bottom));
-    padding: 4px;
-    gap: 3px;
-    max-width: calc(100vw - 12px - var(--safe-left) - var(--safe-right));
+  #nav .guide-side {
+    width: 36px;
   }
 
-  .nav-btn {
-    font-size: 11px;
-    padding: 6px 6px;
-  }
-
-  .nav-sep {
-    margin: 0 1px;
-  }
-
-  #content {
-    padding-top: calc(28px + var(--safe-top));
-    padding-bottom: calc(88px + var(--safe-bottom));
-  }
+  .guide-side.is-prev { left: 0; }
+  .guide-side.is-next { right: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -514,8 +452,7 @@ button:focus-visible {
     scroll-behavior: auto !important;
   }
 
-  .loading-spinner {
+  .guide-down i::after {
     animation: none;
-    border-top-color: var(--fg);
   }
 }

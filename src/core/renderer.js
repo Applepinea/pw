@@ -28,8 +28,7 @@ export function createRenderer({ canvas, quality, bus }) {
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
   const scene = new THREE.Scene();
-  const isDark = typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const isDark = document.documentElement.dataset.theme === 'dark'; // set by ui/theme.js
   const initialBg = isDark ? config.bg.dark : config.bg.light;
   scene.background = new THREE.Color(initialBg);
 

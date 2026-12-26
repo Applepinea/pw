@@ -25,7 +25,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
   canvas.id = 'screen-layer';
   canvas.setAttribute('aria-hidden', 'true');
   canvas.hidden = true;
-  parent.append(canvas);
+  parent.prepend(canvas);
   const ctx = canvas.getContext('2d');
   const v = new Vector3();
   let alpha = 0;
@@ -142,5 +142,12 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     ctx.clearRect(0, 0, 1, 1);
   }
 
-  return { pose, prepare, rehearse, covers, update, get alpha() { return alpha; } };
+  /** Where the finished picture lies in the window: a point (x, y) of the interface is at left + x * k, top + y * k. */
+  function place(screen) {
+    const { vp, k, fit } = locate(screen, true);
+    const size = k * fit;
+    return { left: (vp.width - screen.w * size) / 2, top: (vp.height - screen.h * size) / 2, k: size, w: screen.w, h: screen.h, safeHeight: vp.safeHeight };
+  }
+
+  return { pose, prepare, rehearse, covers, update, place, get alpha() { return alpha; } };
 }

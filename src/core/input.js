@@ -3,7 +3,7 @@
  * and debounced horizontal trackpad wheel.
  */
 
-const INTERACTIVE_SELECTOR = '#nav, input, textarea, button, a, [role="dialog"]';
+const INTERACTIVE_SELECTOR = 'input, textarea, button, a, [role="dialog"]';
 // Focused nav buttons must not swallow the arrow keys; only text fields and dialogs keep them.
 const KEY_BLOCK_SELECTOR = 'input, textarea, select, dialog, [role="dialog"]';
 const DOMINANCE_RATIO = 1.2;

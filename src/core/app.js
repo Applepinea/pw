@@ -37,6 +37,7 @@ function createContactShadow() {
  *   bus: import('./bus.js').EventBus,
  *   config: typeof import('../config.js').config,
  *   quality: 'high' | 'low',
+ *   settings: ReturnType<typeof import('./settings.js').createSettings>,
  *   registry: typeof import('../devices/registry.js'),
  *   canSwitch?: () => boolean,
  *   onWarm?: (entry: any) => void, prepare what lies outside the 3D scene
@@ -44,7 +45,7 @@ function createContactShadow() {
  *   onReady?: (entry: any) => void,
  * }} opts
  */
-export function createApp({ rendererCtx, bus, config, quality, registry, canSwitch, isBusy, onWarm, onReady }) {
+export function createApp({ rendererCtx, bus, config, quality, settings, registry, canSwitch, isBusy, onWarm, onReady }) {
   const { renderer, scene, camera, requestRender } = rendererCtx;
   const order = registry.devices.map((d) => d.id);
 
@@ -170,6 +171,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     for (const o of culled) o.frustumCulled = true;
     for (const [root, visible] of shown) root.visible = visible;
     rendererCtx.drawNow();
+    entry.drawn = true;
   }
 
   /** Neighbours first, then the rest: load, set up and warm up, one after the other. */
@@ -207,7 +209,7 @@ export function createApp({ rendererCtx, bus, config, quality, registry, canSwit
     applyHomePose(root, def.id);
     root.visible = false;
     scene.add(root);
-    const ctx = { scene, camera, bus, quality, config, requestRender };
+    const ctx = { scene, camera, bus, quality, config, settings, requestRender };
     const instance = def.setup(root, ctx);
     const entry = { root, instance, def };
     cache.set(def.id, entry);
