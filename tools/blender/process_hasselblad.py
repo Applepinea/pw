@@ -3,7 +3,7 @@
 Source: Z up after import, lens towards -Y (glTF +Z), so no rotation is needed; body 180 units wide -> 90 mm.
 Finder dimensions below are millimetres in Blender axes, taken from photographs and fitted to the scaled body.
 Opening order (panels would cross otherwise): lid, back, right side, left side, overlapping in time.
-Each pivot carries openStart / openEnd, the part of the hood animation in which it should turn.
+The finder is one linkage: src/devices/hasselblad-hood.js works out every pivot from the angle of the short link at the back.
 """
 import os
 import sys
@@ -223,18 +223,33 @@ def two_sided(o, mat):
     o.data.polygons[-2].material_index = [m.name for m in o.data.materials].index(mat.name)
 
 
-# --- waist-level finder, the 1957-80s folding type, after photographs of real ones ---
-# Four spring-loaded leaves on a chrome plate. The lid stands up in front, a shallow tray that is thick at its hinge
-# (9.6 mm) and thin at the catch; the back leans forwards 7.6 degrees and wraps round the corners; the sides lie on top
-# of each other when folded. The magnifier hangs on the inside of the lid. Closed: a low wedge on the arched top.
+# --- waist-level finder, the later type that opens in one movement, after photographs of real ones ---
+# Seen from the side it is a closed chain. The lid turns on the front of the plate. Each side is two halves with a hinge
+# between them, one half hinged to the lid, the other to the back, so the back stays parallel to the lid. A short link at
+# the outside of the back, hinged to the rear of the plate and to the back's middle, ties the chain down. That leaves one
+# degree of freedom: push the hinges of the sides inwards and everything folds flat under the lid.
 W = 30.5                        # lid, half width
 LF, LR = -30.7, 30.5            # lid, front and rear edge when closed
 HINGE_Y, HINGE_Z = -25.8, 94.6  # in the middle of the thick end, so the lid turns within its own corner
-WALL, SX = 46.0, 27.6           # height of the walls, half distance of the sides
-LEAN = math.atan(6 / 45)
-BACK_Y, BACK_Z = 28.7, 91.5
-SIDE_ZS = {'l': 89.8, 'r': 90.4}  # one side lies on the other
-half, cy, SCREEN_Z = 27.0, 1.3, 87.6
+SX, T = 27.6, 0.25              # half distance of the sides, half thickness of the sheet metal
+DL = 2.0                        # the sides' hinge on the lid lies this far below the lid's
+CLOSED, OPEN = 1.6, 52.4        # distance between lid hinge and back hinge of the sides
+HALF = OPEN / 2                 # width of each half
+OFF = 0.7                       # the link's joint lies this far outside the back
+LINK_Y, LINK_Z = 29.7, 85.9
+S0, S0R, S1 = -2.0, -2.7, 43.0  # walls along the lid from its hinge: lower edge in front and at the back, upper edge
+half, cy, SCREEN_Z = 27.0, 1.3, 80.8
+
+
+def chain():
+    """Where the link meets the back (along the lid), its length, and its angle closed and open."""
+    d, hz = LINK_Y - HINGE_Y, HINGE_Z - LINK_Z
+    e0, e1 = DL + CLOSED + OFF, DL + OPEN + OFF
+    sj = (d * d + (hz - e0) ** 2 - hz * hz - (e1 - d) ** 2) / (2 * (hz + d))
+    return sj, math.hypot(e1 - d, sj + hz), math.atan2(hz - e0, sj - d), math.atan2(sj + hz, e1 - d)
+
+
+SJ, LINK, PHI0, PHI1 = chain()
 
 ARCH = [(-32, 88.0), (-28, 89.0), (-22, 89.3), (-10, 89.5), (-1, 89.4), (5, 89.2), (14, 88.4), (23, 87.6), (32, 86.7), (35, 86.3)]
 
@@ -255,12 +270,19 @@ def arch(y):
 
 def lid_top(y):
     s = (y - LF) / (LR - LF)
-    return 99.4 - 5.4 * s + 2.2 * s * (1 - s)
+    return 99.6 - 2.9 * s + 4.4 * s * (1 - s)
+
+
+NOTCH = (-25.4, -24.0)  # the plate is low in front of this, to let the lid turn
+
+
+def plate_top(y):
+    return arch(y) + 0.6 + max(0, y) * 0.045 + 2.6 * min(1, max(0, (y - NOTCH[0]) / (NOTCH[1] - NOTCH[0])))
 
 
 def lid_rim(y):
     """Lower edge of the lid; open at the front, where the ground glass has to stay in view."""
-    return 94.8 if y < LF + 1.1 else arch(y) + 2.0
+    return 94.8 if y < LF + 1.1 else 94.0 if y < NOTCH[0] else plate_top(y) + 0.3
 
 
 # Take the closed top of the body away under the finder: the ground glass lies a little lower than the plate.
@@ -270,7 +292,7 @@ for at, n in (((HX, 0, 0), (1, 0, 0)), ((-HX, 0, 0), (1, 0, 0)), ((0, HY0, 0), (
     cut(body, Vector(at) * MM, n)
 bm = bmesh.new()
 bm.from_mesh(body.data)
-gone = [f for f in bm.faces if abs((c := f.calc_center_median() / MM).x) < HX and HY0 < c.y < HY1 and c.z > 84]
+gone = [f for f in bm.faces if abs((c := f.calc_center_median() / MM).x) < HX and HY0 < c.y < HY1 and c.z > 79]
 bmesh.ops.delete(bm, geom=gone, context='FACES')
 bm.to_mesh(body.data)
 bm.free()
@@ -286,7 +308,7 @@ def ring(rect, radius, inset, z, steps=9):
         out.append((x, y))
         nx, ny = pts[(i + 1) % len(pts)]
         if abs(ny - y) > 10:
-            out += [(x, y + (ny - y) * k / steps) for k in range(1, steps)]
+            out += [(x, y + (ny - y) * k) for k in sorted([j / steps for j in range(1, steps)] + [0.057, 0.08, 0.92, 0.943])]
     return [(x, y, z(y) if callable(z) else z) for x, y in out]
 
 
@@ -353,13 +375,12 @@ FLAT = (0.5 / 4, 0.5 / 4)  # the middle of a pad: no slope
 # Plate: chrome, following the arch of the body, with a black well inside for the folded walls.
 RECT = (-32.4, 32.4, -32.0, 34.0)
 plate = shell('hood_frame', RECT, 3.2, [
-    (0, lambda y: arch(y) - 1.6, CHROME), (0, lambda y: arch(y) + 0.7, CHROME), (0.6, lambda y: arch(y) + 1.0, CHROME),
-    (1.2, lambda y: arch(y) + 1.0, CHROME), (1.5, lambda y: arch(y) + 1.7, CHROME), (3.0, lambda y: arch(y) + 1.7, CHROME),
-    (3.4, lambda y: arch(y) + 1.3, BLACK), (3.4, 87.9, BLACK), (5.6, 87.9, BLACK), (5.6, 87.0, BLACK)])
+    (0, lambda y: arch(y) - 1.6, CHROME), (0, lambda y: arch(y) + 0.4, CHROME), (0.5, lambda y: arch(y) + 0.6, CHROME),
+    (1.3, lambda y: arch(y) + 0.6, CHROME), (1.7, plate_top, CHROME), (3.0, plate_top, CHROME),
+    (3.3, lambda y: plate_top(y) - 0.4, BLACK), (3.3, 81.4, BLACK), (5.6, 81.4, BLACK), (5.6, 80.2, BLACK)])
 pins = [cylinder(f'pin{s}', (s * 30.4, HINGE_Y, HINGE_Z - 0.4), 1.5, 1.4, (1, 0, 0), 14, CHROME) for s in (-1, 1)]
-# Bed of the back's hinge: fills the gap between the plate, which slopes down here, and the leaf.
-bed = slab('bed', (-28.2, 28.2, 28.95, 29.45), 87.5, BACK_Z + 0.2, 0.2, BLACK, BLACK, 0.1)
-frame = join([plate, bed, *pins], 'hood_frame')
+pins += [slab(f'post{s}', (s * 24.5 - 2, s * 24.5 + 2, LINK_Y - 0.9, 31.2), 82, LINK_Z + 1.2, 0.4, BLACK, BLACK, 0.2) for s in (-1, 1)]
+frame = join([plate, *pins], 'hood_frame')
 
 ground = material('ground_glass', (0.42, 0.43, 0.42), 0.0, 0.85)
 # Seen from behind the camera, looking down: picture up = lens side (-Y), picture right = -X.
@@ -415,28 +436,31 @@ leather = sheet('leather', rows, top_mat, hide)
 under = sheet('under', [[(x, y, lid_top(y) - 1.7) for x in (W - 1, 1 - W)] for y in
                         [LF + 1 + (LR - LF - 2) * k / 8 for k in range(9)]], lambda j, i: BLACK)
 cz = lid_top(LR - 4)
-catch = [slab('catch_plate', (-5, 5, LR - 7.4, LR - 0.8), cz - 1.2, cz + 0.35, 0.8, CHROME, CHROME, 0.2),
-         cylinder('catch', (0, LR - 4.1, cz + 0.8), 3.0, 1.0, (0, 0, 1), 24, CHROME),
-         cylinder('catch_top', (0, LR - 4.1, cz + 1.5), 1.9, 0.5, (0, 0, 1), 20, CHROME),
-         slab('catch_box', (-3.5, 3.5, 21.5, 26.5), cz - 2.4, cz - 1.6, 0.6, BLACK, BLACK, 0.2)]
+# Catch: a black wedge standing over the rear edge.
+catch = [sweep('catch', (-9.2, 9.2, LR - 8.2, LR + 1.4), 1.0, [
+    (1.6, cz - 1.2, BLACK), (1.1, cz + 0.4, BLACK), (0, cz + 3.0, BLACK), (0, cz + 3.5, BLACK), (0.3, cz + 3.7, BLACK),
+    (1.1, cz + 3.7, BLACK), (1.3, cz + 3.5, BLACK)], caps=True),
+         slab('catch_box', (-8.5, 8.5, 20.5, 27.5), cz - 3.6, cz - 1.6, 1.6, BLACK, BLACK, 0.3),
+         cylinder('catch_knob', (0, 24, cz - 3.8), 2.6, 0.6, (0, 0, 1), 24, BLACK)]
 
-# Magnifier: a plate hinged to the lid just above the walls. Its lens is square with a stepped rim.
-MY0, MY1 = -26.0, 17.0
+# Magnifier, stowed: a plate hinged to the lid just above the walls, with a round lens in a stepped rim.
+MY0, MY1 = -23.5, 17.0
 mz = lambda y: lid_top(y) - 2.4  # noqa: E731
 tilt = math.atan2(mz(MY1) - mz(MY0), MY1 - MY0)
 glass_mat = material('hood_glass', (0.03, 0.033, 0.036), 0.0, 0.05)
-MC = ((MY0 + MY1) / 2 - 1.0, 0)
-plate_m = slab('mag_plate', (-26.6, 26.6, MY0, MY1), -0.4, 0.4, 0.8, BLACK, BLACK, 0.15)
-rim = sweep('mag_rim', (-15.5, 15.5, MC[0] - 15.5, MC[0] + 15.5), 4.5, [
-    (3.2, -0.7, BLACK), (2.4, -0.7, BLACK), (2.4, -1.0, BLACK), (1.4, -1.0, BLACK), (1.4, -1.3, BLACK), (0.3, -1.3, BLACK),
-    (0, -1.1, BLACK), (0, -0.4, BLACK)])
-rim.data.flip_normals()
-GN, GR = 8, 12.5
-grid = []
-for j in range(GN + 1):
-    v = -1 + 2 * j / GN
-    grid.append([(-u * GR, MC[0] + v * GR, -0.5 - 0.9 * (1 - u * u) * (1 - v * v)) for u in (-1 + 2 * i / GN for i in range(GN + 1))])
-lens_m = sheet('mag_lens', grid, lambda j, i: glass_mat)
+MC = (MY0 + MY1) / 2
+SEG_M = 36
+
+
+def disc(name, profile, mat):
+    """Turned part about the middle of the magnifier: profile = (radius, z)."""
+    rows = [[(r * math.sin(2 * math.pi * i / SEG_M), MC + r * math.cos(2 * math.pi * i / SEG_M), z) for i in range(SEG_M + 1)] for r, z in profile]
+    return sheet(name, rows, lambda j, i: mat)
+
+
+plate_m = slab('mag_plate', (-26.2, 26.2, MY0, MY1), -0.4, 0.4, 0.8, BLACK, BLACK, 0.15)
+rim = disc('mag_rim', [(16.6, -0.4), (16.6, -1.0), (16.2, -1.3), (15.2, -1.3), (15.0, -0.9), (14.2, -0.9), (14.0, -0.5)], BLACK)
+lens_m = disc('mag_lens', [(14.0, -0.5), (10.5, -0.95), (7, -1.25), (3.5, -1.4), (0.02, -1.45)], glass_mat)
 magnifier = [plate_m, rim, lens_m]
 for o in magnifier:
     o.data.transform(Matrix.Translation(Vector((0, MY1, mz(MY1))) * MM) @ Matrix.Rotation(tilt, 4, 'X')
@@ -446,7 +470,7 @@ magnifier.append(cylinder('mag_spring', (0, MY1 + 0.6, mz(MY1)), 0.8, 9, (1, 0, 
 lid = join([skirt, leather, under, *catch, *magnifier], 'hood_lid')
 
 
-# --- the walls are drawn standing up, then folded ---
+# --- the walls: drawn open but in the lid's closed frame (lid = up, along the lid = Y, away from it = -Z), then folded ---
 def wall_uv(a, b):
     return a / TILE, b / TILE
 
@@ -477,99 +501,141 @@ def leaf(name, front, plain=()):
     return mesh(name, verts, faces, [PADS] * len(faces), uvs)
 
 
-T = 0.25  # half thickness
-sides = {}
-for s, sgn in (('l', -1), ('r', 1)):
-    z0 = SIDE_ZS[s]
-    rows = []
-    for h in (0, 2.0, WALL - 2.0, WALL):  # plain edge all round, pads in the middle
-        y1 = BACK_Y - 1.3 - math.tan(LEAN) * h
-        # The front edge follows the inside of the open lid, which gets thinner towards the top,
-        # and clears the magnifier.
-        y0 = max(-25.2, HINGE_Y + HINGE_Z - lid_top(HINGE_Y + z0 + h - HINGE_Z) + 4.2)
-        rows.append([((sgn * (SX + T), y, z0 + h), (sgn * (SX - T), y, z0 + h), wall_uv(y, h))
-                     for y in (y0, y0 + 3.0, y1 - 4.0, y1)])
-    if sgn < 0:
-        rows = [list(reversed(r)) for r in rows]
-    sides[s] = leaf(f'hood_side_{s}', rows, {(j, i) for j in range(3) for i in range(3) if (j, i) != (1, 1)})
-    at = Matrix.Translation(Vector((sgn * SX, 0, z0)) * MM)
-    sides[s].data.transform(at @ Matrix.Rotation(-sgn * math.pi / 2, 4, 'Y') @ at.inverted())
+ZL = HINGE_Z - DL  # the sides' hinge on the lid
 
-# Back: along its slope, with a dip near the top that makes room for the magnifier, and narrow wings round the corners.
-BW, DIP = 28.3, 0.55
+
+def turn(at, axis, angle):
+    m = Matrix.Translation(Vector(at) * MM)
+    return m @ Matrix.Rotation(angle, 4, Vector(axis)) @ m.inverted()
+
+
+def side(sgn, name, t0, t1, seam):
+    """Half of a side, from t0 to t1 away from the lid. Pads in the middle, a plain border, half of the hinge's barrel."""
+    a, b = t0 + (0.15 if seam else 0.5), t1 - (0.5 if seam else 0.15)
+    rows = [[((sgn * (SX + T), HINGE_Y + s, ZL - t), (sgn * (SX - T), HINGE_Y + s, ZL - t), wall_uv(t, s))
+             for t in (a, a + 3.0, b - 3.0, b) for s in (k + v * (S0 + (S0R - S0) * t / OPEN),)]
+            for k, v in ((0, 1), (3.0, 0), (S1 - 5.0, 0), (S1, 0))]
+    if sgn > 0:
+        rows = [list(reversed(r)) for r in rows]
+    o = leaf(name, rows, {(j, i) for j in range(3) for i in range(3) if (j, i) != (1, 1)})
+    if seam:
+        return o
+    ys = [S0 + 1 + (S1 - S0 - 2) * k / 5 for k in range(6)]  # barrel, on the half next to the lid
+    return join([o, *(cylinder('barrel', (sgn * SX, HINGE_Y + (u + v) / 2, ZL - HALF), 0.42, v - u - 0.4, (0, 1, 0), 8, BLACK)
+                      for u, v in zip(ys, ys[1:]))], name)
+
+
+near = {s: side(g, f'hood_side_{s}_front', 0, HALF, False) for s, g in (('l', -1), ('r', 1))}
+far = {s: side(g, f'hood_side_{s}_rear', HALF, OPEN, True) for s, g in (('l', -1), ('r', 1))}
+
+# Back: slanted narrow corners, and a shallow recess above the link.
+BW, ZB = 27.9, ZL - OPEN
 rows = []
-for h, d in ((0, 0), (2, 0), (WALL - 20, 0), (WALL - 2.2, DIP), (WALL - 1.6, 0), (WALL, 0)):
+for s in (S0R, S0R + 1.5, SJ + 2.0, SJ + 2.6, S1 - 4.6, S1 - 4.0, S1):
+    k = 0.3 if SJ + 2.3 < s < S1 - 4.3 else 0
     row = []
-    for x, k in ((BW, 0), (BW - 2, 0), (17.6, 0), (17.0, 1), (-17.0, 1), (-17.6, 0), (2 - BW, 0), (-BW, 0)):
-        row.append(((x, T - d * k, h), (x, -T - d * k, h), wall_uv(x, h)))
+    for x, inner, lift in ((BW, 0, 0), (BW - 2.2, 0, 0), (20.6, 0, 0), (20.0, 1, 0), (-20.0, 1, 0), (-20.6, 0, 0), (2.2 - BW, 0, 0), (-BW, 0, 0)):
+        d = k * inner
+        row.append(((x, HINGE_Y + s, ZB - T + d), (x, HINGE_Y + s, ZB + T), FLAT))
     rows.append(row)
-back = leaf('hood_back', rows, {(j, i) for j in range(5) for i in range(7) if i in (0, 6) or j in (0, 4)})
-wings = []
-for sgn in (-1, 1):
-    x0, x1 = sorted((sgn * (BW - 0.3), sgn * BW))
-    wing = [[(x, T, 0.5), (x, -2.0, 0.5), (x, -4.6, WALL), (x, T, WALL)] for x in (x0, x1)]
-    v = [tuple(c * MM for c in p) for part in wing for p in part]
-    f = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    w = mesh('wing', v, f, [PADS] * 6, [[FLAT] * 4] * 6)
-    w.data.update()
-    bpy.context.view_layer.objects.active = w
-    wings.append(w)
-back = join([back, *wings], 'hood_back')
-# Standing straight here; folded forwards about its lower edge.
-back.data.transform(Matrix.Translation(Vector((0, BACK_Y, BACK_Z)) * MM) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
-for o in (frame, lid, back, *sides.values()):
+back = leaf('hood_back', [list(reversed(r)) for r in rows], {(j, i) for j in range(6) for i in range(7)})
+
+# The link, drawn standing up: a plate with a raised rib and its two hinges.
+link_ = join([slab('link', (-22.4, 22.4, -T, T), 0.8, LINK - 0.8, 0.2, BLACK, BLACK, 0.1),
+              slab('link_rib', (-17, 17, T - 0.1, T + 0.9), LINK - 6.4, LINK - 3.4, 0.4, BLACK, BLACK, 0.3),
+              slab('link_rib2', (-17, 17, T - 0.1, T + 0.5), 6.4, LINK - 7.4, 0.2, BLACK, BLACK, 0.2),
+              cylinder('link_foot', (0, 0, 0), 0.6, 44, (1, 0, 0), 10, BLACK),
+              cylinder('link_head', (0, 0, LINK), 0.5, 42, (1, 0, 0), 10, BLACK)], 'hood_link')
+at = Vector((0, LINK_Y, LINK_Z)) * MM
+link_.data.transform(Matrix.Translation(at) @ Matrix.Rotation(PHI1 - math.pi / 2, 4, 'X'))
+for o in (frame, lid, back, link_, *near.values(), *far.values()):
     shade(o)
 
 
-def pivot(name, at, folded, angle, start, end, child):
-    """Empty whose local X is the hinge. Turning by +90 deg takes the folded direction to up."""
-    x = Vector(folded).cross(UP)
-    if angle < 0:
-        x = -x
-    # Keep local Z up, so only the heading of the hinge changes.
-    m = Matrix((x, UP.cross(x), UP)).transposed().to_4x4()
-    # The site only sets rotation.x (Euler XYZ), so the pivot itself must have no base rotation:
-    # a fixed parent, *_mount, carries the heading.
-    mount = empty(name.replace('_pivot', '_mount'), None, matrix=Matrix.Translation(Vector(at) * MM) @ m)
-    e = empty(name, None, parent=mount, matrix=mount.matrix_world.copy())
-    e['openAngle'] = angle
-    e['openStart'], e['openEnd'] = start, end
-    set_parent(child, e)
-    return mount
+def pose(t):
+    """The same sums as src/devices/hasselblad-hood.js: angles of lid, sides and link, and how far the back is away."""
+    phi = PHI0 + (PHI1 - PHI0) * t
+    y, z = LINK_Y - HINGE_Y + LINK * math.cos(phi), LINK_Z - HINGE_Z + LINK * math.sin(phi)
+    e = math.sqrt(max(0, y * y + z * z - SJ * SJ))
+    d = e - OFF - DL
+    return math.atan2(z, y) + math.atan2(e, SJ), math.asin(min(1, d / OPEN)), phi, d
 
 
-# (name, hinge, folded direction, angle, start, end, mesh). Each leaf waits for the one lying on it.
-Q = math.pi / 2
-LEAVES = [
-    ('hood_lid_pivot', (0, HINGE_Y, HINGE_Z), (0, 1, 0), Q, 0.0, 0.5, lid),
-    ('hood_back_pivot', (0, BACK_Y, BACK_Z), (0, -1, 0), -(Q - LEAN), 0.16, 0.66, back),
-    ('hood_side_r_pivot', (SX, cy, SIDE_ZS['r']), (-1, 0, 0), Q, 0.42, 0.88, sides['r']),
-    ('hood_side_l_pivot', (-SX, cy, SIDE_ZS['l']), (1, 0, 0), Q, 0.58, 1.0, sides['l']),
-]
+FOLD0 = pose(0)[1]
 
 
-def check_leaves(steps=40):
-    """Print how deep the leaves cut into each other on the way (they should not)."""
+def placed(t):
+    """Movement of every part from the way it is drawn (sides and back open, link up, lid closed) to position t."""
+    lid_a, fold, phi, d = pose(t)
+    m = turn((0, HINGE_Y, HINGE_Z), (1, 0, 0), lid_a)
+    out = {'lid': m, 'back': m @ Matrix.Translation(Vector((0, 0, OPEN - d)) * MM),
+           'link': turn((0, LINK_Y, LINK_Z), (1, 0, 0), phi - PHI1)}
+    for s, g in (('l', -1), ('r', 1)):
+        f = m @ turn((g * SX, 0, ZL), (0, g, 0), math.pi / 2 - fold)
+        out[f'{s}_front'] = f
+        out[f'{s}_rear'] = f @ turn((g * SX, 0, ZL - HALF), (0, -g, 0), 2 * (math.pi / 2 - fold))
+    return out
+
+
+PARTS = {'lid': lid, 'back': back, 'link': link_, 'l_front': near['l'], 'l_rear': far['l'], 'r_front': near['r'], 'r_rear': far['r']}
+
+
+def check_chain(steps=60):
+    """Print which parts cut into each other on the way, hinged neighbours aside, and whether the chain moves one way only."""
     from mathutils.bvhtree import BVHTree
-    worst = {}
+    hinged = {('lid', 'l_front'), ('lid', 'r_front'), ('l_front', 'l_rear'), ('r_front', 'r_rear'), ('back', 'l_rear'), ('back', 'r_rear'), ('back', 'link')}
+    fixed = {'plate': frame, 'glass': screen}
+    worst, last = {}, None
     for k in range(steps + 1):
-        h, trees = k / steps, {}
-        for name, at, folded, angle, a, b, o in LEAVES:
-            t = min(1, max(0, (h - a) / (b - a)))
-            t = t * t * (3 - 2 * t)
-            m = Matrix.Translation(Vector(at) * MM)
-            r = m @ Matrix.Rotation(abs(angle) * t, 4, Vector(folded).cross(UP)) @ m.inverted()
-            trees[name[5:-6]] = BVHTree.FromPolygons([r @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+        t, now = k / steps, pose(k / steps)
+        if last and (now[0] < last[0] - 1e-4 or now[3] < last[3] - 0.02):
+            print('CHAIN turns back at', t, now, last)
+        last = now
+        m = placed(t)
+        trees = {n: BVHTree.FromPolygons([m[n] @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons]) for n, o in PARTS.items()}
+        trees |= {n: BVHTree.FromPolygons([v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons]) for n, o in fixed.items()}
         names = list(trees)
         for i, p in enumerate(names):
             for q in names[i + 1:]:
-                if n := len(trees[p].overlap(trees[q])):
-                    worst.setdefault(f'{p}/{q}', []).append((h, n))
-    print('LEAVES touch', worst or 'never')
+                if (hits := trees[p].overlap(trees[q])) and not {p, q} <= set(fixed):
+                    worst.setdefault(f'{p}/{q}' + (' (hinged)' if (p, q) in hinged or (q, p) in hinged else ''), []).append((round(t, 2), len(hits)))
+    print('CHAIN joint', round(SJ, 1), 'link', round(LINK, 1), 'closed', [round(math.degrees(v), 1) for v in pose(0)[:3]], 'open', [round(math.degrees(v), 1) for v in pose(1)[:3]])
+    for k, v in worst.items():
+        print('CHAIN touch', k, len(v), 'times', v[:1], max(v, key=lambda x: x[1]), v[-1:])
 
 
-check_leaves()
-mounts = [pivot(*leaf_) for leaf_ in LEAVES]
+check_chain()
+
+
+def pivot(name, at, axis, angle, child=None, parent=None):
+    """Empty whose local X is the (level) hinge, in the closed position; the site only sets its rotation.x."""
+    x = Vector(axis)
+    m = Matrix((x, UP.cross(x), UP)).transposed().to_4x4()
+    # A fixed parent, *_mount, carries the heading, so that the pivot itself has no base rotation.
+    mount = empty(name.replace('_pivot', '_mount'), None, matrix=Matrix.Translation(Vector(at) * MM) @ m)
+    e = empty(name, None, parent=mount, matrix=mount.matrix_world.copy())
+    e['openAngle'] = angle
+    if child:
+        set_parent(child, e)
+    if parent:
+        set_parent(mount, parent)
+    return e
+
+
+rest = placed(0)
+for n, o in PARTS.items():
+    o.data.transform(rest[n])
+lid_pivot = pivot('hood_lid_pivot', (0, HINGE_Y, HINGE_Z), (1, 0, 0), math.pi / 2, lid)
+link_pivot = pivot('hood_link_pivot', (0, LINK_Y, LINK_Z), (1, 0, 0), PHI1 - PHI0, link_)
+slide = empty('hood_back_slide', None, parent=lid_pivot, matrix=Matrix.Translation(Vector((0, HINGE_Y, ZL - CLOSED)) * MM))
+set_parent(back, slide)
+for s, g in (('l', -1), ('r', 1)):
+    unfold = math.pi / 2 - FOLD0
+    f = pivot(f'hood_side_{s}_front_pivot', (g * SX, HINGE_Y, ZL), (0, -g, 0), unfold, near[s], lid_pivot)
+    elbow = (g * (SX - HALF * math.cos(FOLD0)), HINGE_Y, ZL - CLOSED / 2)
+    pivot(f'hood_side_{s}_rear_pivot', elbow, (0, g, 0), 2 * unfold, far[s], f)
+link_pivot['chain'] = [LINK_Y - HINGE_Y, LINK_Z - HINGE_Z, LINK, SJ, OFF + DL, OPEN, PHI0, PHI1]
+mounts = [lid_pivot.parent, link_pivot.parent]
 
 # --- front element: the source has a flat grey disc, so lay a coated dome over it ---
 glass = material('lens_glass', (0.012, 0.010, 0.022), 0.0, 0.06)

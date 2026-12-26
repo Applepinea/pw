@@ -49,7 +49,7 @@ export const devices = {
     source: 'assets-src/hasselblad_500cm_studio/scene.gltf',
     maxTris: 40_000, maxBytes: 2.5e6, size: [null, null, null],
     optimize: ['--main', '^Lens_baseColor', '--normal-codec', 'etc1s'],
-    required: ['screen', 'hood_lid_pivot', 'btn_shutter', 'btn_mirror', 'btn_link', 'crank', 'crank_film', 'ring_shutter',
+    required: ['screen', 'hood_lid_pivot', 'hood_link_pivot', 'hood_back_slide', 'btn_shutter', 'btn_mirror', 'btn_link', 'crank', 'crank_film', 'ring_shutter',
       'ring_aperture', 'knob_focus', 'lever_time'],
     // The photographer stands behind the camera (-Z) looking down: the picture's top points at the lens (+Z).
     screens: { screen: { normal: [0, 1, 0], up: [0, 0, 1] } },

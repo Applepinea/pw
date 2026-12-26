@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createHood } from '/src/devices/hasselblad-hood.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const DIRS = {
@@ -85,6 +86,8 @@ window.renderModel = async (p) => {
       if (!q) o.visible = false;
     }
   });
+
+  if (p.open) createHood(model)?.(Number(p.open));
 
   model.updateMatrixWorld(true);
   const target = p.focus ? model.getObjectByName(p.focus) : model;

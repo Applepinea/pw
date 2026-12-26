@@ -1,9 +1,10 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
+import { createHood } from './hasselblad-hood.js';
 import { createMotion } from './motion.js';
 
 /**
  * Hasselblad 500C/M device module.
- * Keeps staged 4-flap waist-level hood opening (openStart..openEnd) and cameraPhase [0.42, 1].
+ * The waist-level finder unfolds as one linkage (hasselblad-hood.js); cameraPhase [0.42, 1].
  * Square focusing screen uses a fresh CanvasTexture matching 54 x 54 mm (1:1).
  */
 
@@ -120,10 +121,8 @@ export default {
   cameraPhase: [0.42, 1],
   setup(root, ctx) {
     const { bus, requestRender } = ctx;
-    // Lid and back open first, then the sides: each pivot turns within its own openStart..openEnd.
-    const pivots = ['hood_lid_pivot', 'hood_back_pivot', 'hood_side_l_pivot', 'hood_side_r_pivot']
-      .map((name) => root.getObjectByName(name))
-      .filter(Boolean);
+    const hood = createHood(root);
+    const lid = root.getObjectByName('hood_lid_pivot'); // all there is on the placeholder
 
     const state = {
       distance: '1.2m',
@@ -284,11 +283,9 @@ export default {
       latched: (name) => (name === 'btn_link' && state.linked) || (name === 'btn_shutter' && state.timeLock),
       setEnter(p) {
         const h = Math.max(0, Math.min(1, p / 0.5));
-        for (const pivot of pivots) {
-          const { openAngle = -1.65, openStart = 0, openEnd = 1 } = pivot.userData;
-          const t = Math.max(0, Math.min(1, (h - openStart) / (openEnd - openStart)));
-          pivot.rotation.x = openAngle * t * t * (3 - 2 * t);
-        }
+        const t = h * h * (3 - 2 * h);
+        if (hood) hood(t);
+        else if (lid) lid.rotation.x = (lid.userData.openAngle ?? -1.65) * t;
         requestRender();
       },
       dispose() {

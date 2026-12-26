@@ -1,6 +1,6 @@
 // Usage: node tools/viewer/render.mjs <model.glb|gltf> <out.jpg> [options]
 //   --views front,back,left,right,top,bottom,iso,isoback   one tile per view (default: front,iso,top,back)
-//   --open 0..1         rotate every *_pivot to openAngle * value, within its openStart..openEnd phase
+//   --open 0..1         rotate every *_pivot to openAngle * value, within its openStart..openEnd phase (the Hasselblad's finder: its linkage)
 //   --focus <node>      frame one node instead of the whole model
 //   --only a,b          show only these nodes (and what is under them); --hide a,b hides nodes
 //   --color             flat random colour per mesh, with a legend
