@@ -1,10 +1,10 @@
 /**
- * The start screen's grid, as on Windows Phone: square cells with narrow gaps, tiles of 1 x 1 (small), 2 x 2 (medium)
- * and 4 x 2 (wide), each in the first place it fits.
+ * The wall: square cells side by side without gaps, over the whole window, as on a Smartisan phone. The tiles lie on
+ * it as on Windows Phone: 1 x 1 (small), 2 x 2 (medium) and 4 x 2 (wide), each in the first place it fits. Every cell
+ * that is left is an empty block.
  */
 const SPAN = { small: [1, 1], medium: [2, 2], wide: [4, 2] };
-const GAP = 0.12; // of a cell
-const MAX_CELL = 146; // more on very large screens
+const MAX_CELL = 160; // more on very large screens
 const TOP = 72; // the logo
 const BOTTOM = 72; // the round arrow
 
@@ -23,34 +23,40 @@ function pack(sizes, cols) {
       }
     }
   });
-  return { spots, cols, rows: Math.max(...spots.map((s) => s.y + s.h)) };
+  return { spots, taken, cols, rows: Math.max(...spots.map((s) => s.y + s.h)) };
 }
 
 /**
- * The number of columns that gives the largest tiles, everything in whole pixels.
+ * The number of columns that gives the largest tiles, all edges on whole pixels.
  * @param {string[]} sizes
  * @param {{ width: number, height: number, full: number }} room height: what the phone's bars never cover, full: with
  *   what is behind them. An upright phone may use that too, as the page scrolls on.
- * @returns {{ cell: number, gap: number, left: number, top: number, width: number, height: number,
- *   rects: { left: number, top: number, width: number, height: number }[] }}
+ * @typedef {{ left: number, top: number, width: number, height: number }} Rect
+ * @returns {{ cols: number, wide: number, cell: number, left: number, top: number, width: number, height: number,
+ *   rects: Rect[], blanks: Rect[], across: number[], down: number[] }}
+ *   wide, cell: width and height of a cell; across, down: where the seams are
  */
 export function layout(sizes, { width, height, full }) {
   const most = Math.max(MAX_CELL, height * 0.15);
-  const fit = [4, 6].map((cols) => {
-    const plan = pack(sizes, cols);
-    const side = Math.max(20, width * 0.05);
-    const units = (n) => n + (n - 1) * GAP;
-    const wide = (width - side * 2) / units(cols);
-    const high = ((width < height ? full : height) - TOP - BOTTOM) / units(plan.rows);
-    return { ...plan, cell: Math.floor(Math.min(most, wide, high)) };
+  const { spots, taken, cols, rows, cell } = [4, 6].map((n) => {
+    const plan = pack(sizes, n);
+    return { ...plan, cell: Math.floor(Math.min(most, width / n, ((width < height ? full : height) - TOP - BOTTOM) / plan.rows)) };
   }).reduce((a, b) => (b.cell > a.cell || (b.cell === a.cell && b.rows < a.rows) ? b : a));
-  const { cell, spots, cols, rows } = fit;
-  const gap = Math.round(cell * GAP);
-  const size = (n) => n * cell + (n - 1) * gap;
-  const left = Math.round((width - size(cols)) / 2);
-  const top = Math.max(TOP, Math.round((height - size(rows)) / 2));
+  // Rather from edge to edge, with cells a little wider than high, than a sliver of a block at either side
+  const wide = width - cols * cell < cell * 0.6 ? width / cols : cell;
+  const left = Math.round((width - cols * wide) / 2);
+  const top = Math.max(TOP, Math.round((height - rows * cell) / 2));
+  const x = (i) => Math.round(left + i * wide);
+  const y = (j) => top + j * cell;
+  const rect = (i, j, w, h) => ({ left: x(i), top: y(j), width: x(i + w) - x(i), height: h * cell });
+  const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+  const columns = range(Math.floor(-left / wide + 0.01), Math.ceil((width - left) / wide - 0.01));
+  const lines = range(Math.floor(-top / cell), Math.ceil((full - top) / cell));
   return {
-    cell, gap, left, top, width: size(cols), height: size(rows),
-    rects: spots.map((s) => ({ left: left + s.x * (cell + gap), top: top + s.y * (cell + gap), width: size(s.w), height: size(s.h) })),
+    cols, wide, cell, left, top, width: x(cols) - left, height: rows * cell,
+    rects: spots.map((s) => rect(s.x, s.y, s.w, s.h)),
+    blanks: lines.flatMap((j) => columns.filter((i) => !taken.has(`${i},${j}`)).map((i) => rect(i, j, 1, 1))),
+    across: columns.slice(1).map(x),
+    down: lines.slice(1).map(y),
   };
 }

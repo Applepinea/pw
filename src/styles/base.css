@@ -368,6 +368,20 @@ button:focus-visible {
   transform: none;
 }
 
+/* Two pixels of a gradient nobody sees. The graphics chip needs a moment to learn how to draw the first one (40 ms), and
+   that moment would otherwise come while the tiles of the F1 page light up. */
+#loading.is-first::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  background: linear-gradient(180deg, #1b2027, #14181e);
+  opacity: 0.02;
+  will-change: opacity;
+}
+
 .is-starting,
 .is-starting body {
   overflow: hidden;
@@ -489,7 +503,7 @@ button:focus-visible {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important; /* not a very short one: sizes read right after a change would still be the old ones */
     scroll-behavior: auto !important;
   }
 

@@ -40,7 +40,8 @@ export function mount(ctx) {
   });
   const pivot = createPivot({ projects, text, lang, isStill, onOpen: openProject });
   page.append(pivot.el);
-  const upshift = createUpshift({ root: start.root, device, place: ctx.place, getTiles: () => start.tiles });
+  const upshift = createUpshift({ root: start.root, device, place: ctx.place,
+    getWall: () => ({ tiles: start.tiles, blanks: [...start.wall.children], plan: start.plan }) });
 
   function updateLive() {
     start.root.inert = at < 1 || Boolean(shown);
@@ -49,12 +50,24 @@ export function mount(ctx) {
 
   function arrange() {
     const plan = start.arrange();
-    // In line with the tiles, unless those are too few across to read a text between.
-    const side = plan.width > 560 ? plan.left : Math.min(plan.left, Math.max(20, Math.round((stage.clientWidth - 640) / 2)));
-    for (const [k, v] of [['--x', side], ['--cell', plan.cell]]) {
-      for (const el of [pivot.el, shown?.view.el]) el?.style.setProperty(k, `${v}px`);
+    const [width, height] = [stage.clientWidth, stage.clientHeight];
+    // The pages go on with the wall's own grid, unless its cells are too few and small to read a text in.
+    const same = plan.width > 560 || plan.width > width * 0.85;
+    const cols = same ? plan.cols : width < 700 ? 4 : 6;
+    const wide = same ? plan.wide : (width - 40) / cols;
+    const cell = same ? plan.cell : Math.round(wide * 0.75);
+    const over = (v) => ((v % cell) + cell) % cell;
+    const measures = {
+      '--wide': wide, '--cell': cell, '--left': same ? plan.left : 20,
+      '--first': same ? over(plan.top - height) : 0, // the first seam below the wheel's display
+      '--top': same ? over(plan.top) : 0, // and the first on the wall, for a page that takes its place
+    };
+    for (const view of [pivot, shown?.view]) {
+      if (!view) continue;
+      for (const [k, v] of Object.entries(measures)) view.el.style.setProperty(k, `${v}px`);
+      view.el.dataset.cols = String(cols);
+      view.measure();
     }
-    pivot.measure();
   }
 
   /** Brings the start screen to where the visitor has scrolled. */
@@ -111,14 +124,19 @@ export function mount(ctx) {
   }
   /** What stays behind when the name, the bar and the panel leave a tile or a row */
   const rest = (el) => [...el.querySelectorAll(':scope .f1-face > *, :scope > *')]
-    .filter((part) => !part.matches('.f1-body, .f1-name, .f1-plane, .f1-mark, .f1-what'))
+    .filter((part) => !part.matches('.f1-body, .f1-name, .f1-plane, .f1-mark, .f1-what, .is-name'))
     .concat([...el.querySelectorAll('.f1-what em')]);
+
+  /** The empty blocks or lines behind the tiles or the list */
+  const ground = (list) => (list ? pivot.el.querySelector('.f1-grid') : start.wall);
 
   /** Put a project's page in place of the tiles and the list, its top at the top of the window. */
   function show(view) {
     pivot.keep(true);
     page.classList.add('is-open');
     page.append(view.el);
+    start.faceUp();
+    arrange(); // before scrolling, as this gives the page its height
     scrollTo(page.getBoundingClientRect().top + window.scrollY);
   }
 
@@ -137,14 +155,13 @@ export function mount(ctx) {
     stopRunning();
     const view = createProject(project, { text, lang, onBack: closeProject });
     const next = { view, from, list, scroll: window.scrollY };
-    if (!isStill() && !await play(recede(around(from, list), 'out', { step: 22, duration: 300 }), fade(rest(from), 'out'))) return;
+    if (!isStill() && !await play(recede(around(from, list), 'out', { step: 22, duration: 300 }), fade([...rest(from), ground(list)], 'out'))) return;
     const was = placesOf(from);
     shown = next;
     show(view);
-    start.faceUp();
-    arrange();
     view.title.focus({ preventScroll: true });
-    if (!isStill()) await play(fly(view.el, was, 'in'), rise(view.parts, 'in', { wait: 400, step: 42, duration: 640 }), roll(view.counters, { wait: 640 }));
+    if (!isStill()) await play(fly(view.el, was, 'in'), rise(view.parts, 'in', { wait: 400, step: 42, duration: 640 }),
+      fade([view.ground], 'in', { wait: 300, duration: 500 }), recede(view.blocks, 'in', { wait: 360, step: 60, duration: 1000 }), roll(view.counters, { wait: 640 }));
     updateLive();
   }
 
@@ -154,7 +171,8 @@ export function mount(ctx) {
     shown.closing = true;
     stopRunning();
     const { view, from, list, scroll } = shown;
-    if (!isStill() && !await play(rise([...view.parts].reverse(), 'out', { step: 16, duration: 230 }))) return;
+    if (!isStill() && !await play(rise([...view.parts].reverse(), 'out', { step: 16, duration: 230 }),
+      recede([...view.blocks].reverse(), 'out', { step: 18, duration: 260 }), fade([view.ground], 'out', { wait: 100, duration: 260 }))) return;
     const { top } = view.el.getBoundingClientRect();
     hide();
     scrollTo(scroll);
@@ -166,7 +184,7 @@ export function mount(ctx) {
       view.el.style.top = `${top - page.getBoundingClientRect().top}px`;
       const back = fly(view.el, placesOf(from), 'out');
       const over = { wait: 600, duration: 180 };
-      if (!await play(back, recede(around(from, list), 'in', { wait: 160, step: 36, duration: 620 }), fade([view.el], 'out', over), fade([from], 'in', over))) return;
+      if (!await play(back, recede(around(from, list), 'in', { wait: 160, step: 36 }), fade([ground(list)], 'in', { wait: 160, duration: 500 }), fade([view.el], 'out', over), fade([from], 'in', over))) return;
       leaving = null;
       view.el.remove();
     }

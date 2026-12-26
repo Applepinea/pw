@@ -1,43 +1,46 @@
 import { cellsOf } from './cells.js';
-import { OUT } from './motion.js';
+import { OUT, swing } from './motion.js';
 
 /**
  * From the wheel's display to the start screen, as one change up: the shift lights run across, the gear shoots past the
- * camera, the rest of the display follows it in a wave, thin lines draw the grid, and the tiles float up into it from
- * below, each at a speed of its own, as on a Smartisan phone when it is unlocked. Then a light passes over them, and the words and numbers arrive.
+ * camera, the rest of the display follows it in a wave, and thin lines draw the grid. Behind it a wall of blocks comes
+ * out of the dark, as when a Smartisan phone is unlocked: every block at a depth of its own, lit from the middle
+ * outwards, swinging until all of them are flush.
  *
  * Nothing here runs on time. Every part is a paused animation, `seek` sets all of them to a share of the way, so the
  * change goes as the page is scrolled, stops with it, and runs backwards the same way.
  */
 const TOTAL = 1000;
-/** When each part begins and how long it takes, in thousandths of the way. The words are counted back from the tile's arrival. */
+/** When each part begins and how long it takes, in thousandths of the way. */
 const LIT = { from: 8, each: 7, len: 14 };
 const UNLIT = { from: 165, each: 7, len: 45 };
 const DIP = [40, 140]; // the display steps back before it is let go
 const BACK = 0.95; // to this size
 const GEAR = { from: 145, len: 235 };
 const CELLS = { from: 185, spread: 190, len: 290 };
-const LINES = { from: 360, spread: 130, len: 210, gone: [820, 960] };
-const TILES = { from: 400, len: 330, slower: 150 }; // the last one takes so much longer
-const APART = [0.62, 0.24]; // how far the rows and the columns are pulled apart below the window, in window heights
-const FLOAT = 'cubic-bezier(0.22, 0.7, 0.16, 1)';
-const WORDS = { before: 320, each: 14, len: 165 };
-const LIGHT = { from: 745, len: 190 };
+const LINES = { from: 290, spread: 120, len: 200, gone: [610, 720] };
+const BLOCKS = { from: 325, spread: 130, each: 50, len: 400, more: 80 }; // from the middle to the corners, and by chance
+const PIT = [330, 470]; // behind the blocks it gets darker still
+const LIGHT = 140; // a block has all its light
+const DEEP = [0.15, 0.48]; // of the way to the camera: how far below the surface they begin
+const DIGITS = { before: 300, len: 230 }; // before the tile is flush; not seen until then
 const MORE = [870, 985];
 
 const LAMPS = [...Array(5).fill('#2fe05a'), ...Array(5).fill('#ff3b3b'), ...Array(5).fill('#4d7dff')]; // as on the wheel
 const HORIZON = [192, 77]; // on the display, in its units: everything comes from there, and it is where the gear stands
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/** Always the same chance for the same block. @returns {number} 0 to 1 */
+const chance = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /**
  * @param {{
  *   root: HTMLElement, the sheet, with the tiles on it
  *   device: any,
  *   place: () => { left: number, top: number, k: number, w: number, h: number },
- *   getTiles: () => { el: HTMLElement, rect: { left: number, top: number, width: number, height: number } }[],
+ *   getWall: () => { tiles: { el: HTMLElement, rect: import('./grid.js').Rect }[], blanks: HTMLElement[], plan: ReturnType<typeof import('./grid.js').layout> },
  * }} opts
  */
-export function createUpshift({ root, device, place, getTiles }) {
+export function createUpshift({ root, device, place, getWall }) {
   const { screen } = device;
   /** @type {{ a: Animation, from: number, to: number, at: number }[]} */
   let parts = [];
@@ -95,11 +98,11 @@ export function createUpshift({ root, device, place, getTiles }) {
     parts.push({ a, from, to, at: -1 });
   }
 
-  const extra = (parent, name, style) => {
+  const extra = (parent, name, style = {}) => {
     const el = document.createElement('i');
     el.className = name;
     Object.assign(el.style, style);
-    parent.append(el);
+    parent?.append(el);
     extras.push(el);
     return el;
   };
@@ -132,10 +135,9 @@ export function createUpshift({ root, device, place, getTiles }) {
     });
   }
 
-  /** Lines along the edges of the tiles, across the whole window */
-  function drawGrid(tiles) {
-    const edges = (a, size) => [...new Set(tiles.flatMap(({ rect }) => [rect[a], rect[a] + rect[size]]))].sort((p, q) => p - q);
-    const all = [...edges('top', 'height').map((v) => ['X', v]), ...edges('left', 'width').map((v) => ['Y', v])];
+  /** Lines along all seams, across the whole window */
+  function drawGrid({ across, down }) {
+    const all = [...down.map((v) => ['X', v]), ...across.map((v) => ['Y', v])];
     all.forEach(([way, v], i) => {
       const el = extra(lines, `f1-line is-${way.toLowerCase()}`, way === 'X' ? { top: `${v}px` } : { left: `${v}px` });
       const from = LINES.from + (LINES.spread * i) / all.length;
@@ -147,40 +149,43 @@ export function createUpshift({ root, device, place, getTiles }) {
     });
   }
 
-  function bringTiles(tiles) {
-    const [width, height] = [root.clientWidth, root.clientHeight];
-    const range = (key) => { const all = tiles.map((t) => t.rect[key]); return [Math.min(...all), Math.max(...all)]; };
-    const [[top, low], [left, right]] = [range('top'), range('left')];
-    tiles.forEach(({ el, rect }) => {
-      // All set off together. What stands lower or further right has further to go: the plate closes up as it arrives.
-      const [row, col] = [(rect.top - top) / (low - top || 1), (rect.left - left) / (right - left || 1)];
-      const from = TILES.from;
-      const to = from + TILES.len + TILES.slower * (row * 0.7 + col * 0.3);
-      const far = `translate3d(0px, ${Math.round(height - top + height * (APART[0] * row + APART[1] * col))}px, 0px)`;
-      const here = 'translate3d(0px, 0px, 0px)';
-      part(el, [
-        { offset: 0, transform: far }, { offset: from, transform: far, easing: FLOAT }, { offset: to, transform: here }, { offset: TOTAL, transform: here },
-      ], from, to);
+  /** @param {HTMLElement} el @param {import('./grid.js').Rect} rect @param {number} i @returns {number} when it is flush */
+  function raise(el, rect, i) {
+    const [w, h] = [root.clientWidth / 2, root.clientHeight / 2];
+    const far = Math.min(1, Math.hypot((rect.left + rect.width / 2 - w) / w, (rect.top + rect.height / 2 - h) / h) / 1.3);
+    const from = BLOCKS.from + BLOCKS.spread * far + BLOCKS.each * chance(i, 1);
+    const len = BLOCKS.len + BLOCKS.more * chance(i, 2);
+    const deep = depth * (DEEP[0] + (DEEP[1] - DEEP[0]) * chance(i, 3));
+    const beat = 6.5 + 3.5 * chance(i, 4);
+    const dusk = el.querySelector('.f1-dusk'); // below the surface a block is in the shadow of the others
+    const shadow = (z) => clamp(-z / (depth * 0.11), 0, 0.85);
+    const steps = Array.from({ length: 21 }, (_, n) => {
+      const u = n / 20;
+      const z = swing(u, deep, beat);
+      const light = Math.min(1, (u * len) / LIGHT);
+      return { offset: from + len * u, z, light: light * light * (3 - 2 * light) };
+    });
+    const frame = ({ offset, z, light }) => ({ offset, transform: `translate3d(0px, 0px, ${z.toFixed(2)}px)`, opacity: light * (dusk ? 1 : 1 - shadow(z) * 0.8) });
+    part(el, [frame({ ...steps[0], offset: 0 }), ...steps.map(frame), frame({ ...steps[20], offset: TOTAL })], from, from + len);
+    if (dusk) {
+      const shade = ({ offset, z }) => ({ offset, opacity: shadow(z) });
+      part(dusk, [shade({ ...steps[0], offset: 0 }), ...steps.map(shade), { offset: TOTAL, opacity: 0 }], from, from + len);
+    }
+    return from + len;
+  }
 
+  function bringWall({ tiles, blanks, plan }) {
+    const pit = extra(null, 'f1-pit');
+    root.querySelector('.f1-wall').before(pit);
+    part(pit, [{ offset: 0, opacity: 0 }, { offset: PIT[0], opacity: 0 }, { offset: PIT[1], opacity: 1 }, { offset: TOTAL, opacity: 1 }], ...PIT);
+    blanks.forEach((el, i) => raise(el, plan.blanks[i], i + 11));
+    tiles.forEach(({ el, rect }, i) => {
+      const to = raise(el, rect, i);
       const face = el.querySelector(el.classList.contains('is-turned') ? '.f1-face.is-back' : '.f1-face');
-      let k = 0;
-      for (const word of face.children) {
-        const a = to - WORDS.before + k * WORDS.each;
-        const b = a + WORDS.len;
-        const ghost = word.classList.contains('f1-ghost'); // the gear, which has come round again
-        const [away, there] = ghost ? ['scale(1.7)', 'scale(1)'] : ['translateY(0.9em)', 'translateY(0em)'];
-        part(word, [
-          { offset: 0, transform: away, opacity: 0 }, { offset: a, transform: away, opacity: 0, easing: OUT },
-          { offset: b, transform: there, opacity: 1 }, { offset: TOTAL, transform: there, opacity: 1 },
-        ], a, b);
-        for (const d of word.querySelectorAll('.f1-d i')) {
-          part(d, [{ offset: 0, transform: 'translateY(300%)' }, { offset: a, transform: 'translateY(300%)', easing: OUT }, { offset: b + 12, transform: 'translateY(0%)' }, { offset: TOTAL, transform: 'translateY(0%)' }], a, b + 12);
-        }
-        k += 1;
+      const [a, b] = [to - DIGITS.before, to - DIGITS.before + DIGITS.len];
+      for (const d of face.querySelectorAll('.f1-d i')) {
+        part(d, [{ offset: 0, transform: 'translateY(400%)' }, { offset: a, transform: 'translateY(400%)', easing: OUT }, { offset: b, transform: 'translateY(0%)' }, { offset: TOTAL, transform: 'translateY(0%)' }], a, b);
       }
-      const light = extra(face, 'f1-light');
-      const start = LIGHT.from + (rect.left / width) * 60;
-      part(light, [[0, -101], [start, -101], [start + LIGHT.len, 101], [TOTAL, 101]].map(([offset, x]) => ({ offset, transform: `translateX(${x}%)` })), start, start + LIGHT.len);
     });
     part(root.querySelector('.f1-more'), [{ offset: 0, opacity: 0 }, { offset: MORE[0], opacity: 0 }, { offset: MORE[1], opacity: 1 }, { offset: TOTAL, opacity: 1 }], ...MORE);
   }
@@ -193,11 +198,12 @@ export function createUpshift({ root, device, place, getTiles }) {
     depth = Math.max(760, Math.round(Math.hypot(root.clientWidth, root.clientHeight) * 0.8));
     root.style.setProperty('--depth', `${depth}px`);
     root.style.setProperty('--horizon', `${at.left + HORIZON[0] * at.k}px ${at.top + HORIZON[1] * at.k}px`);
-    root.prepend(lines);
+    root.querySelector('.f1-wall').after(lines);
     root.append(space);
     flyOff(at);
-    drawGrid(getTiles());
-    bringTiles(getTiles());
+    const wall = getWall();
+    drawGrid(wall.plan);
+    bringWall(wall);
   }
 
   /** Nothing is left running, and nothing of the change on the sheet. The copies stay for the way back. */

@@ -168,9 +168,9 @@ async function run(name) {
       return [sum / a.length, most / a.length];
     };
     /** Where everything on the sheet is, and how much of it can be seen */
-    const pose = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-light, .f1-tile, .f1-face > *, .f1-d i, .f1-more)')]
+    const pose = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-pit, .f1-wall i, .f1-tile, .f1-dusk, .f1-face > *, .f1-d i, .f1-more)')]
       .map((el) => { const s = getComputedStyle(el); return `${s.transform} ${s.opacity}`; }));
-    const left = () => page.evaluate(() => document.querySelectorAll('.f1-lamp, .f1-line, .f1-light, .f1-start.is-moving').length
+    const left = () => page.evaluate(() => document.querySelectorAll('.f1-lamp, .f1-line, .f1-pit, .f1-start.is-moving').length
       + document.querySelector('.f1-start').getAnimations({ subtree: true }).length);
     for (const n of [0, 1, 2]) {
       const STOPS = n ? [0.3, 0.6] : [0.15, 0.3, 0.5, 0.7, 0.85];
@@ -265,6 +265,30 @@ async function run(name) {
     const heights = await page.evaluate(() => [document.querySelector('.f1-more').getBoundingClientRect().bottom, document.getElementById('stage').clientHeight]);
     check(heights[0] <= heights[1], `the start screen fits the sheet (${heights.map(Math.round)})`);
 
+    // An empty block sends a wave through the wall, which comes to rest again.
+    const blank = await page.evaluate(() => {
+      const free = [...document.querySelectorAll('.f1-wall i')].map((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      return free.find(([x, y]) => document.elementFromPoint(x, y)?.matches('.f1-wall i'));
+    });
+    if (mobile) await page.touchscreen.tap(...blank); else await page.mouse.click(...blank);
+    await page.waitForTimeout(120);
+    const wave = await moving();
+    await page.waitForFunction(() => !document.querySelector('.f1-start').getAnimations({ subtree: true }).length);
+    check(wave > 10 && !await page.locator('.f1-project').count(), `a press on an empty block sends a wave through the wall (${wave} blocks), and it comes to rest`);
+
+    // The same seams on all pages
+    const seams = await page.evaluate(() => {
+      const [tile, ...others] = [...document.querySelectorAll('.f1-tile')].map((t) => t.getBoundingClientRect());
+      const wall = document.querySelector('.f1-start').getBoundingClientRect();
+      const [wide, cell] = ['--wide', '--cell'].map((k) => parseFloat(document.querySelector('.f1-list').style.getPropertyValue(k)));
+      const off = (v, step) => { const r = ((v % step) + step) % step; return Math.min(r, step - r); };
+      const boxes = [...document.querySelectorAll('#f1-pane-0 .f1-box')].filter((b) => b.offsetWidth).map((b) => b.getBoundingClientRect());
+      const x = [...others, ...boxes].map((r) => off(r.left - tile.left, wide));
+      const y = [...others, ...boxes].map((r) => off(r.top - tile.top, cell));
+      return { x: Math.max(...x), y: Math.max(...y), boxes: boxes.length, below: Math.abs(document.querySelector('.f1-list').getBoundingClientRect().top - wall.bottom) };
+    });
+    check(seams.boxes > 8 && Math.max(seams.x, seams.y, seams.below) < 0.6, `the list goes on with the grid of the wall (${seams.boxes} blocks, off by ${seams.x.toFixed(2)} and ${seams.y.toFixed(2)} px at most)`);
+
     // Live tiles turn now and then, only while they are seen
     await page.waitForTimeout(700);
     const frame = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.render.frame);
@@ -295,9 +319,11 @@ async function run(name) {
     // The list comes in as it is scrolled into view, leaves when it goes again, and does so every time.
     const listAt = (share) => page.evaluate(async (v) => {
       window.scrollTo({ top: document.querySelector('.f1-list').getBoundingClientRect().top + scrollY - innerHeight * (1 - v), behavior: 'instant' });
-      await new Promise((ok) => setTimeout(ok, 1500));
+      await new Promise((ok) => setTimeout(ok, 1900));
       const lines = [...document.querySelectorAll('#f1-pane-0 li:has(.f1-row)')];
-      const shown = (li) => getComputedStyle(li.querySelector('.f1-what')).opacity;
+      // Every block of a row shows its front (1) or its empty side (0).
+      const front = (cube) => new DOMMatrix(getComputedStyle(cube).transform).m11;
+      const shown = (li) => { const all = [...li.querySelectorAll('.f1-cube')].filter((c) => c.offsetWidth).map(front); return all.every((v) => v > 0.999) ? '1' : all.every((v) => Math.abs(v) < 0.001) ? '0' : '?'; };
       return lines.map((li) => { const r = li.getBoundingClientRect(); return [r.top + r.height * 0.4 < innerHeight * 0.94 ? '1' : '0', shown(li)]; });
     }, share);
     const turns = [];
@@ -404,7 +430,7 @@ async function run(name) {
       await page.waitForFunction((v) => document.querySelector('.f1-tile[data-id=doing] strong')?.textContent === v, word);
     };
     await holdAt(0.5);
-    const big = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-tile)')].map((el) => { const c = getComputedStyle(el); return `${c.transform} ${c.opacity}`; }));
+    const big = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-wall i, .f1-tile)')].map((el) => { const c = getComputedStyle(el); return `${c.transform} ${c.opacity}`; }));
     const mid = await big();
     await speak('en', 'In progress');
     const same = (await big()).filter((v, i) => v === mid[i]).length;
@@ -431,6 +457,31 @@ async function run(name) {
     check(fits, 'nothing is wider than the window');
     await speak('zh', '进行中');
 
+    // A project's page that is taller than the window begins at its top as well, and its blocks fill whole cells.
+    if (mobile) {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.waitForTimeout(500);
+      await enter();
+      for (const from of ['tile', 'row']) {
+        await page.evaluate((k) => document.querySelector(`.f1-${k}[data-id="Undertale-3DS-CN"]`).scrollIntoView({ block: 'center', behavior: 'instant' }), from);
+        await page.waitForTimeout(700);
+        if (from === 'tile') await enter();
+        await press(`.f1-${from}[data-id="Undertale-3DS-CN"]`);
+        const ok = await opened('Undertale-3DS-CN');
+        const page1 = await page.evaluate(() => {
+          const view = document.querySelector('.f1-project');
+          const cell = parseFloat(view.style.getPropertyValue('--cell'));
+          const cut = [...view.querySelectorAll('.f1-block')].filter((b) => b.scrollHeight > b.clientHeight + 1 || Math.abs(b.offsetHeight / cell - Math.round(b.offsetHeight / cell)) > 0.02);
+          return { tall: view.offsetHeight > innerHeight, cut: cut.length };
+        });
+        check(ok && page1.tall && page1.cut === 0 && await top() === 0, `a small window: a tall project opened from its ${from} begins at the top (${await top()}), no text is cut off (${page1.cut})`);
+        await page.keyboard.press('Escape');
+        await closed();
+      }
+      await page.setViewportSize({ width: 414, height: 896 });
+      await page.waitForTimeout(500);
+    }
+
     // Less motion: everything just changes over
     await leave();
     const high = () => page.evaluate(() => document.getElementById('spacer').offsetHeight);
@@ -443,9 +494,22 @@ async function run(name) {
     const swap = await page.evaluate(() => [document.querySelector('.f1-start').classList.contains('is-on'), document.querySelectorAll('.f1-cell, .f1-lamp').length, document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('#stage')).length, window.__pw.scroll.hold]);
     await press(`.f1-tile[data-id="${done[0]}"]`);
     const quick = await opened(done[0]);
+    const clear = await page.evaluate(() => { const r = document.querySelector('.f1-back').getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.f1-back'); });
     await press('.f1-back');
     await page.waitForTimeout(5200);
-    check(swap.join() === 'true,0,0,0' && quick && await closed() && await turned() === 0 && await moving() === 0, `with less motion it only swaps, and no tile turns (${swap})`);
+    check(swap.join() === 'true,0,0,0' && quick && clear && await closed() && await turned() === 0 && await moving() === 0, `with less motion it only swaps, and no tile turns (${swap})`);
+    if (mobile) { // and a page taller than the window begins at its top here too
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.waitForTimeout(500);
+      await scrollTo(1);
+      await arrive(1);
+      await press(`.f1-tile[data-id="${done[1]}"]`);
+      check(await opened(done[1]) && await top() === 0, `with less motion a tall project begins at the top (${await top()})`);
+      await press('.f1-back');
+      await closed();
+      await page.setViewportSize({ width: 414, height: 896 });
+      await page.waitForTimeout(500);
+    }
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // To another device and back

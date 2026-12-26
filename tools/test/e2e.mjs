@@ -660,15 +660,21 @@ async function run(name) {
         }
         // Half a screen past the end: one background from the device's screen down into the text
         await scrollP(1);
-        await page.evaluate(() => window.scrollBy(0, innerHeight * 0.5));
-        await page.waitForTimeout(150);
+        // The F1 display changes on the way, so there it has to be over first.
+        await page.evaluate((f1) => window.scrollBy(0, innerHeight * 0.5 + (f1 ? document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight - scrollY : 0)), id === 'f1');
+        await page.waitForTimeout(id === 'f1' ? 2200 : 150);
         await shot(`${id}-5-page`);
         await page.addStyleTag({ content: '.nds-tape, .nds-head { visibility: hidden }' }); // the tape is meant to be seen there, the title bounces past the edge
         const { data: px, info: im } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         let off = 0;
-        for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) {
-          for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs(px[(y * im.width + 3) * 3 + c] - px[(Math.round(im.height * 0.7) * im.width + 3) * 3 + c]));
-        }
+        const from = (y, y0) => Math.max(...[0, 1, 2].map((c) => Math.abs(px[(y * im.width + 3) * 3 + c] - px[(y0 * im.width + 3) * 3 + c])));
+        if (id === 'f1') { // Its page goes on with the wall of blocks: the same block above and below the edge, no other line than the wall's own
+          const edge = await page.evaluate(() => { document.querySelectorAll('.f1-heads').forEach((e) => { e.style.visibility = 'hidden'; }); return Math.round(document.querySelector('.f1-list').getBoundingClientRect().top); });
+          const cell = await page.evaluate(() => parseFloat(document.querySelector('.f1-list').style.getPropertyValue('--cell')));
+          const rows = Array.from({ length: Math.round(cell * 0.6) }, (_, i) => edge - Math.round(cell * 0.3) + i);
+          const lines = rows.filter((y) => from(y, edge + 2) > 2);
+          off = Math.max(0, lines.length - 2, ...lines.map((y) => from(y, edge + 2) - 20));
+        } else for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) off = Math.max(off, from(y, Math.round(im.height * 0.7)));
         check(off <= 2, `${id} page continues the screen without a seam (${off})`);
         await scrollP(1);
         const cover = await page.evaluate(() => {

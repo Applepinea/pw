@@ -1,7 +1,7 @@
 import { dayIn, esc } from './data.js';
 import { layout } from './grid.js';
 import { icon } from './icons.js';
-import { digits, IN, OUT, tilt } from './motion.js';
+import { digits, ripple, tilt, turnBox } from './motion.js';
 
 const EVERY_MS = 4600; // a tile turns over
 
@@ -21,7 +21,7 @@ function projectFaces(p, { text, lang, gear }) {
 }
 
 /**
- * The start screen on the wheel's display. The wide tile is the project whose number the gear has.
+ * The start screen on the wheel's display: tiles in a wall of blocks. The wide tile is the project whose number the gear has.
  * @param {{
  *   ctx: import('../../ui/page.js').PageContext, projects: import('./data.js').Project[], text: any,
  *   onOpen: (id: string, el: HTMLElement) => void, onDoing: () => void, onMore: () => void,
@@ -41,8 +41,13 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
   let plan = null;
   let gear = null;
   let timer = 0;
+  /** @type {import('./motion.js').Move | null} */
   let turning = null;
+  /** @type {import('./motion.js').Move | null} */
+  let wave = null;
   let next = 0;
+  const wall = document.createElement('div'); // the empty blocks
+  wall.className = 'f1-wall';
 
   const more = document.createElement('button');
   more.type = 'button';
@@ -57,7 +62,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     el.dataset.id = id;
     el.setAttribute('aria-label', label);
     el.style.setProperty('--tile', color);
-    el.innerHTML = `<span class="f1-body"><i class="f1-plane"></i><span class="f1-face">${front}</span>${back ? `<span class="f1-face is-back">${back}</span>` : ''}</span>`;
+    el.innerHTML = `<span class="f1-body"><i class="f1-plane"></i><span class="f1-face">${front}</span>${back ? `<span class="f1-face is-back">${back}</span>` : ''}<i class="f1-dusk"></i></span>`;
     return el;
   }
 
@@ -85,7 +90,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     }
     if (chosen) tiles.push(projectTile(chosen));
     for (const p of done) if (p !== chosen) tiles.push(projectTile(p));
-    root.replaceChildren(...tiles.map((t) => t.el), more);
+    root.replaceChildren(wall, ...tiles.map((t) => t.el), more);
   }
 
   /** @returns the grid's measures, for the pages below to line up with */
@@ -94,16 +99,22 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     const { safeHeight } = ctx.place();
     plan = layout(tiles.map((t) => t.size), { width: stage.clientWidth, height: safeHeight, full: stage.clientHeight });
     root.style.setProperty('--cell', `${plan.cell}px`);
-    tiles.forEach((t, i) => {
-      t.rect = plan.rects[i];
-      for (const [k, v] of Object.entries(t.rect)) t.el.style[k] = `${v}px`;
-    });
-    Object.assign(more.style, { right: `${stage.clientWidth - plan.left - plan.width}px`, top: `${plan.top + plan.height + 12}px` });
+    const put = (el, rect) => { for (const [k, v] of Object.entries(rect)) el.style[k] = `${v}px`; return el; };
+    tiles.forEach((t, i) => put(t.el, t.rect = plan.rects[i]));
+    wall.replaceChildren(...plan.blanks.map((rect) => put(document.createElement('i'), rect)));
+    Object.assign(more.style, { right: `${stage.clientWidth - plan.left - plan.width}px`, top: `${plan.top + plan.height}px` });
     return plan;
   }
 
   root.addEventListener('click', (e) => {
     const el = e.target.closest('.f1-tile');
+    if (!el && e.target.parentElement === wall && !isStill() && !wave) { // an empty block: only the wall answers
+      wave = ripple([...tiles.map((t) => t.el), ...wall.children], (one) => {
+        const r = one.getBoundingClientRect();
+        return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
+      });
+      wave.done.then(() => { wave = null; });
+    }
     if (!el) return;
     if (el.dataset.id === 'doing') onDoing();
     else onOpen(el.dataset.id, el);
@@ -113,22 +124,10 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
   /** Live tiles: now and then one turns over and shows what is new, later it turns back. */
   async function turnOne() {
     const live = tiles.filter((t) => t.live);
-    if (live.length && !isStill() && !root.querySelector('.f1-tile:active')) {
-      const { el } = live[next % live.length];
+    if (live.length && !isStill() && !wave && !root.querySelector('.f1-tile:active')) {
+      turning = turnBox(live[next % live.length].el);
       next += 1;
-      const body = el.querySelector('.f1-body');
-      const run = (from, to, duration, easing) => {
-        turning = body.animate([{ transform: `perspective(900px) rotateX(${from}deg)` }, { transform: `perspective(900px) rotateX(${to}deg)` }], { duration, easing, fill: 'both' });
-        return turning.finished.then(() => true, () => false);
-      };
-      const half = await run(0, 90, 260, IN);
-      const edge = turning;
-      if (half) {
-        el.classList.toggle('is-turned');
-        await run(-90, 0, 620, OUT);
-      }
-      edge?.cancel();
-      turning?.cancel();
+      await turning.done;
       turning = null;
     }
     if (timer) timer = window.setTimeout(turnOne, EVERY_MS);
@@ -138,12 +137,16 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     if (on === Boolean(timer)) return;
     window.clearTimeout(timer);
     timer = on ? window.setTimeout(turnOne, EVERY_MS) : 0;
-    if (!on) turning?.finish();
+    if (on) return;
+    turning?.cancel();
+    wave?.cancel();
   }
 
   return {
     root, arrange, setLive,
     get tiles() { return tiles; },
+    wall,
+    get plan() { return plan; },
     find: (id) => tiles.find((t) => t.el.dataset.id === id)?.el,
     /** Every tile with its front up, as they come out of the display */
     faceUp: () => tiles.forEach((t) => t.el.classList.remove('is-turned')),

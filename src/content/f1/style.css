@@ -1,5 +1,5 @@
-/* A start screen as on Windows Phone, in the manner of a racing car's display: carbon black, graphite panels, thin
-   lines, thin large type. One orange surface; a project's own colour only in a bar, a dot or a line drawing. */
+/* A start screen as on Windows Phone, on a wall of blocks as on a Smartisan phone, in the manner of a racing car's
+   display: carbon black, graphite panels, thin lines, thin large type. One orange surface; a project's own colour only in a bar, a dot or a line drawing. */
 @font-face { font-family: "PW Titillium"; font-weight: 200; font-display: swap; src: url("../../fonts/titillium-200.woff2") format("woff2"); }
 @font-face { font-family: "PW Titillium"; font-weight: 300; font-display: swap; src: url("../../fonts/titillium-300.woff2") format("woff2"); }
 @font-face { font-family: "PW Titillium"; font-weight: 400; font-display: swap; src: url("../../fonts/titillium-400.woff2") format("woff2"); }
@@ -9,8 +9,10 @@
 .f1-project {
   --accent-f1: #ff8000;
   --dim: #8d959e;
-  --hair: rgba(214, 226, 240, 0.13);
-  --panel: linear-gradient(180deg, #191e25, #13171d);
+  --panel: linear-gradient(180deg, #1b2027, #14181e);
+  --blank: #10141a;
+  --seam: rgba(214, 226, 240, 0.075);
+  --edge: inset 1px 0 0 var(--seam), inset 0 1px 0 rgba(226, 236, 248, 0.13); /* every block draws two of its four seams */
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   color: #eef1f4;
   /* "Microsoft YaHei Light" is a family of its own. */
@@ -88,22 +90,37 @@
 
 .f1-start.is-on { visibility: visible; }
 
+.f1-wall,
 .f1-lines,
 .f1-space {
   position: absolute;
   inset: 0;
+}
+
+.f1-pit { /* what is behind the blocks */
+  position: absolute;
+  inset: 0;
+  background: #040609;
+}
+
+.f1-lines,
+.f1-space {
   display: none;
   pointer-events: none;
 }
 
-.f1-start.is-moving,
-.is-moving .f1-space {
-  perspective: var(--depth);
-  perspective-origin: var(--horizon);
+.f1-wall i {
+  position: absolute;
+  background: var(--blank);
+  box-shadow: inset 1px 0 0 var(--seam), inset 0 1px 0 var(--seam);
 }
 
+.f1-start.is-moving,
+.is-moving > :is(.f1-wall, .f1-space) { perspective: var(--depth); }
+.is-moving > .f1-space { perspective-origin: var(--horizon); }
+
 .is-moving :is(.f1-lines, .f1-space) { display: block; }
-.is-moving .f1-tile,
+.is-moving :is(.f1-tile, .f1-wall i),
 .f1-cell { will-change: transform, opacity; }
 .f1-start.is-moving .f1-tile { transition: none; }
 
@@ -133,15 +150,29 @@
 
 .f1-body,
 .f1-plane,
-.f1-face {
+.f1-face,
+.f1-dusk {
   position: absolute;
   inset: 0;
 }
 
 .f1-plane {
   background: var(--panel);
-  box-shadow: inset 0 1px 0 rgba(226, 236, 248, 0.09);
+  box-shadow: var(--edge);
 }
+
+.f1-dusk { /* a block's shadow, the colour of the display */
+  background: rgba(12, 15, 20, 0.9); /* plain: a round gradient holds up the first frame it is in */
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A tile that turns over is a box (turnBox in motion.js). */
+.f1-tile.is-boxed { overflow: hidden; perspective: 1000px; }
+.is-boxed .f1-body { transform-style: preserve-3d; }
+.is-boxed .f1-plane { visibility: hidden; }
+.f1-tile.is-boxed .f1-face { visibility: visible; background: var(--panel); box-shadow: var(--edge); transform: translateZ(var(--half)); }
+.f1-tile.is-boxed .f1-face.is-next { transform: rotateY(-90deg) translateZ(var(--half)); }
 
 .f1-face { overflow: hidden; }
 .f1-face.is-back,
@@ -294,25 +325,21 @@
 
 .f1-names u { text-decoration: none; }
 
-.f1-light { /* passes over the tiles once they have arrived; wide and faint, without an edge */
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(226, 238, 255, 0), rgba(226, 238, 255, 0.022) 20%, rgba(226, 238, 255, 0.075) 50%, rgba(226, 238, 255, 0.022) 80%, rgba(226, 238, 255, 0));
-}
-
 .f1-start .f1-more {
   position: absolute;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
+  height: min(var(--cell), 72px);
+  padding: 0 16px;
   color: #c3cad2;
   font-size: 15px;
 }
 
 .f1-more .f1-icon { width: 17px; height: 17px; stroke-width: 2.4; }
 
-/* Pressed, and under a pointer: the bar widens, the name moves on a little, the ground lights up. */
+/* Pressed, a tile sinks into the wall (tilt in motion.js). Under a pointer the bar widens, the name moves on a little, the ground lights up. */
+.f1-tile:active .f1-dusk { opacity: 0.4; transition: opacity 90ms; }
 .f1-tile:active .f1-plane::after { opacity: 1; transition-duration: 60ms; }
 .f1-tile:active .f1-mark { transform: scaleX(2.6); }
 
@@ -320,5 +347,7 @@
   .f1-tile:hover .f1-plane::after { opacity: 0.8; }
   .f1-tile:hover .f1-mark { transform: scaleX(2.6); }
   .f1-tile:hover .f1-title { transform: translateX(5px); }
+  .f1-start:not(.is-moving) .f1-wall i { transition: background-color 700ms; }
+  .f1-start:not(.is-moving) .f1-wall i:hover { background-color: #151a21; transition-duration: 80ms; }
   .f1-more:hover { color: #fff; }
 }

@@ -57,7 +57,8 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.5 | F1 页 | Claude | 完成 | 等两个在做的项目的资料 |
 | C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
 | C6.7 | 内容页第一轮修改 | Claude | 完成 | 等用户看；真机没测 |
-| C6.8 | iPod 错字、F1 磁贴动效 | Claude | 完成 | 等用户看 |
+| C6.8 | iPod 错字、F1 磁贴动效 | Claude | 完成 | 动效已由 C6.9 取代 |
+| C6.9 | F1 页照锤子录屏重做动效，网格铺满三个页面 | Claude | 完成 | 等用户看 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -80,9 +81,16 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · C6.9 F1 页照锤子录屏重做
+- 用户给了锤子手机的录屏。解锁：整面方块墙在暗处从中间向外亮起，每块深浅不同，起伏几下后压平（`upshift.js` 的 `BLOCKS`、`DEEP`，曲线在 `motion.js` 的 `swing`）。换主题：每格是立方体，转 90° 换面（`turnBox`），用在磁贴翻面和列表逐行出现
+- 网格铺满整个窗口，磁贴之间不留缝（`grid.js`），列表和项目页接着同一张网格往下排，尺寸由 `index.js` 的 `arrange()` 写成 `--wide`、`--cell`、`--left`、`--first`、`--top`。横屏手机的格子太小，这两页另算一套。点空格会有一圈波浪
+- 首次进入时方块亮起那一下会卡 100 毫秒：显卡第一次画渐变要现编译。`base.css` 的 `#loading.is-first::after` 在加载时先画两个像素。圆形渐变是另一种，量到也要约 40 毫秒，所以这页没用
+- `base.css` 的“减弱动态效果”从极短过渡改成没有过渡：以前改完尺寸马上量，量到的是旧值，项目页会排错
+- 测试加了空格波浪、网格对齐、小窗口下项目页从顶部开始；全套通过。主包 gzip 248.9 KB，本页 JS 13.6、CSS 4.3 KB。`review/2026-12-26/f1-<1440|414>-<light|dark>.jpg` 已重拍。Safari 和真机没测
+
 ### 2026-12-26 · Claude · C6.8 iPod 错字、F1 磁贴动效
 - 电脑上“这个网站”的“这”“网”笔画错位：浏览器还缓存着旧的 `pixel.woff2`，里面没有这两个字，改用了系统字体。字体从 `public/fonts/` 移到 `src/fonts/`，打包后文件名带内容哈希，内容一变就会重新下载（授权文件仍在 `public/fonts/`）。**以后加字体也放 `src/fonts/`，CSS 里写相对路径**
-- F1 磁贴改成锤子手机解锁那样入场：一起从下方浮上来，各行各列速度不同，到位时合拢，图标和文字跟着一起来（`upshift.js` 的 `TILES`、`APART`、`FLOAT`）。往回滚照样倒放。图标、配色、材质没有动，用户说不要改
+- F1 磁贴的入场动效做了一版，已由 C6.9 取代。图标、配色、材质没有动，用户说不要改
 - `src/content/ndsl/item.css` 的 `.is-on path` 会影响别的页，已限定在 `.nds-rating` 里
 
 ### 2026-12-26 · Claude · C6.7 F1 页
@@ -125,10 +133,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 封面：`node tools/content/covers.mjs`。游戏从 SteamGridDB 取，密钥由用户写进根目录 `.env.local`（不进 git）；其他三类把图放进 `assets-src/covers/<id>.jpg`。只对着模拟服务器测过，没用真密钥跑过
 - 顺带改 `src/core/picker.js`：手指点下屏边缘时不再被旁边的按键抢走
 - `node tools/test/all.mjs` 全部通过；主包 gzip 246.1 KB（预算 250）。Safari 和真机没测
-
-### 2026-12-26 · Claude · C6.3 iPod 页
-- 菜单：语言、外观、背光、音效、附加功能（打砖块、2048、方块）、关于本站。在机身上只用转盘和按键，推进到底后可以直接点屏幕；两边共用一个状态 `src/devices/ipod-os.js`，页面用 `device.os` 和 `device.watch(fn)`
-- 小游戏在 `src/content/ipod/games/`，打开时才下载；最高分存在 localStorage 的 `pw.best`
-- 站长自己的话填进 `src/content/ipod/text.js` 的 `personal`，填完跑 `node tools/pipeline/pixel-font.mjs` 重新生成字体
-- 手机横屏时 logo 移到左上角，免得盖住屏幕（`base.css`）
-- `node tools/test/all.mjs` 全部通过；主包 gzip 244.6 KB。Safari 和真机没测
