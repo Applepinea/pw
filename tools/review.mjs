@@ -2,7 +2,7 @@
 // Contact sheets of the whole site for review/: every device on a computer and a phone, light and dark.
 // Each sheet has Chinese on top and English below: home, half way in, the screen as large as the window, a good window further, content end.
 // Also prints anything that sticks out sideways, text that is cut off, and console errors.
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { preview } from 'vite';
@@ -44,7 +44,7 @@ async function sheet(name, rows, cell) {
     if (quality > 56) quality -= 6;
     else width = Math.round(width * 0.93);
   } while (jpg.length > LIMIT);
-  await sharp(jpg).toFile(`${out}/${name}.jpg`);
+  await writeFile(`${out}/${name}.jpg`, jpg); // not through sharp, which would compress it again
   console.log(`${name}.jpg  ${(jpg.length / 1024).toFixed(0)} KB`);
 }
 

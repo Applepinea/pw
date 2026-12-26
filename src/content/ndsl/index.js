@@ -107,8 +107,12 @@ export function mount(ctx) {
   });
 
   // The bar moves up into the logo's place while that is away (bar.css), but only once it is held at the top.
-  const stuck = new IntersectionObserver(([entry]) => bar.classList.toggle('is-stuck', entry.intersectionRatio < 1 && entry.boundingClientRect.top < 200), {
-    threshold: 1, rootMargin: `-${Math.ceil(parseFloat(getComputedStyle(bar).top)) + 1}px 0px 0px`,
+  const stuck = new IntersectionObserver((list) => {
+    const { intersectionRatio, boundingClientRect: { top } } = list.at(-1);
+    bar.classList.toggle('is-stuck', intersectionRatio < 1 && top < 200);
+  }, {
+    threshold: [0, 1], // 0: a quick flick can bring it from below the window straight to the top
+    rootMargin: `-${Math.ceil(parseFloat(getComputedStyle(bar).top)) + 1}px 0px 0px`,
   });
   stuck.observe(bar);
 

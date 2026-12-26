@@ -356,6 +356,11 @@ async function run(name, browser, base) {
     await page.waitForTimeout(900);
     check(before === 'false,false,false' && await backed() === 'true,true,true', `ink runs down behind the bar once it is held at the top (${before} / ${await backed()})`);
     await shot('bar-stuck');
+    // Straight there from above, as after a quick flick
+    await scrollP(1);
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('.nds-page').getBoundingClientRect().top + scrollY + 220));
+    await page.waitForTimeout(900);
+    check(await backed() === 'true,true,true', `also after a jump (${await backed()})`);
     await page.evaluate(() => document.querySelector('.nds-page').scrollIntoView({ behavior: 'instant' }));
     await calm();
     await page.evaluate(() => window.__pw.settings.set('lang', 'en'));
