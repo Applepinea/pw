@@ -19,11 +19,14 @@
   sample   true 表示示例，网页上会标“示例”。换成真的清单时，把带 sample 的几项删掉
 
 format 可以写
-  游戏  switch  switch2  3ds  ds  gba  gb  ps1  ps2  ps3  ps4  ps5  psp  vita  xbox  pc（光盘版）
+  任天堂主机  fc（红白机）  nes  sfc（超级任天堂）  snes  n64  gc  wii  wiiu  switch  switch2
+  任天堂掌机  gw（Game & Watch）  gb  gbc  gba  ds  3ds  vb（Virtual Boy）
+        日版盒子和别处长得不一样的，另有  n64-jp  gc-jp  gb-jp  gbc-jp  gba-jp
+  其他游戏  ps1  ps2  ps3  ps4  ps5  psp  vita  xbox  pc（光盘版）
   影视  bluray  uhd（4K）  dvd
   音乐  cd  vinyl（黑胶）  cassette（磁带）
   都行  digital
-  要加新的：在 formats.js 里照样子添一行，尺寸单位是毫米。
+  要加新的：在 formats.js 里照样子添一行，里面的卡带在 media.js，尺寸单位是毫米。
 
 例子
   { "id": "my-game", "title": { "zh": "游戏名", "en": "Game Name" }, "format": "switch", "year": 2020,
@@ -42,7 +45,8 @@ format 可以写
         先看看会找到什么、不下载：加 --dry。某一张不满意要重下：--force <id>
         密钥只留在自己电脑上，不要写进别的文件。
   动漫、电影、音乐，以及想用自己图片的游戏：把图片放到 assets-src/covers/<id>.jpg（png、webp 也行），再运行同一条命令。
-        自己放的图片优先。竖版盒子用竖图（约 2:3），CD、黑胶、GB、GBA、DS、3DS、PS1 用方图。
+        自己放的图片优先。多数盒子用竖图（约 2:3），CD、黑胶、GB、GBC（gbc-jp 除外）、GBA、DS、3DS、VB、PS1 用方图。
+        横着的盒子（fc、snes、n64、gba-jp、gw）用横图最好（约 3:2），脚本自己找的是方图，上下会被裁掉一些。
   处理好的图在 public/covers/，来源和作者记在 covers.json，这两处都由脚本写，要一起提交。
   还没有封面的，网页会按名字画一张。
 -->

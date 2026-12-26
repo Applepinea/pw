@@ -62,6 +62,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.10 | F1 磁贴换成 Windows Phone 色块 | Claude | 完成 | 等用户看 |
 | C6.11 | 哈苏页换成用户的 11 张照片 | Claude | 完成 | 等用户看 |
 | C6.12 | F1 页：两个进行中项目的资料、方块归位即可点、浅色模式淡青色 | Claude | 完成 | 等用户看 |
+| C6.13 | NDSL 页：任天堂各代主机和掌机的盒子 | Claude | 完成 | 等书影音清单 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -83,6 +84,12 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.13 NDSL 页：任天堂各代的盒子
+- 收藏清单的 `format` 多了 fc、nes、sfc、snes、n64、gc、wii、wiiu、gw、gb、gbc、vb，日版盒子不同的另有 n64-jp、gc-jp、gb-jp、gbc-jp、gba-jp（名单和写法见 `library.md`）。GBA 的侧条从紫色改成银灰，和实物一致
+- 尺寸按收藏者量的数据和包装扫描图的比例；Virtual Boy 和 Game & Watch 没查到毫米数，是按图推的。FC、NES 的实物盒子没有平台条，为了好认加了一条
+- 里面的卡带搬到 `src/content/ndsl/media.js`；`over` 是画在标签上面的细节，`turned` 是侧着放的（超任卡带比盒子宽，抽出来再横过来）
+- 测试分成 `--part shelf` 和 `--part boxes` 并行，新增“平台名没被裁掉”。图在 `review/2026-12-26/ndsl-boxes-<open|shelf>-1440-dark.jpg`（游戏名是测试用的）。真机和 Safari 没测
 
 ### 2026-12-26 · Claude · C6.12 F1 页：两个项目、点击、浅色模式
 - GBCam:RE 和 iPod Neo 有了介绍、进度和 PCB 图（`public/projects/`，从截图里抠出，透明底）。`progress` 现在也可以写一句话，`images` 要写宽高（`src/content/f1/projects.md`）
@@ -114,17 +121,3 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 电脑上“这个网站”的“这”“网”笔画错位：浏览器还缓存着旧的 `pixel.woff2`，里面没有这两个字，改用了系统字体。字体从 `public/fonts/` 移到 `src/fonts/`，打包后文件名带内容哈希，内容一变就会重新下载（授权文件仍在 `public/fonts/`）。**以后加字体也放 `src/fonts/`，CSS 里写相对路径**
 - F1 磁贴的入场动效做了一版，已由 C6.9 取代。图标、配色、材质没有动，用户说不要改
 - `src/content/ndsl/item.css` 的 `.is-on path` 会影响别的页，已限定在 `.nds-rating` 里
-
-### 2026-12-26 · Claude · C6.7 F1 页
-- 去掉安卓感：深色磁贴、细体字（Titillium Web，`node tools/pipeline/f1-font.mjs`）、项目列表做成计时塔，项目页由磁贴的面板和名称飞成页头，关闭时原路飞回
-- 仪表到磁贴的过渡重做：换挡灯扫过，挡位数字冲出屏幕，其余格子跟着飞过，磁贴从深处归位。全部只按 h 定位（`src/content/f1/upshift.js`，`holdVh: 130`），所以往回滚就是倒放，停在半路也行
-- 每列项目滚到时逐行进场，往回逐行退场
-- `ctx.hold()` 是新的，给出当前 h（PLAN 5.8）
-
-### 2026-12-26 · Claude · C6.7 NDSL 页
-- 在 P5R 剪报风格里加了斯普拉遁：墨迹、滴墨、网点、荧光黄、胶带（`src/devices/ndsl-ink.js` 生成，颜色仍只在 `COLOR`）
-- 粘成一坨的原因是系统字体没有这么粗的中文，浏览器硬加粗。现在自带粗体字 `src/fonts/cut-*.woff2`。**改了收藏清单或本页文字后要跑 `node tools/pipeline/ndsl-font.mjs`**，没跑的新字会用系统字体
-- 进出、换分类、拿起和放回都有动画，都比以前长；往回滚时菜单先退场，镜头再动（`holdVh: 60`）。换标题时各部件分层动，大画布只重画两次
-- `ctx.place(true)` 是新的（PLAN 5.8）
-- 分类条吸顶时背后有墨垫着（`bar.css`），标题和盒子从后面经过不会和字混在一起；英文手机版的字号改小，不再挤到隔壁
-- `node tools/test/all.mjs` 全部通过；主包 gzip 248.9 KB，离 250 的上限只剩约 1 KB，下次加公共代码前要先省一些。`review/2026-12-26/` 的 16 张总览已重拍，文件名不变。Safari 和真机没测

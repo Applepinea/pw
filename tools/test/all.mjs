@@ -11,7 +11,7 @@ const e2e = ['mobile-real', 'desktop-real'].flatMap((run) => [
   ['e2e', '--only', run, '--part', 'page'],
   ['e2e', '--only', run, '--part', 'home'],
 ]).concat([['e2e', '--only', 'mobile-placeholder'], ['e2e', '--only', 'desktop-placeholder']]);
-const pages = ['ipod', 'ndsl', 'f1', 'hasselblad'].filter((id) => existsSync(`tools/test/${id}.mjs`)).map((id) => [id]);
+const pages = [['ipod'], ['ndsl', '--part', 'shelf'], ['ndsl', '--part', 'boxes'], ['f1'], ['hasselblad']].filter(([id]) => existsSync(`tools/test/${id}.mjs`));
 const queue = [...(which === 'e2e' ? [] : pages), ...(which === 'pages' ? [] : e2e)]; // the longest first
 let failed = 0;
 let n = 0;

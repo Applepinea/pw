@@ -1,5 +1,6 @@
-import { FORMATS, MEDIA } from './formats.js';
+import { FORMATS } from './formats.js';
 import { coverHtml, escape, pick } from './cover.js';
+import { MEDIA } from './media.js';
 
 /**
  * Builds an item as a thing: its case, box or sleeve, and what is inside. Sizes are millimetres times --mm, which
@@ -11,10 +12,11 @@ const inset = (list) => `inset:${list.map((v) => `calc(var(--mm)*${v})`).join(' 
 
 /** The printed front: picture, platform band, shine. */
 function front(item, format, lang) {
-  const { size: [w, h], art, strip, kind } = format;
-  const [side, breadth, bg, color, text] = strip ?? [];
+  const { size: [w, h], art, strip, badge, align, kind } = format;
+  const [side, breadth, bg, color, text, letters] = strip ?? [];
   const room = [...art];
   if (side === 'top') room[0] += breadth;
+  if (side === 'bottom') room[2] += breadth;
   if (side === 'left') room[3] += breadth;
   if (side === 'right') room[1] += breadth;
   const ratio = (w - room[1] - room[3]) / (h - room[0] - room[2]);
@@ -23,9 +25,11 @@ function front(item, format, lang) {
     const across = side === 'left' || side === 'right';
     const place = side === 'tag' ? [art[3], art[0], breadth, breadth]
       : side === 'top' ? [art[3], art[0], w - art[1] - art[3], breadth]
-        : [side === 'left' ? art[3] : w - art[1] - breadth, art[0], breadth, h - art[0] - art[2]];
-    band = `<b class="nds-strip is-${side}" style="${box(place)};background:${bg};color:${color}"><span${across ? ' class="is-tall"' : ''}>${text.replace('NINTENDO SWITCH', side === 'tag' ? 'NINTENDO<br>SWITCH' : 'NINTENDO SWITCH')}</span></b>`;
+        : side === 'bottom' ? [art[3], h - art[2] - breadth, w - art[1] - art[3], breadth]
+          : [side === 'left' ? art[3] : w - art[1] - breadth, art[0], breadth, h - art[0] - art[2]];
+    band = `<b class="nds-strip is-${side}${align ? ` at-${align}` : ''}" style="${box(place)};background:${bg};color:${color}${letters ? `;font-size:calc(var(--mm)*${letters})` : ''}"><span${across ? ' class="is-tall"' : ''}>${text}</span></b>`;
   }
+  if (badge) band += `<b class="nds-badge" style="${box(badge)};background:${badge[4]}">${badge[5]}</b>`;
   return `<div class="nds-art" style="${inset(room)}">${coverHtml(item, { ratio, lang })}</div>${band}${kind === 'case' || kind === 'tape' ? '<i class="nds-shine"></i>' : ''}`;
 }
 
@@ -42,11 +46,10 @@ function media(item, format, lang) {
     return `<div class="nds-media is-disc" style="${size}"><div class="nds-label" style="inset:0;border-radius:50%">${print(1)}</div><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="59" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><path fill="#fff" opacity=".26" d="M60 60L18 14A62 62 0 0 1 36 3ZM60 60L102 106A62 62 0 0 1 84 117Z"/><circle cx="60" cy="60" r="19" fill="#dfe3e7"/><circle cx="60" cy="60" r="12.5" fill="none" stroke="#9aa1a8" stroke-width="1.2"/></svg><i class="nds-hole"></i></div>`;
   }
   const [x, y, lw, lh, r] = m.label;
-  const more = format.media === 'tape'
-    ? '<path fill="#f7f5ef" d="M22 24H42V76H22Z"/><path fill="#2a272d" d="M25 40H39V60H25Z"/><g fill="#fff" stroke="#2a272d" stroke-width="2.4" stroke-dasharray="3 1.6"><circle cx="32" cy="31" r="5"/><circle cx="32" cy="69" r="5"/></g>'
-    : '';
   const grip = m.grip ? `<rect x="${m.grip[0]}" y="${m.grip[1]}" width="${m.grip[2]}" height="${m.grip[3]}" rx="${m.grip[3] / 2}" fill="#000" opacity=".2"/>` : '';
-  return `<div class="nds-media" style="${size}"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill="${m.color}" d="${m.shape}"/>${grip}</svg><div class="nds-label" style="${box([x, y, lw, lh])};border-radius:calc(var(--mm)*${r})">${print(lw / lh)}</div>${more ? `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${more}</svg>` : ''}</div>`;
+  const drawn = (inner) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+  const whole = `${drawn(`<path fill="${m.color}" d="${m.shape}"/>${grip}`)}<div class="nds-label" style="${box([x, y, lw, lh])};border-radius:calc(var(--mm)*${r})">${print(lw / lh)}</div>${m.over ? drawn(m.over) : ''}`;
+  return `<div class="nds-media" style="${size}">${m.turned ? `<div class="nds-turned">${whole}</div>` : whole}</div>`;
 }
 
 /**
@@ -64,7 +67,7 @@ export function objectHtml(item, { lang, whole = false }) {
   if (whole && kind === 'case') {
     const lining = format.manual ? `<div class="nds-manual">${coverHtml(item, { ratio: (w * 0.76) / (h * 0.82), lang })}</div>`
       : `<div class="nds-print">${coverHtml(item, { ratio: w / h, lang, plain: true })}</div><i class="nds-tint" style="opacity:${format.print}"></i>`;
-    parts = face('is-tray', `<i class="nds-well${MEDIA[format.media].round ? ' is-round' : ''}"></i>${media(item, format, lang)}`)
+    parts = face('is-tray', `<i class="nds-well${MEDIA[format.media].round ? ' is-round' : ''}" style="--mw:${MEDIA[format.media].size[0]}"></i>${media(item, format, lang)}`)
       + `<div class="nds-hinge">${back}${face('is-spine-in')}<div class="nds-lid">${cover}${face('is-inner', lining)}</div></div>`;
   } else if (whole && kind !== 'flat') {
     parts = face('is-back') + media(item, format, lang) + (kind === 'box' ? face('is-flap') : '') + parts;
@@ -77,7 +80,7 @@ const rise = ({ kind, media: name }) => ({ box: 1.08, tape: 0.78 }[kind] ?? 0) *
 
 /** Width and height an opened item needs, in millimetres. */
 export function openSize({ format }) {
-  const { size: [w, h, d], kind } = FORMATS[format];
+  const { size: [w, h, d], kind, media: name } = FORMATS[format];
   const up = h + rise(FORMATS[format]);
-  return { case: [2 * w + d, h], box: [w * 1.2, up], tape: [w * 1.5, up], sleeve: [w * 1.56, h], flat: [w * 1.1, h] }[kind];
+  return { case: [2 * w + d, h], box: [Math.max(w * 1.2, (MEDIA[name]?.size[0] ?? 0) * 1.12), up], tape: [w * 1.5, up], sleeve: [w * 1.56, h], flat: [w * 1.1, h] }[kind];
 }

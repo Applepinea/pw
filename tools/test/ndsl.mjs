@@ -1,4 +1,5 @@
-// Usage: node tools/test/ndsl.mjs [--only desktop,mobile,covers] [--shots <dir>]
+// Usage: node tools/test/ndsl.mjs [--only desktop,mobile,covers] [--part shelf | boxes] [--shots <dir>]
+// boxes: opens every format. shelf: everything else. Without --part both, one after the other.
 // The DS Lite's library: categories in step on the device, the stage and the page; every format opened; the empty shelf;
 // both languages; and tools/content/covers.mjs against a mock server (never the real SteamGridDB).
 // The page gets a list of its own with one item of every format, so the owner's list does not matter here.
@@ -16,6 +17,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const shots = opt('shots', '.tmp/shots-ndsl');
 mkdirSync(shots, { recursive: true });
+const part = opt('part');
 const wanted = (n) => !opt('only') || opt('only').split(',').includes(n);
 
 const MUSIC = ['cd', 'vinyl', 'cassette'];
@@ -32,7 +34,7 @@ const COVERS = { 't-ps5': { v: 'abc', source: 'https://www.steamgriddb.com/grid/
 async function browserRuns(names) {
   const picture = await sharp({ create: { width: 560, height: 840, channels: 3, background: '#7a4' } }).webp().toBuffer();
   const server = await createServer({
-    server: { port: 5312, strictPort: true, hmr: false, watch: null },
+    server: { port: part === 'boxes' ? 5322 : 5312, strictPort: true, hmr: false, watch: null },
     logLevel: 'error',
     plugins: [{
       name: 'pw-test-hooks',
@@ -115,11 +117,53 @@ async function run(name, browser, base) {
   }, [col, row]);
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
 
-  try {
+  /** Every format, opened. */
+  const everyBox = async () => {
+    const cells = [];
+    for (const [category, formats] of [[2, GAMES], [1, FILMS], [3, MUSIC]]) {
+      await page.evaluate((c) => window.__pw.app.getCurrent().instance.library.select(c), category);
+      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, formats.length);
+      await calm();
+      for (const format of formats) {
+        const button = page.locator(`[data-id="t-${format}"]`);
+        await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.waitForFunction((id) => document.querySelector(`[data-id="${id}"] .nds-face`), `t-${format}`);
+        await tap(button);
+        await page.waitForSelector('.nds-item.is-open');
+        await page.waitForTimeout(620);
+        const seen = await page.evaluate(() => {
+          const q = (s) => document.querySelector(`.nds-item ${s}`)?.getBoundingClientRect();
+          const [front, media, hand] = [q('.is-front'), q('.nds-media'), q('.nds-hand')];
+          const shown = media && document.elementsFromPoint(media.left + media.width / 2, media.top + media.height * 0.3).some((e) => e.closest('.nds-hand'));
+          const parts = [front, media].filter(Boolean);
+          return { inside: parts.every((r) => r.left > -2 && r.right < innerWidth + 2 && r.top > -2 && r.bottom < innerHeight), size: Math.max(...parts.map((r) => r.height)), shown: media ? shown : true, media: Boolean(media), h: hand.height };
+        });
+        // The platform's name fits its band. offsetWidth and the like leave out how the box is turned.
+        seen.cut = await page.evaluate(() => [...document.querySelectorAll('.nds-item .is-front :is(.nds-strip, .nds-badge) > *')].some((e) => {
+          const [long, thick] = e.classList.contains('is-tall') ? ['clientHeight', 'clientWidth'] : ['clientWidth', 'clientHeight'];
+          return e.offsetWidth > e.parentElement[long] || e.offsetHeight > e.parentElement[thick];
+        }));
+        const good = seen.inside && seen.size > 120 && seen.shown && !seen.cut && seen.media === Boolean(FORMATS[format].media);
+        if (!good) check(false, `${format} opens properly (${JSON.stringify(seen)})`);
+        else out.push(`ok    ${format} opens`);
+        cells.push(await sharp(await page.screenshot({ scale: 'css' })).resize({ width: mobile ? 207 : 480 }).toBuffer({ resolveWithObject: true }));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('.nds-item', { state: 'detached' });
+      }
+    }
+    const [cw, ch] = [cells[0].info.width, cells[0].info.height];
+    const cols = mobile ? 8 : 5;
+    await sharp({ create: { width: cols * cw, height: Math.ceil(cells.length / cols) * ch, channels: 3, background: '#222' } })
+      .composite(cells.map((c, i) => ({ input: c.data, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 82 }).toFile(`${shots}/${name}-formats.jpg`);
+    check(await page.evaluate(() => document.querySelector('[data-id="t-cd"] b').textContent) === '<b>"&quot;', 'titles are shown as written, not as HTML');
+  };
+
+  const walk = async () => {
     await page.goto(`${base}?real${mobile ? '&pan=1' : ''}`);
     await page.waitForFunction(() => window.__pw?.app.getCurrentId() === 'ipod' && document.getElementById('loading').hidden, null, { timeout: 20000 });
     await page.evaluate(() => window.__pw.app.switchTo('ndsl'));
     await page.waitForFunction(() => window.__pw.app.getCurrentId() === 'ndsl' && !window.__pw.carousel.active && document.querySelector('.nds-shelf'), null, { timeout: 20000 });
+    if (part === 'boxes') { await everyBox(); return; }
 
     // On the device: tapping a category on the lower screen
     await scrollP(0.5);
@@ -292,39 +336,7 @@ async function run(name, browser, base) {
     await page.waitForSelector('.nds-item', { state: 'detached' });
     check(await page.evaluate(() => [...document.querySelectorAll('.nds-obj')].every((o) => o.style.visibility === '')), 'nothing is missing on the shelf after a hasty Escape');
 
-    // Every format, opened
-    const cells = [];
-    for (const [category, formats] of [[2, GAMES], [1, FILMS], [3, MUSIC]]) {
-      await page.evaluate((c) => window.__pw.app.getCurrent().instance.library.select(c), category);
-      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, formats.length);
-      await calm();
-      for (const format of formats) {
-        const button = page.locator(`[data-id="t-${format}"]`);
-        await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-        await page.waitForFunction((id) => document.querySelector(`[data-id="${id}"] .nds-face`), `t-${format}`);
-        await tap(button);
-        await page.waitForSelector('.nds-item.is-open');
-        await page.waitForTimeout(620);
-        const seen = await page.evaluate(() => {
-          const q = (s) => document.querySelector(`.nds-item ${s}`)?.getBoundingClientRect();
-          const [front, media, hand] = [q('.is-front'), q('.nds-media'), q('.nds-hand')];
-          const shown = media && document.elementsFromPoint(media.left + media.width / 2, media.top + media.height * 0.3).some((e) => e.closest('.nds-hand'));
-          const parts = [front, media].filter(Boolean);
-          return { inside: parts.every((r) => r.left > -2 && r.right < innerWidth + 2 && r.top > -2 && r.bottom < innerHeight), size: Math.max(...parts.map((r) => r.height)), shown: media ? shown : true, media: Boolean(media), h: hand.height };
-        });
-        const good = seen.inside && seen.size > 120 && seen.shown && seen.media === Boolean(FORMATS[format].media);
-        if (!good) check(false, `${format} opens properly (${JSON.stringify(seen)})`);
-        else out.push(`ok    ${format} opens`);
-        cells.push(await sharp(await page.screenshot({ scale: 'css' })).resize({ width: mobile ? 207 : 480 }).toBuffer({ resolveWithObject: true }));
-        await page.keyboard.press('Escape');
-        await page.waitForSelector('.nds-item', { state: 'detached' });
-      }
-    }
-    const [cw, ch] = [cells[0].info.width, cells[0].info.height];
-    const cols = mobile ? 8 : 5;
-    await sharp({ create: { width: cols * cw, height: Math.ceil(cells.length / cols) * ch, channels: 3, background: '#222' } })
-      .composite(cells.map((c, i) => ({ input: c.data, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 82 }).toFile(`${shots}/${name}-formats.jpg`);
-    check(await page.evaluate(() => document.querySelector('[data-id="t-cd"] b').textContent) === '<b>"&quot;', 'titles are shown as written, not as HTML');
+    if (part !== 'shelf') await everyBox();
 
     // An empty category, and quick changes of mind
     for (const i of [0, 1, 2, 3, 0]) { await page.locator('.nds-bar .nds-choice').nth(i).click({ force: true }); await page.waitForTimeout(40); }
@@ -393,6 +405,9 @@ async function run(name, browser, base) {
     await page.evaluate(() => { window.__pw.scroll.reset(); return window.__pw.app.switchTo('ipod'); });
     await page.waitForFunction(() => !document.querySelector('.nds, .nds-item'));
     check(true, 'the page cleans up after itself');
+  };
+  try {
+    await walk();
   } catch (e) {
     check(false, `run aborted: ${e.message.split('\n').slice(0, 3).join(' ')}`);
     await shot('aborted').catch(() => {});
@@ -496,6 +511,6 @@ async function coversRun() {
 }
 
 const names = ['desktop', 'mobile'].filter(wanted);
-const results = (await Promise.all([names.length ? browserRuns(names) : [], wanted('covers') ? coversRun().then((r) => [r]) : []])).flat();
+const results = (await Promise.all([names.length ? browserRuns(names) : [], wanted('covers') && part !== 'boxes' ? coversRun().then((r) => [r]) : []])).flat();
 for (const r of results) console.log(`\n== ${r.name}: ${r.failed ? `${r.failed} FAILED` : 'passed'}\n${r.out.join('\n')}`);
 process.exit(results.some((r) => r.failed) ? 1 : 0);

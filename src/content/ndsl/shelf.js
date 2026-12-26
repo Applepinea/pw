@@ -9,7 +9,7 @@ const COLUMNS = [[1180, 5], [900, 4], [620, 3], [0, 2]]; // from this width on, 
 const FIRST = 2; // rows that are built right away and stay, so nothing is built during the camera move
 
 const known = (item) => item.id && FORMATS[item.format];
-export const nameOf = (item, lang) => FORMATS[item.format].short ?? pick(FORMATS[item.format].name, lang);
+export const nameOf = (item, lang) => pick(FORMATS[item.format].short ?? FORMATS[item.format].name, lang);
 
 /**
  * The shelf of one category: rows of objects standing on planks. Only rows near the window hold real objects.
