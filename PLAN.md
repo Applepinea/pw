@@ -86,7 +86,7 @@
    │  ├─ nav.js  loading.js  credits.js  theme.js
    │  └─ screenlayer.js                 屏幕占满窗口后接成页面
    ├─ content/ipod.js ndsl.js f1.js hasselblad.js
-   ├─ audio/click.js
+   ├─ audio/click.js clip.js      （clip.js：播放 `public/audio/` 里的短录音）
    ├─ i18n/index.js  zh.js  en.js
    └─ styles/base.css  content.css（各设备内容页的配色和字体）
 ```

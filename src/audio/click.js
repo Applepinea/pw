@@ -1,3 +1,5 @@
+import { createClips } from './clip.js';
+
 /**
  * Synthesized iPod click-wheel sound using WebAudio (zero audio files).
  * Unlocks AudioContext on the first user gesture for iOS Safari compatibility.
@@ -98,12 +100,15 @@ export function createClickAudio({ bus, initialMuted } = {}) {
     if (typeof detail?.muted === 'boolean') muted = detail.muted;
   }) || (() => {});
 
+  const clips = bus ? createClips({ bus, getContext: ensureContext, isMuted: () => muted }) : null;
+
   function dispose() {
     if (disposed) return;
     disposed = true;
     offStep();
     offControl();
     offSound();
+    clips?.dispose();
     GESTURES.forEach((t) => window.removeEventListener(t, onGesture, { capture: true }));
     if (audioCtx) {
       audioCtx.close().catch(() => {});

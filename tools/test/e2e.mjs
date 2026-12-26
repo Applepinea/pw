@@ -420,6 +420,35 @@ async function run(name) {
             }
             result.push([`${name} stops at 14 and at 1 (${ends.map((a) => a.toFixed(1))})`, near(ends[0], 112.5) && near(ends[1], 180)]);
           }
+          // All nine at 4: the team radio message, heard once and gone again. From 1 (switches) and 2 (wheels).
+          await page.evaluate(() => {
+            window.__clips = [];
+            const start = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 1) window.__clips.push(this.buffer.duration); return start.apply(this, a); };
+          });
+          const colorAt = (x, y) => page.evaluate(([px, py]) => {
+            const c = window.__pw.app.getRoot().getObjectByName('screen').material.map.image;
+            const g = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+            g.drawImage(c, -px * 3, -py * 3);
+            return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join();
+          }, [x, y]);
+          let early = 0;
+          for (const [name, clicks] of [['knob_1', 3], ['knob_2', 3], ['knob_3', 3], ['roller_l1', 2], ['roller_l3', 2], ['roller_r1', 2], ['roller_r2', 2], ['roller_r3', 2], ['roller_l2', (11 - Math.round(rolled / 40)) % 9]]) {
+            for (let i = 0; i < clicks; i += 1) {
+              if (await colorAt(28, 30) === '239,26,45') early += 1;
+              const [at] = await middle(name);
+              await point('down', ...at);
+              await page.waitForTimeout(30);
+              await point('up', ...at);
+              await page.waitForTimeout(140);
+            }
+          }
+          await page.waitForTimeout(900);
+          const shown = await colorAt(28, 30) === '239,26,45';
+          await page.waitForTimeout(4300);
+          const heard = await page.evaluate(() => window.__clips);
+          result.push([`all at 4 plays the team radio once (early ${early}, shown ${shown}, heard ${heard.map((d) => d.toFixed(2))})`,
+            !early && shown && heard.length === 1 && heard[0] > 3 && await colorAt(28, 30) !== '239,26,45']);
           // Every control answers on the display, and the display is still again afterwards.
           const picture = () => page.evaluate(() => {
             const c = window.__pw.app.getRoot().getObjectByName('screen').material.map.image;

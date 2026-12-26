@@ -9,7 +9,7 @@ export const PAGES = ['RACE', 'QUALI', 'SETUP'];
 const FONT = '"Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif';
 const WHITE = '#e9ecee';
 const GREEN = '#6fbf5a';
-const GAPS = [['VER', '7.52'], ['RUS', '4.31'], ['LEC', '2.77'], ['ANT', '3.68'], ['PIA', '8.24']];
+const GAPS = [['VER', '7.52'], ['HAM', '4.31'], ['LEC', '2.77'], ['ANT', '3.68'], ['PIA', '8.24']];
 
 /** Lamp-like status boxes, in the order they stack up. */
 const TAGS = [['drs', 'DRS', '#3ecf5e'], ['overtake', 'OT', '#f5d94e'], ['limiter', 'PIT', '#f2f2f2'], ['acs', 'ACS', '#9fd3ea']];
@@ -144,10 +144,35 @@ function popup(g, wide, { title, value, note, color = WHITE, bar }) {
   }
 }
 
+/** How loud the recording is over its length, 0 to 9. */
+const VOICE = [...'0288797275887456311122111111222232222211116866735476424321111100'].map((d) => d / 9);
+export const RADIO_RED = '#ef1a2d';
+
+/** Share of the loudest moment at time t (0 to 1) of the recording */
+export const voiceAt = (t) => VOICE[Math.min(VOICE.length - 1, Math.floor(t * VOICE.length))];
+
+/** The easter egg: a team radio message, as on television. */
+function radioPage(g, t) {
+  g.fillStyle = RADIO_RED;
+  g.fillRect(24, 26, 74, 74);
+  text(g, '16', 61, 66, 54, { color: '#0c0f14', align: 'center', weight: 700 });
+  text(g, 'CHARLES LECLERC', 112, 47, 25, { weight: 700 });
+  text(g, 'FERRARI', 113, 83, 20, { color: '#ffe100', weight: 700 });
+  g.fillStyle = '#5b6066';
+  g.fillRect(24, 114, 336, 1);
+  const step = 336 / VOICE.length;
+  VOICE.forEach((v, i) => {
+    const h = 3 + v * 66;
+    g.fillStyle = i / VOICE.length < t ? RADIO_RED : '#4a5057';
+    g.fillRect(24 + i * step, 166 - h / 2, step - 1.6, h);
+  });
+}
+
 export function drawDash(g, s) {
   g.textBaseline = 'middle';
   g.globalAlpha = s.light;
-  [racePage, qualiPage, setupPage][s.page](g, s);
-  if (s.popup) popup(g, s.page === 2, s.popup);
+  if (s.radio !== null) radioPage(g, s.radio);
+  else [racePage, qualiPage, setupPage][s.page](g, s);
+  if (s.popup && s.radio === null) popup(g, s.page === 2, s.popup);
   g.globalAlpha = 1;
 }

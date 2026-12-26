@@ -1,6 +1,6 @@
 import { createDeviceScreen } from './screen.js';
 import { createMotion } from './motion.js';
-import { DASH_H, DASH_W, PAGES, drawDash } from './f1-dash.js';
+import { DASH_H, DASH_W, PAGES, RADIO_RED, drawDash, voiceAt } from './f1-dash.js';
 import { createLamps } from './f1-lamps.js';
 
 /**
@@ -16,6 +16,11 @@ const LET_GO_MS = 500;
 const CHARGE_MS = 320; // one cell of the battery
 const BRAKE = 56; // % at the front, before the offset of the blue wheel
 const CELLS = 15;
+/** Every rotary switch and thumbwheel at this number brings up a team radio message. */
+const SECRET = 4;
+const CLIP = 'team-radio';
+const CLIP_MS = 3250;
+const RADIO_FRAME_MS = 60;
 
 const DIAL_STEP = Math.PI / 8; // the printed scale, 1 to 14; it ends there, the rest of the circle holds the label
 const ROLLER_STEP = (Math.PI * 2) / 9; // numbered 1 to 9
@@ -71,7 +76,7 @@ export default {
     const state = {
       page: 0, gear: 4, rpm: 0.72, charge: 8, motor: 0.5,
       drs: false, overtake: false, limiter: false, acs: false,
-      launch: 3, deltaRef: 0, marks: 0, blink: false, popup: null,
+      launch: 3, deltaRef: 0, marks: 0, blink: false, popup: null, radio: null, // radio: 0 to 1 while it is heard
       menu: MENU.map(() => 6),
       dials: Object.fromEntries(Object.entries(DIALS).map(([name, d]) => [name, d[2]])),
     };
@@ -116,6 +121,10 @@ export default {
         return i < 5 ? '#2fe05a' : i < 10 ? '#ff3b3b' : '#4d7dff';
       });
       const side = (color) => [color, color, color];
+      if (state.radio !== null) { // a level meter in Ferrari red, from the middle outwards
+        const level = voiceAt(state.radio);
+        return [...top.map((_, i) => (Math.abs(i - 7) < level * 8 ? RADIO_RED : null)), ...side(level > 0.4 ? RADIO_RED : null), ...side(level > 0.4 ? RADIO_RED : null)];
+      }
       if (state.limiter) return [...top, ...side(state.blink ? '#ffffff' : null), ...side(state.blink ? null : '#ffffff')];
       return [...top, ...side(state.drs ? '#2fe05a' : null), ...side(state.overtake ? '#ffc62e' : null)];
     }
@@ -248,9 +257,31 @@ export default {
       redraw();
     });
 
+    function playRadio() {
+      const from = performance.now();
+      bus.emit('clip:play', { name: CLIP });
+      const frame = () => {
+        const t = (performance.now() - from) / CLIP_MS;
+        state.radio = t < 1.3 ? Math.min(1, t) : null; // stays a moment longer
+        redraw();
+        if (state.radio !== null) after('radio', t < 1 ? RADIO_FRAME_MS : CLIP_MS * 0.3, frame);
+      };
+      frame();
+    }
+
+    /** Waits a moment: a switch may only be passing the number. */
+    function lookForSecret() {
+      const hits = Object.values(state.dials).filter((n) => n === SECRET).length;
+      const all = Object.keys(DIALS).length;
+      window.clearTimeout(timers.secret);
+      if (hits > all / 2) bus.emit('clip:load', { name: CLIP });
+      if (hits === all && state.radio === null) after('secret', 450, playRadio);
+    }
+
     function turned(name, n) {
       const [title, color] = DIALS[name];
       state.dials[name] = n;
+      lookForSecret();
       if (name === 'knob_1') sayMenu();
       else if (name === 'roller_r1') say(title, (BRAKE + n * 0.5).toFixed(1), { color, note: `OFFSET +${(n * 0.5).toFixed(1)}` });
       else say(title, n, { color });
@@ -308,6 +339,7 @@ export default {
         offBtn();
         offUp();
         Object.values(timers).forEach((t) => window.clearTimeout(t));
+        if (state.radio !== null) bus.emit('clip:stop');
         motion.dispose();
         lamps.dispose();
         screen.dispose();
