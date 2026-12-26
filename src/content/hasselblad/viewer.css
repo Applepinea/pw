@@ -1,0 +1,140 @@
+/* One photo, as large as the window (viewer.js) */
+.hb-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  outline: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.hb-viewer::backdrop {
+  background: none;
+}
+
+.hb-paper,
+.hb-slides,
+.hb-strip,
+.hb-slide {
+  position: absolute;
+  inset: 0;
+}
+
+.hb-paper {
+  background: var(--paper);
+}
+
+.hb-slides {
+  touch-action: none;
+}
+
+.hb-pic {
+  position: absolute;
+  overflow: hidden;
+  background-size: 100% 100%;
+  transform-origin: 0 0;
+}
+
+.hb-pic img {
+  opacity: 0;
+}
+
+.hb-pic.is-loaded img {
+  opacity: 1;
+}
+
+.hb-viewer .hb-side {
+  position: absolute;
+  top: 0;
+  bottom: 84px;
+  width: 20%;
+}
+
+.hb-side.is-prev { left: 0; }
+.hb-side.is-next { right: 0; }
+.has-cursor .hb-viewer .hb-side,
+.has-cursor .hb-slides { cursor: none; }
+.hb-viewer .hb-side:disabled { pointer-events: none; }
+.hb-viewer .hb-side:focus-visible { outline-offset: -8px; }
+
+.hb-viewer .hb-close {
+  display: grid;
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  right: calc(10px + var(--safe-right));
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  place-items: center;
+}
+
+.hb-close svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.hb-info {
+  display: flex;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  align-items: end;
+  justify-content: space-between;
+  padding: 0 var(--side) calc(18px + var(--safe-bottom));
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.hb-info p {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9em;
+  margin: 0;
+}
+
+.hb-info > span {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hb-info,
+.hb-close {
+  opacity: 0;
+  transition: opacity 0.3s, translate 0.4s var(--out);
+}
+
+.is-open > .hb-info,
+.is-open > .hb-close {
+  opacity: 1;
+  transition: opacity 0.5s 0.35s, translate 0.4s var(--out);
+}
+
+.hb-viewer.is-large > .hb-info {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.is-large > .hb-side {
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .hb-viewer .hb-side { pointer-events: none; } /* fingers swipe instead */
+}

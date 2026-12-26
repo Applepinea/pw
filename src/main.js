@@ -278,6 +278,7 @@ createLogo({
   i18n,
   onClick: () => glide.home(enterDistance()),
   getScreenColor: () => app.getCurrent()?.instance?.screen?.bg,
+  page: contentEl,
   getPageTop: enterDistance,
 });
 createGuide({

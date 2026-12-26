@@ -180,17 +180,17 @@ button:focus-visible {
   transform: translate(-50%, -140%);
 }
 
-#logo::before {
-  content: "";
-  position: absolute;
-  inset: -14px -26px;
-  background: radial-gradient(closest-side, var(--behind, transparent) 55%, transparent);
-}
-
 .logo-art {
-  position: relative;
   display: block;
   width: 100%;
+  overflow: visible;
+}
+
+.logo-halo {
+  fill: var(--behind, transparent);
+  stroke: var(--behind, transparent);
+  stroke-width: 9;
+  stroke-linejoin: round;
 }
 
 @media (hover: hover) {
@@ -226,6 +226,14 @@ button:focus-visible {
 
 #nav.is-away button {
   pointer-events: none;
+}
+
+#nav.is-away * {
+  animation-play-state: paused;
+}
+
+#nav.is-away .guide-down i::after {
+  animation-play-state: paused;
 }
 
 .guide-dots {

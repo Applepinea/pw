@@ -1,5 +1,6 @@
 import { BLEED, createDeviceScreen, MONO } from './screen.js';
 import { createHood } from './hasselblad-hood.js';
+import { drawGlassPhoto, edgeText, FRAME_INSET, inkOf } from './hasselblad-glass.js';
 import { createMotion } from './motion.js';
 
 /**
@@ -45,15 +46,17 @@ function drawGroundGlass(ctx2d, state) {
   const font = MONO;
 
   if (state.blink) return;
+  if (state.photo) drawGlassPhoto(ctx2d, state, s);
+  const ink = inkOf(state);
 
   // Outer framing inset
-  const inset = 22;
-  ctx2d.strokeStyle = 'rgba(28, 28, 26, 0.55)';
+  const inset = FRAME_INSET;
+  ctx2d.strokeStyle = ink('28, 28, 26', 0.55);
   ctx2d.lineWidth = 1.5;
   ctx2d.strokeRect(inset, inset, s - inset * 2, s - inset * 2);
 
   // Classic Hasselblad 3x3 crosshairs (thin engraved lines)
-  ctx2d.strokeStyle = 'rgba(28, 28, 26, 0.42)';
+  ctx2d.strokeStyle = ink('28, 28, 26', 0.42);
   ctx2d.lineWidth = 1.25;
   const third1 = s / 3;
   const third2 = (s * 2) / 3;
@@ -69,7 +72,7 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.stroke();
 
   // Center split-image & microprism focusing circle
-  ctx2d.strokeStyle = 'rgba(24, 24, 22, 0.75)';
+  ctx2d.strokeStyle = ink('24, 24, 22', 0.75);
   ctx2d.lineWidth = 2;
   ctx2d.beginPath();
   ctx2d.arc(s / 2, s / 2, 42, 0, Math.PI * 2);
@@ -84,23 +87,29 @@ function drawGroundGlass(ctx2d, state) {
   ctx2d.stroke();
 
   // Top & bottom subtle engraved readout
-  ctx2d.fillStyle = 'rgba(24, 24, 22, 0.78)';
+  ctx2d.fillStyle = ink('24, 24, 22', 0.78, 0);
+  edgeText(ctx2d, state, 0);
   ctx2d.font = `600 13px ${font}`;
   ctx2d.textBaseline = 'middle';
   ctx2d.textAlign = 'left';
   ctx2d.fillText('6×6  80mm', inset + 10, inset + 16);
-  ctx2d.fillText(`${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
   ctx2d.textAlign = 'right';
   ctx2d.fillText(state.distance, s - inset - 10, inset + 16);
+  ctx2d.fillStyle = ink('24, 24, 22', 0.78, 2);
+  edgeText(ctx2d, state, 2);
+  ctx2d.textAlign = 'left';
+  ctx2d.fillText(`${state.frame}/${FRAMES}`, inset + 10, s - inset - 16);
 
   ctx2d.textAlign = 'center';
   ctx2d.font = `600 14px ${font}`;
   ctx2d.fillText(`${SPEEDS[state.speed][0]}  f/${APERTURES[state.aperture][0]}`, s / 2, s - inset - 16);
+  edgeText(ctx2d, state, -1);
 }
 
 /** Vignette towards the corners; it fades out as the screen turns into the page, which has a plain background. */
 function drawGlassBg(ctx2d, state, open) {
   const s = SCREEN_SIZE;
+  state.open = open;
   if (open >= 1 && !state.blink) return;
   if (state.blink) {
     ctx2d.fillStyle = '#181816';
@@ -135,6 +144,10 @@ export default {
       timeLock: false, // T: the release stays in once pressed
       held: false, // release pressed
       frame: 1,
+      shots: 0, // frames wound on so far, over all films
+      photo: null, // a square canvas, put here by the page (content/hasselblad/)
+      light: [], // whether the photo needs light lines: at the top, all in all, at the bottom
+      open: 0,
       blink: false,
       lang: detectDocLang(),
     };
@@ -198,6 +211,7 @@ export default {
             state.wound = true;
             state.windBase += TURN;
             state.frame = (state.frame % FRAMES) + 1;
+            state.shots += 1;
             bus.emit('control:step', { device: 'hasselblad', name: 'crank', dir: 1 });
             redraw();
           },
@@ -279,6 +293,16 @@ export default {
     return {
       screen,
       motion,
+      get shots() { return state.shots; },
+      /** What is seen on the ground glass; null = the empty glass. `light`: see state. */
+      setPhoto(photo, light) {
+        if (photo === state.photo) return;
+        state.photo = photo;
+        state.light = photo ? light : [];
+        redraw();
+      },
+      /** The engraved lines and figures alone, as they are over a photo. */
+      engrave: (g, light) => drawGroundGlass(g, { ...state, photo: null, blink: false, light }),
       /** Buttons that stay in after the finger has gone. */
       latched: (name) => (name === 'btn_link' && state.linked) || (name === 'btn_shutter' && state.timeLock),
       setEnter(p) {

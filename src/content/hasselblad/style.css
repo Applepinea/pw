@@ -1,0 +1,460 @@
+/* The Hasselblad's page. Movement is left to transform and opacity: phones carry those out by themselves. */
+
+#content[data-device="hasselblad"] {
+  --face: "Helvetica Neue", "Neue Haas Grotesk Display Pro", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --paper: #efeee9;
+  --ink: #1a1a18;
+  --soft: #6e6d67;
+  --side: max(16px, 4vw);
+  --slow: cubic-bezier(0.7, 0, 0.12, 1);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --lvh: 1vh;
+  color: var(--ink);
+  font-family: var(--face);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+@supports (height: 1lvh) {
+  #content[data-device="hasselblad"] { --lvh: 1lvh; }
+}
+
+/* From the ground glass to paper, too slowly to be noticed */
+.hb {
+  position: relative;
+  overflow-x: clip;
+  background: linear-gradient(var(--bg) calc(var(--lvh) * 60), color-mix(in srgb, var(--bg) 78%, var(--paper)) calc(var(--lvh) * 85),
+    color-mix(in srgb, var(--bg) 26%, var(--paper)) calc(var(--lvh) * 125), var(--paper) calc(var(--lvh) * 160));
+}
+
+.hb button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hb button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 5px;
+}
+
+.hb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The first photo (lead.js). The track begins 140 above the page and ends 70 into it; so long its sheet stands still. */
+.hb-opening {
+  height: calc(var(--lvh) * 70);
+}
+
+.hb-track {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--lvh) * -140);
+  left: 0;
+  width: 100%;
+  height: calc(var(--lvh) * 210);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hb-lead {
+  position: sticky;
+  top: 0;
+  display: grid;
+  height: calc(var(--lvh) * 100);
+  place-items: center;
+  perspective: 2200px;
+}
+
+.hb-lead figure {
+  position: relative;
+  margin: 0;
+}
+
+.hb-lead .hb-shot {
+  display: block;
+  width: var(--w);
+  height: var(--h);
+}
+
+.is-away .hb-shot {
+  pointer-events: auto;
+}
+
+.hb-turn,
+.hb-cut {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 1.15s var(--slow);
+}
+
+/* On the glass: seen from behind, which is mirrored, and cut square by two boxes that overlap */
+.hb-turn { transform: rotateY(180deg) scale(var(--glass)); }
+.hb-cut { overflow: hidden; transform: translate(var(--x), var(--y)); }
+.hb-cut > .hb-cut { transform: translate(calc(var(--x) * -2), calc(var(--y) * -2)); }
+.hb-cut > .hb-cut > .hb-cut { transform: translate(var(--x), var(--y)); }
+
+.is-away .hb-turn { transform: rotateY(0deg) scale(1); }
+.is-away .hb-cut,
+.is-away .hb-cut > .hb-cut,
+.is-away .hb-cut > .hb-cut > .hb-cut { transform: translate(0, 0); }
+
+.hb-lead figcaption {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.is-away .hb-lead figcaption {
+  opacity: 1;
+  transition: opacity 0.7s 0.75s;
+}
+
+.hb-lines {
+  position: absolute;
+  margin-top: calc(var(--lvh) * 40);
+  transition: opacity 0.25s;
+}
+
+.is-away .hb-lines {
+  opacity: 0;
+}
+
+/* Under each photo: a large number, and what there is to say */
+.hb figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9em;
+  padding-top: 12px;
+}
+
+.hb figcaption b,
+.hb-info b {
+  font-size: clamp(28px, 2.9vw, 46px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.hb figcaption span span,
+.hb-info p span span {
+  display: block;
+}
+
+.hb figcaption span span + span,
+.hb-info p span span + span {
+  color: var(--soft);
+}
+
+/* Large type, rising from behind an edge */
+.hb-type {
+  margin: 0;
+  font-size: var(--size);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.hb-type > span {
+  display: block;
+  margin: -0.12em -0.08em;
+  padding: 0.12em 0.08em;
+  overflow: hidden;
+}
+
+.hb-type > span > span {
+  display: block;
+  transform: translateY(116%);
+  transition: transform 1.2s var(--out);
+}
+
+.hb-type.is-in > span > span {
+  transform: none;
+}
+
+.hb-type sup {
+  position: relative;
+  top: calc(var(--size) * 0.13 - 0.13em); /* level with the capitals */
+  margin-left: 0.42em;
+  font-size: max(var(--size) * 0.2, 14px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  vertical-align: top;
+}
+
+.hb-type:lang(zh) sup {
+  top: calc(var(--size) * 0.04 - 0.13em);
+}
+
+.hb-head {
+  padding: calc(var(--lvh) * 16) var(--side) 0;
+}
+
+.hb h1 {
+  --size: min(27vw, 42vh);
+  margin-left: -0.05em;
+}
+
+.hb h1:lang(zh) {
+  --size: min(40vw, 42vh);
+}
+
+.hb h2 {
+  --size: clamp(46px, 9vw, 150px);
+}
+
+.hb-head ul {
+  margin: clamp(48px, 7vw, 110px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hb-head li button {
+  padding: 0.18em 0;
+  font-size: clamp(20px, 1.9vw, 30px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.hb-head li i {
+  margin-left: 0.3em;
+  color: var(--soft);
+  font-style: normal;
+}
+
+/* The photos (list.js) */
+.hb-photos {
+  padding: 0 var(--side);
+}
+
+.hb-photos section {
+  padding-top: clamp(96px, 13vw, 210px);
+}
+
+.hb-row {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: start;
+  column-gap: 2vw;
+  margin-top: clamp(84px, 13vw, 210px);
+}
+
+.hb-photos section > .hb-row:first-child {
+  margin-top: 0;
+}
+
+.hb-item {
+  grid-column: 1 / -1;
+  margin: 0;
+  view-timeline: --hb-item block;
+}
+
+.hb-item .hb-shot {
+  display: block;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: var(--ratio);
+}
+
+.is-out > * {
+  visibility: hidden;
+}
+
+.hb-mask,
+.hb-drift {
+  position: absolute;
+  inset: 0;
+}
+
+.hb-mask {
+  overflow: hidden;
+  transform: translateY(101%);
+  transition: transform 1.25s var(--slow);
+}
+
+.hb-mask > .hb-mask { transform: translateY(-101%); }
+.is-in .hb-mask, .is-in .hb-mask > .hb-mask { transform: none; }
+.is-set .hb-mask, .is-set .hb-drift img { transition: none; }
+
+.hb-drift {
+  transform: scale(1.1);
+}
+
+.hb-drift img {
+  opacity: 0;
+  transform: scale(1.14);
+  transition: transform 1.9s var(--out), opacity 0.4s;
+}
+
+.hb-drift img.is-loaded { opacity: 1; }
+.is-in .hb-drift img { transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .hb-drift {
+      animation: hb-drift linear both;
+      animation-timeline: --hb-item;
+    }
+  }
+}
+
+@keyframes hb-drift {
+  from { transform: translateY(-4.5%) scale(1.1); }
+  to { transform: translateY(4.5%) scale(1.1); }
+}
+
+.hb-item figcaption {
+  opacity: 0;
+  transition: opacity 0.8s 0.55s;
+}
+
+.hb-item.is-in figcaption {
+  opacity: 1;
+}
+
+/* Which photo of how many. On paper it is only type, over a photo a small label. */
+.hb-count {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(18px + var(--safe-bottom));
+  width: max-content;
+  margin: 48px auto 0;
+  padding: 0.45em 0.9em;
+  border-radius: 2em;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.hb-count span {
+  display: inline-block;
+  height: 1.2em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.hb-count i {
+  display: block;
+  font-style: normal;
+  transition: transform 0.7s var(--out);
+}
+
+.hb-count b {
+  display: block;
+  font-weight: inherit;
+}
+
+/* The end */
+.hb-end {
+  display: grid;
+  min-height: 76vh;
+  padding: 0 var(--side) calc(3vw + 24px + var(--safe-bottom));
+  align-items: end;
+}
+
+.hb .hb-back {
+  display: flex;
+  align-items: center;
+  gap: 0.18em;
+  justify-self: start;
+  font-size: clamp(38px, 7vw, 116px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+
+.hb-back svg {
+  width: 0.86em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.9;
+  transition: transform 0.6s var(--out);
+}
+
+/* The mouse's companion (cursor.js) */
+.hb-cursor > * {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.hb-cursor > i { mix-blend-mode: difference; }
+
+.hb-cursor > * > * {
+  display: grid;
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.45s var(--out);
+}
+
+.hb-cursor i i {
+  inset: -50px;
+  background: #fff;
+}
+
+.hb-cursor b b {
+  inset: -46px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 600;
+  place-items: center;
+}
+
+.hb-cursor .is-sign { font-size: 24px; }
+
+.hb-cursor.is-here i i { transform: scale(0.12); }
+.hb-cursor.is-here[data-as="type"] i i { transform: scale(1); }
+.hb-cursor.is-here[data-as="hidden"] i i, .hb-cursor.is-here[data-as="label"] i i { transform: scale(0); }
+.hb-cursor.is-here[data-as="label"] b b { transform: scale(1); }
+.has-cursor .hb-shot { cursor: none; }
+
+@media (hover: hover) {
+  .hb-back:hover svg { transform: translateY(-0.12em); }
+  .hb-head li button { transition: transform 0.6s var(--out); }
+  .hb-head li button:hover { transform: translateX(0.18em); }
+}
+
+@media (min-width: 800px) {
+  .hb-item { width: min(100%, 86vh * var(--ratio)); }
+  .hb-head ul { margin-left: calc((92vw + 2vw) / 12 * 8); } /* on the column of the small photos */
+  .is-wide .hb-item, .is-alone .hb-item { justify-self: center; }
+  .is-alone .hb-item { grid-column: 4 / span 6; }
+  .is-large-small .is-large { grid-column: 1 / span 7; }
+  .is-large-small .is-small { grid-column: 9 / span 4; margin-top: 17vw; justify-self: end; }
+  .is-small-large .is-small { grid-column: 1 / span 4; margin-top: 11vw; }
+  .is-small-large .is-large { grid-column: 6 / span 7; justify-self: end; }
+  .hb-count { margin-top: -1.6em; }
+}
+
+@media (max-width: 799px) {
+  #content[data-device="hasselblad"] { font-size: 14px; }
+  .hb-head { padding-top: calc(var(--lvh) * 6); }
+  .hb-item + .hb-item { margin-top: 84px; }
+  .hb-item.is-small { width: 68%; }
+  .is-large-small .is-small { justify-self: end; }
+}

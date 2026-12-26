@@ -55,7 +55,7 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 | C6.3 | iPod 页 | Claude | 进行中 | |
 | C6.4 | NDSL 页 | Claude | 进行中 | |
 | C6.5 | F1 页 | Claude | 进行中 | |
-| C6.6 | 哈苏页 | Claude | 进行中 | |
+| C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -77,6 +77,13 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.6 哈苏页
+- Cuberto 风格的照片页：取景器里的照片在推进到底时离开毛玻璃，翻正、展开成自己的比例，后面按行排列；点开是全屏看图器（拖动、捏合、键盘）。转一圈过片摇柄换下一张
+- 代码在 `src/content/hasselblad/`，毛玻璃上画照片的部分在 `src/devices/hasselblad-glass.js`。放照片的方法写在 `src/content/hasselblad/photos.md`：照片放 `assets-src/photos/`，跑 `node tools/content/photos.mjs`，拍摄信息会全部去掉
+- 现在是九张画出来的占位图，标着“示例图”；此时相机上的毛玻璃仍是空的
+- 顺带改了公共部分：logo 垫底从一团模糊改成贴着字形的描边，页面可用 `--paper` 告诉它底色（`ui/logo.js`）；引导在页面里隐藏后动画也停
+- `node tools/test/all.mjs` 全部通过；主包 gzip 243.1 KB，本页 15.4 KB。Safari 和真机没测
 
 ### 2026-12-26 · Claude · 开场就加载全部四台
 - 用户反馈第一次左右划动很卡。量到的原因：刚进场时另外三台还没加载和预热。现在加载画面盖到四台都备好为止（`core/app.js` 的 `start`），模型和解码器在脚本下载时就提前开始取（`vite.config.js` 的 `fetch-early`）
