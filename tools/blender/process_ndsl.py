@@ -74,6 +74,12 @@ def fill_dark(a, u0, v0, u1, v1):
     part[:] = blur(part * ok, 30) / np.maximum(blur(ok, 30), 1e-6)
 
 
+# A patch of dark grey plastic where the texture held the screens, for marks that must share their button's material.
+def patch(a):
+    h, w = a.shape[:2]
+    return a[int(0.68 * h):int(0.72 * h), int(0.08 * w):int(0.12 * w)]
+
+
 for img in bpy.data.images:
     if 'baseColor' in img.name:
         fix_texture(img, (0, 1, 2))
@@ -86,6 +92,12 @@ for img in bpy.data.images:
         x0, x1 = int(0.300 * w), int(0.330 * w)
         t = np.linspace(0, 1, x1 - x0)[None, :, None]
         a[y0:y1, x0:x1, :3] = a[y0:y1, x0, :3][:, None] * (1 - t) + a[y0:y1, x1, :3][:, None] * t
+        # The D-pad's marks are thin grooves, modelled below; the letters on the buttons are a lighter grey.
+        plain = a[int(0.70 * h), int(0.45 * w), :3].copy()
+        a[int(0.610 * h):int(0.662 * h), int(0.377 * w):int(0.427 * w), :3] = plain
+        letters = a[int(0.720 * h):int(0.742 * h), int(0.314 * w):int(0.400 * w), :3]
+        letters += (plain - letters) * 0.2
+        patch(a)[:, :, :3] = plain * 0.55
         store(img, a)
     elif 'normal' in img.name:
         # Along the front edge of the base the islands' margins hold sideways normals that show as a row of dashes.
@@ -93,6 +105,7 @@ for img in bpy.data.images:
         h, w = a.shape[:2]
         edge = a[int(0.035 * h):int(0.09 * h), :int(0.52 * w), :3]
         edge[edge[:, :, 1] < 0.46] = (0.5, 0.5, 1)
+        patch(a)[:, :, :3] = (0.5, 0.5, 1)
         store(img, a)
     elif 'metallicRoughness' in img.name:
         fix_texture(img, (1, 2))               # roughness, metalness; occlusion (R) is fine there
@@ -116,6 +129,7 @@ for img in bpy.data.images:
             fill_dark(a, *box)
         smooth = a[int(0.6 * h):int(0.765 * h), int(0.235 * w):int(0.424 * w), 0]       # the buttons' own islands
         np.maximum(smooth, 0.9, out=smooth)
+        patch(a)[:, :, :3] = (1, a[int(0.2 * h), int(0.45 * w), 1], 0)
         store(img, a)
 
 
@@ -370,7 +384,8 @@ black = simple('black', (0.004, 0.0045, 0.005), 0.6)
 gap_mat = simple('gap', (0.035, 0.055, 0.06), 0.9)
 rubber = simple('jack', (0.03, 0.036, 0.04), 0.55)
 print_mat = simple('print', (0.16, 0.21, 0.22), 0.7)
-logo_mat = simple('logo', (0.42, 0.49, 0.51), 0.35, 0.5)
+logo_mat = mat.copy()                       # a shade deeper than the lid, as light hardly gets into the channel
+logo_mat.name = 'logo'
 gold = simple('gold', (0.7, 0.45, 0.16), 0.35, 1)
 led = simple('led', (0.10, 0.42, 0.01), 0.5, 0, (0.05, 0.30, 0.0))
 
@@ -404,11 +419,11 @@ def dress(name, me, material, normals):
     return o
 
 
-def flat(name, material, loop, y, up):
+def flat(name, material, loop, y, up, holes=()):
     """Filled outline [(x, z)] at height y."""
     me = bpy.data.meshes.new(name)
-    tris = tessellate_polygon([[Vector((x, z, 0)) for x, z in loop]])
-    pts = [P(x, y, z) for x, z in loop]
+    tris = tessellate_polygon([[Vector((x, z, 0)) for x, z in line] for line in (loop, *holes)])
+    pts = [P(x, y, z) for line in (loop, *holes) for x, z in line]
     out_ = []
     for t in tris:
         a, b, c = (pts[i] for i in t)
@@ -475,7 +490,30 @@ def cover(inset, y, z_end):
     return [(ring[0][0], z_end), *[(x, z) for x, z, _, _ in ring], (ring[-1][0], z_end)]
 
 
-tray.append(flat('tray_top', mat, cover(outer[-1][0], outer[-1][1], HZ + 3), outer[-1][1], True))
+# Logo: two frames pressed into the lid, a round-bottomed channel each.
+LOGO, LOGO_W, LOGO_D = [(-6.35, 6.35, pz - 5.2, pz + 5.2) for pz in (-4.95, 6.2)], 1.05, 0.42
+
+
+def frame_line(x0_, x1_, z0_, z1_, r, seg=6):
+    pts = []
+    for qx, qz, a0 in ((x1_ - r, z0_ + r, -90), (x1_ - r, z1_ - r, 0), (x0_ + r, z1_ - r, 90), (x0_ + r, z0_ + r, 180)):
+        pts += [(qx + r * math.cos(math.radians(a0 + 90 * i / seg)), qz + r * math.sin(math.radians(a0 + 90 * i / seg)),
+                 math.cos(math.radians(a0 + 90 * i / seg)), math.sin(math.radians(a0 + 90 * i / seg))) for i in range(seg + 1)]
+    return pts
+
+
+islands, cuts = [], []
+for box in LOGO:
+    line = frame_line(*box, 1.9)
+    channel = []
+    for t in np.linspace(-1, 1, 9):                         # from the outer edge over the bottom to the inner one
+        d, slope = LOGO_W * (t + 1) / 2, 4 * LOGO_D / LOGO_W * t
+        channel.append([((x - nx * d, TOP_Y - LOGO_D * (1 - t * t), z - nz * d), (nx * slope, 1, nz * slope)) for x, z, nx, nz in line])
+    tray.append(sheet('logo', logo_mat, channel, close=True))
+    cuts.append([(x, z) for x, z, _, _ in line])
+    islands.append([(x - nx * LOGO_W, z - nz * LOGO_W) for x, z, nx, nz in line])
+tray.append(flat('tray_top', mat, cover(outer[-1][0], outer[-1][1], HZ + 3), outer[-1][1], True, cuts))
+tray += [flat('logo_inside', mat, line, TOP_Y, True) for line in islands]
 tray.append(flat('tray_floor', mat, cover(wall[-1][0], FLOOR_Y, HZ + 3.6), FLOOR_Y, False))
 # End faces next to the caps, following their curve.
 heights = [RIM_Y, RIM_Y + 0.25, 3.5, FLOOR_Y - 1.1, *[w[1] for w in wall[5:]], 6.6, 7.4, *[o_[1] for o_ in outer[2:]]]
@@ -571,10 +609,6 @@ for px in (-53.4, -48.7, -44.0, 44.0, 48.7, 53.4):
     for pz in (-0.3, 4.4):
         disc = [(px + 0.68 * math.cos(a), pz + 0.68 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
         tray.append(flat('speaker', black, disc, FLOOR_Y - 0.03, False))
-# Logo: two rounded frames, barely raised.
-for pz in (-4.95, 6.2):
-    o = [rect(-6.2, 6.2, -pz - 5.1, -pz + 5.1, 1.7), rect(-5.45, 5.45, -pz - 4.35, -pz + 4.35, 1.1, True)]
-    tray.append(turned(plate('logo', logo_mat, o, -(TOP_Y + 0.06) * 1e-3, -(TOP_Y - 0.2) * 1e-3, 0.05e-3, 2), 'up'))
 lid = join(tray, 'lid')
 
 # --- base: rounder corners like the lid's --------------------------------------------------------------
@@ -696,17 +730,72 @@ levels += [(3.24 * (1 - math.cos(t)), -8.24 - 3.24 * math.sin(t), math.cos(t), -
 for s_ in (1, -1):
     bits.append(sheet('corner', mat, [[((s_ * (x + nx * (0.02 - d)), y, z + nz * (0.02 - d)), (s_ * nx * side, up, nz * side))
                                        for x, z, nx, nz in new[::2]] for d, y, side, up in levels]))
-bits.append(gap('gap_dpad', cross(-0.5), cross(0.16)))
+bits.append(gap('gap_dpad', cross(-0.5), cross(0.32)))
 for name, o in buttons.items():
     if name in ('btn_dpad', 'btn_l', 'btn_r'):
         continue
     bx0, bx1, bz0, bz1 = screen_box(o)
     r = (bx1 - bx0) / 2
     circle_ = lambda q: [((bx0 + bx1) / 2 + q * math.cos(a), (bz0 + bz1) / 2 + q * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)]  # noqa: E731
-    bits.append(gap('gap_' + name, circle_(r - 0.5), circle_(r + 0.15)))
+    bits.append(gap('gap_' + name, circle_(r - 0.5), circle_(r + 0.22)))
 bits.append(on_barrel('led_charge', black, 52.6, 78, 0.5, 2.9))
 bits.append(on_barrel('led_power', led, 54.9, 78, 0.5, 2.9))
+
+# --- base: the lower screen's block --------------------------------------------------------------------
+# After photographs: one block that rises from the deck in a hollow curve, a thin rim, a matt frame a step lower,
+# a black border and the screen nearly level with it. The source has a plain box with the screen sunk in.
+DECK, BLOCK, FRAME, LCD = 1.63, 3.4, 2.85, 2.5
+bm = bmesh.new()
+bm.from_mesh(base.data)
+old_box = [f for f in bm.faces if max(v.co.z for v in f.verts) > 1.7e-3
+           and all(abs(v.co.x) < 35.6e-3 and -25.2e-3 < -v.co.y < 30e-3 and v.co.z < 3e-3 for v in f.verts)]
+assert old_box
+bmesh.ops.delete(bm, geom=old_box, context='FACES')
+bm.to_mesh(base.data)
+bm.free()
+lx0, lx1, lz0, lz1 = screen_box(bottom)
+E2 = 0.9                                        # black border
+step = (lx0 - E2 - 3.0, lx1 + E2 + 3.0, lz0 - E2 - 2.8, lz1 + E2 + 2.7)
+block = (step[0] - 1.15, step[1] + 1.15, -28.75, step[3] + 1.15)      # ends under the hinge, close to the barrel
+line = [q for q in frame_line(*block, 1.7, 8) if q[1] > 0]
+line = [(block[1], block[2], 1, 0), *line, (block[0], block[2], -1, 0)]
+spread = lambda nx, nz: 2.4 * nx * nx + 1.3 * nz * nz  # noqa: E731  how far the curve reaches out
+rise, rows = (BLOCK - DECK - 0.2) / (1 - math.cos(math.radians(75))), []
+for t in np.radians(np.linspace(0, 75, 9)):
+    rows.append([((x + nx * spread(nx, nz) * (1 - math.sin(t)), DECK + 0.015 + rise * (1 - math.cos(t)), z + nz * spread(nx, nz) * (1 - math.sin(t))),
+                  (nx * rise * math.sin(t), spread(nx, nz) * math.cos(t) + 1e-4, nz * rise * math.sin(t))) for x, z, nx, nz in line])
+for t in np.radians(np.linspace(72, 0, 5)):
+    d = 0.25 * (1 - math.sin(t))
+    rows.append([((x - nx * d, BLOCK - 0.25 * (1 - math.cos(t)), z - nz * d), (nx * math.sin(t), math.cos(t), nz * math.sin(t))) for x, z, nx, nz in line])
+up = lambda b_, r, hole=False: rect(b_[0], b_[1], -b_[3], -b_[2], r, hole)  # noqa: E731  for plates turned up
+grown = lambda d: (lx0 - d, lx1 + d, lz0 - d, lz1 + d)  # noqa: E731
+matte = mat.copy()
+matte.name = 'matte'
+coat = next(n for n in matte.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Coat Weight']
+for link in list(coat.links):
+    matte.node_tree.links.remove(link)
+coat.default_value = 0
+inner_line = [(x - nx * 0.25, z - nz * 0.25) for x, z, nx, nz in line]
+hole_line = frame_line(step[0] - 0.12, step[1] + 0.12, step[2] - 0.12, step[3] + 0.12, 1.3)
+lip = [[((x - nx * d, y, z - nz * d), (-nx * side, up_, -nz * side)) for x, z, nx, nz in hole_line]
+       for d, y, side, up_ in ((-0.1, BLOCK, 0, 1), (0.03, BLOCK - 0.06, 0.7, 0.7), (0.08, BLOCK - 0.18, 1, 0), (0.12, FRAME - 0.05, 1, 0))]
+bits += [sheet('block', mat, rows),
+         flat('rim', mat, inner_line, BLOCK, True, [[(x + nx * 0.1, z + nz * 0.1) for x, z, nx, nz in hole_line]]),
+         sheet('step', mat, lip, close=True),
+         turned(plate('frame', matte, [up(step, 1.18), up(grown(E2), 0.6, True)], -FRAME * 1e-3, -(LCD - 0.1) * 1e-3, 0.12e-3, 2), 'up'),
+         flat('border', black, [(x, z) for x, z, _, _ in frame_line(*grown(E2 + 0.1), 0.6)], LCD - 0.05, True)]
+bottom.location.z += LCD * 1e-3 - bounds(bottom)[0].z
 base = join([base, *bits], 'base')
+
+# D-pad: four thin grooves.
+pad, marks = buttons['btn_dpad'], []
+for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+    mx, mz, a_, b_ = -49.6 + dx * 5.7, -2.87 + dz * 5.7, *((1.45, 0.21) if dx else (0.21, 1.45))
+    marks.append(flat('mark', mat, [(x, z) for x, z, _, _ in frame_line(mx - a_, mx + a_, mz - b_, mz + b_, 0.2, 3)], 2.76, True))
+for o in marks:
+    for l in o.data.uv_layers[0].data:
+        l.uv = (0.1, 0.3)                       # the dark patch. Buttons stay one mesh: the site goes by its name
+buttons['btn_dpad'] = join([pad, *marks], 'btn_dpad')
 
 
 # --- hierarchy and userData ---------------------------------------------------------------------------
