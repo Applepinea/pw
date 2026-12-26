@@ -16,7 +16,7 @@ export const nameOf = ({ format, platform }, lang, short = false) => {
 const NEXT = ['ps1', 'xbox']; // where a new line begins: Nintendo; Sony and Sega; computers and the rest
 
 /** Buttons to see only one console's games, in the order of formats.js; nothing if there is no choice. */
-export function platformsHtml(items, lang, text) {
+export function platformsHtml(items, lang, text, label = text.platforms) {
   const count = {};
   for (const item of items) count[platformOf(item)] = (count[platformOf(item)] ?? 0) + 1;
   const lines = [[['', text.all, items.length]]];
@@ -25,6 +25,6 @@ export function platformsHtml(items, lang, text) {
     if (count[id]) lines.at(-1).push([id, pick(FORMATS[id].name, lang), count[id]]);
   }
   if (Object.keys(count).length < 2) return '';
-  return `<div class="nds-platforms" role="group" aria-label="${text.platforms}">${lines.filter((line) => line.length).map((line, l) => `<div>${line.map(([id, name, n], i) => (
+  return `<div class="nds-platforms" role="group" aria-label="${label}">${lines.filter((line) => line.length).map((line, l) => `<div>${line.map(([id, name, n], i) => (
     `<button type="button" style="--n:${i + l * 3}" data-platform="${id}" aria-pressed="${!id}"><span>${escape(name)}<b>${n}</b></span></button>`)).join('')}</div>`).join('')}</div>`;
 }

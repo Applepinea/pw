@@ -7,7 +7,7 @@ import { nameOf, platformOf, platformsHtml } from './platforms.js';
 import library from './library.json';
 
 const COLUMNS = [[1180, 5], [900, 4], [620, 3], [0, 2]]; // from this width on, so many side by side
-const GAMES = CATEGORIES.indexOf('games');
+const SORTED = { games: 'platforms', music: 'media' }; // the categories with buttons for one kind only, and what those are called
 const SINK_MS = 270; // what stands on the shelf is gone (style.css)
 const SETTLE_MS = 700;
 const FIRST = 2; // rows that are built right away and stay, so nothing is built during the camera move
@@ -16,7 +16,7 @@ const known = (item) => item.id && FORMATS[item.format];
 
 /**
  * The shelf of one category: rows of objects standing on planks. Only rows near the window hold real objects.
- * Games can be narrowed down to one console.
+ * Games can be narrowed down to one console, music to records, tapes or discs.
  * @param {{ el: HTMLElement, lang: 'zh' | 'en', text: Record<string, string>, isStill: () => boolean, onPick: (item: any, button: HTMLElement) => void }} opts
  */
 export function createShelf({ el, lang, text, isStill, onPick }) {
@@ -110,7 +110,7 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
     const all = library[CATEGORIES[index]];
     for (const item of all) if (!known(item)) console.warn(`[library] "${item.id}": unknown format "${item.format}"`);
     el.innerHTML = `<header class="nds-head"><h2><i></i><i></i><i></i><span class="sr-only">${NAMES[lang][index]}</span>${cutHtml(NAMES[lang][index], index)}</h2>
-      <p aria-live="polite"></p>${emblemHtml(index)}</header>${index === GAMES ? platformsHtml(all.filter(known), lang, text) : ''}`;
+      <p aria-live="polite"></p>${emblemHtml(index)}</header>${SORTED[CATEGORIES[index]] ? platformsHtml(all.filter(known), lang, text, text[SORTED[CATEGORIES[index]]]) : ''}`;
     fill();
   }
 

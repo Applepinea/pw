@@ -29,10 +29,10 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   const format = FORMATS[item.format];
   const title = pick(item.title, lang);
   const note = pick(item.note, lang);
-  const [about, kind, maker] = [item.about, item.genre, item.by].map((v) => pick(v, lang));
+  const [about, kind, maker, release] = [item.about, item.genre, item.by, item.release].map((v) => pick(v, lang));
   const [words, source, author] = creditOf(item) ?? [];
   // A digital edition that names its console says both.
-  const facts = [nameOf(item, lang), item.platform && pick(format.name, lang), item.year, maker, kind].filter(Boolean);
+  const facts = [nameOf(item, lang), item.platform && pick(format.name, lang), item.year, maker, release, kind, item.tracks && text[item.tracks === 1 ? 'track' : 'tracks'].replace('{n}', item.tracks)].filter(Boolean);
   const opens = Boolean(format.media);
   const still = isStill();
 
@@ -59,6 +59,7 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
       ${item.rating ? starsHtml(item.rating, text.rating.replace('{n}', item.rating)) : ''}
       ${note ? `<p class="nds-note">${escape(note)}</p>` : ''}
       ${words ? `<p class="nds-credit"><a href="${source}" target="_blank" rel="noopener">${escape(text[words].replace('{author}', author))}</a></p>` : ''}
+      ${item.apple ? `<p class="nds-credit"><a href="https://music.apple.com/${item.apple.replace('/', '/album/')}" target="_blank" rel="noopener">${text.apple}</a></p>` : ''}
     </div>
     <button type="button" class="nds-back" autofocus><span>${text.back}</span></button>`;
   host.append(el);
