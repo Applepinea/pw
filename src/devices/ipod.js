@@ -1,7 +1,8 @@
 import {
-  DoubleSide, Matrix4, MeshStandardMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3,
+  Matrix4, Plane, Quaternion, Raycaster, Vector2, Vector3,
 } from 'three';
 import { createLcd, LCD_BG, LCD_H, LCD_W } from './ipod-lcd.js';
+import { makeAcrylic, makeGlossy } from './ipod-materials.js';
 import { createDeviceScreen } from './screen.js';
 
 /**
@@ -31,29 +32,40 @@ function wrapAngle(a) {
   return d;
 }
 
+const WHEEL_TILT = 0.014; // rad
+
 /**
- * Clear acrylic without a transmission pass: almost invisible seen straight on, denser towards the rounded
- * edges, and reflections stay at full strength instead of fading with the opacity.
- * material.opacity (0..1) fades the whole layer.
- * @param {import('three').Mesh} mesh
+ * The wheel gives way a little under the finger.
+ * @param {import('three').Object3D | undefined} wheel
+ * @param {() => void} requestRender
  */
-function makeAcrylic(mesh) {
-  mesh.material?.dispose();
-  const mat = new MeshStandardMaterial({
-    color: 0xb4bcc4, roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1.5,
-    side: DoubleSide, // the inside of the side walls is what you see through the clear rim
-  });
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float edge = pow(1.0 - saturate(abs(dot(normalize(normal), normalize(vViewPosition)))), 1.5);
-      float body = 0.02 + 0.5 * edge;
-      vec3 shine = totalSpecular;
-      float a = clamp(body + max(shine.r, max(shine.g, shine.b)) * 0.8, 0.0, 1.0);
-      outgoingLight = (totalDiffuse * body + shine) / max(a, 0.001);
-      diffuseColor.a = a * opacity;
-      #include <opaque_fragment>`);
+function createWheelTilt(wheel, requestRender) {
+  const rest = wheel?.quaternion.clone();
+  const to = new Vector2();
+  const at = new Vector2();
+  const axis = new Vector3();
+  const turn = new Quaternion();
+  let frame = 0;
+  function step() {
+    at.lerp(to, 0.3);
+    const done = at.distanceTo(to) < 1e-4;
+    if (done) at.copy(to);
+    const angle = at.length();
+    wheel.quaternion.copy(rest);
+    if (angle > 0) wheel.quaternion.multiply(turn.setFromAxisAngle(axis.set(-at.y, at.x, 0).divideScalar(angle), angle));
+    requestRender();
+    frame = done ? 0 : requestAnimationFrame(step);
+  }
+  return {
+    /** @param {number | null} angle Where the finger is, null = lifted */
+    set(angle) {
+      if (!wheel) return;
+      if (angle === null) to.set(0, 0);
+      else to.set(Math.cos(angle), Math.sin(angle)).multiplyScalar(WHEEL_TILT);
+      if (!frame) frame = requestAnimationFrame(step);
+    },
+    dispose() { cancelAnimationFrame(frame); },
   };
-  mesh.material = mat;
 }
 
 /** @type {import('./registry.js').DeviceDef} */
@@ -66,11 +78,16 @@ export default {
     const { camera, bus, config, requestRender } = ctx;
     const glass = root.getObjectByName('front_glass');
     if (glass?.isMesh) makeAcrylic(glass);
+    for (const name of ['wheel', 'btn_select', 'btn_menu', 'btn_prev', 'btn_next', 'btn_play']) {
+      const part = root.getObjectByName(name);
+      if (part?.isMesh) makeGlossy(part);
+    }
     const baseOpacity = glass?.material?.opacity ?? 1;
 
     const wheelCenter = root.getObjectByName('wheel_center');
     const radiusInner = Number(wheelCenter?.userData?.radiusInner) || 0.0077;
     const radiusOuter = Number(wheelCenter?.userData?.radiusOuter) || 0.0206;
+    const tilt = createWheelTilt(root.getObjectByName('wheel'), requestRender);
     const stepsPerRev = Number(config?.wheelStepsPerRev) || 24;
     const stepRad = (Math.PI * 2) / stepsPerRev;
 
@@ -149,6 +166,7 @@ export default {
       const delta = wrapAngle(hit.angle - wheelDrag.lastAngle);
       wheelDrag.lastAngle = hit.angle;
       wheelDrag.accum += delta;
+      tilt.set(hit.angle);
 
       while (Math.abs(wheelDrag.accum) >= stepRad) {
         // Clockwise drag (negative math angle) steps down (+1)
@@ -164,6 +182,7 @@ export default {
       const sc = document.getElementById('scene');
       if (sc) delete sc.dataset.wheelActive;
       wheelDrag = null;
+      tilt.set(null);
       window.removeEventListener('pointermove', onWindowMove);
       window.removeEventListener('pointerup', endWheelDrag);
       window.removeEventListener('pointercancel', endWheelDrag);
@@ -179,6 +198,7 @@ export default {
       const sc = document.getElementById('scene');
       if (sc) sc.dataset.wheelActive = '1';
       wheelDrag = { pointerId: e.pointerId, lastAngle: hit.angle, accum: 0 };
+      tilt.set(hit.angle);
       window.addEventListener('pointermove', onWindowMove);
       window.addEventListener('pointerup', endWheelDrag);
       window.addEventListener('pointercancel', endWheelDrag);
@@ -244,6 +264,7 @@ export default {
       onPointer,
       dispose() {
         endWheelDrag();
+        tilt.dispose();
         sceneEl?.removeEventListener('touchstart', keepTouch);
         offLang();
         offBtn();

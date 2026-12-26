@@ -3,12 +3,12 @@
  */
 export const LCD_W = 160;
 export const LCD_H = 130;
-export const LCD_BG = '#c7d3bf';
-const INK = '#1e261b';
+export const LCD_BG = '#cdd1d4';
+const INK = '#1b1d20';
 const FONT = '12px "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif';
-const PAD = 12;
-const ROW = 17;
-const TOP = 10;
+const PAD = 4;
+const ROW = 18;
+const TOP = 21; // first row; the title and a line are above it
 
 const HINT = { zh: '按 MENU 返回', en: 'Press MENU to go back' };
 
@@ -39,26 +39,28 @@ export function createLcd(onFont) {
     g.textBaseline = 'alphabetic';
     const right = LCD_W - PAD;
 
-    g.fillRect(PAD, TOP, right - PAD, ROW);
-    text(playing ? '▶ iPod' : 'iPod', PAD + 5, TOP + 13, { cutOut: true });
-    // Battery
-    g.clearRect(right - 20, TOP + 5, 14, 7);
-    g.clearRect(right - 6, TOP + 7, 1, 3);
-    g.fillRect(right - 19, TOP + 6, 12, 5);
-    g.clearRect(right - 18, TOP + 7, 7, 3);
+    // Title bar: play state, name, battery, and a line below
+    if (playing) for (let k = 0; k < 5; k += 1) g.fillRect(PAD + 5 + k, 5 + k, 1, 9 - 2 * k);
+    else [0, 5].forEach((dx) => g.fillRect(PAD + 4 + dx, 5, 3, 9));
+    text('iPod', LCD_W / 2, 14, { align: 'center' });
+    g.fillRect(right - 22, 5, 19, 9);
+    g.fillRect(right - 3, 7, 2, 5);
+    g.clearRect(right - 21, 6, 17, 7);
+    for (let k = 0; k < 4; k += 1) g.fillRect(right - 20 + k * 4, 7, 3, 5);
+    g.fillRect(PAD, 18, right - PAD, 1);
 
     if (subTitle) {
       text(subTitle, LCD_W / 2, 68, { align: 'center' });
       text(HINT[lang] || HINT.en, LCD_W / 2, 90, { align: 'center' });
     } else {
       items.forEach((label, i) => {
-        const y = TOP + ROW + 5 + i * ROW;
+        const y = TOP + i * ROW;
         const on = i === selected;
-        if (on) g.fillRect(PAD, y, right - PAD, ROW - 1);
-        text(label, PAD + 6, y + 12, { cutOut: on });
+        if (on) g.fillRect(PAD, y, right - PAD, ROW);
+        text(label, PAD + 5, y + 13, { cutOut: on });
         // Arrow, drawn pixel by pixel
         for (let k = 0; k < 7; k += 1) {
-          const x = right - 9 + (k < 4 ? k : 6 - k);
+          const x = right - 10 + (k < 4 ? k : 6 - k);
           if (on) g.clearRect(x, y + 5 + k, 1, 1);
           else g.fillRect(x, y + 5 + k, 1, 1);
         }

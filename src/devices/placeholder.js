@@ -96,7 +96,7 @@ function buildIpod(THREE) {
   back.position.z = -0.0095;
   root.add(back);
 
-  const screen = makeScreenMesh(THREE, 'screen', 0.041, 0.033, 'iPod', 'PLACEHOLDER', '#c7d3bf', '#222a20');
+  const screen = makeScreenMesh(THREE, 'screen', 0.041, 0.033, 'iPod', 'PLACEHOLDER', '#cdd1d4', '#1b1d20');
   screen.position.set(0, 0.023, 0.0094);
   root.add(screen);
 

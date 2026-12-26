@@ -43,11 +43,11 @@
 }
 
 #content[data-device="ipod"] {
-  --bg: #c7d3bf;
-  --fg: #1e261b;
-  --fg-muted: #1e261b;
-  --accent: #1e261b;
-  --surface-border: #1e261b;
+  --bg: #cdd1d4;
+  --fg: #1b1d20;
+  --fg-muted: #1b1d20;
+  --accent: #1b1d20;
+  --surface-border: #1b1d20;
   font-family: "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 18px; /* multiples of 6 keep the 12px pixel grid sharp on phone screens */
   -webkit-font-smoothing: none;

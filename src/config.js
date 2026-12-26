@@ -44,7 +44,7 @@ export const config = {
     ipod: {
       model: 'models/ipod.glb',
       pose: { rx: 0, ry: 0, rz: 0 },
-      view: { pitch: 0.05 },
+      view: { pitch: 0 }, // square on, so that the clear rim is equally wide all round
       envIntensity: 0.65, // dimmer, so the white body stands out from the light background
       credit: {
         title: 'iPod Classic',

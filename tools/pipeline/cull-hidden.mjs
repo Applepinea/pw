@@ -164,8 +164,10 @@ for (const node of doc.getRoot().listNodes()) {
     const side = Array.from({ length: n }, (_, t) => lists.reduce((a, l) => a | l[t], 0));
     const seen = new Map();
     for (let t = 0; t < n; t++) if (side[t]) for (let c = 0; c < 3; c++) seen.set(place[t * 3 + c], seen.get(place[t * 3 + c]) | side[t]);
+    // Clear parts stay whole: their walls are seen edge-on, too thin to be noticed here, and gaps in them show.
+    const clear = prim.getMaterial()?.getAlphaMode() === 'BLEND';
     const keep = new Set();
-    for (let t = 0; t < n; t++) if ([0, 1, 2].some((c) => seen.has(place[t * 3 + c]))) keep.add(t);
+    for (let t = 0; t < n; t++) if (clear || [0, 1, 2].some((c) => seen.has(place[t * 3 + c]))) keep.add(t);
     for (let axis = 0; axis < 3; axis++) {
       let [lo, hi] = [0, 0];
       for (let i = 1; i < point.length; i++) {
@@ -178,7 +180,7 @@ for (const node of doc.getRoot().listNodes()) {
     after += keep.size;
     // Drawn from one side only, which saves the graphics chip the insides. Triangles seen from behind are turned
     // round, on vertices of their own with the opposite normal. Clear parts stay: both of their sides show.
-    const single = prim.getMaterial()?.getAlphaMode() !== 'BLEND';
+    const single = !clear;
     const out = [];
     const copies = new Map();
     const copy = (v) => copies.get(v) ?? copies.set(v, pos.getCount() + copies.size).get(v);

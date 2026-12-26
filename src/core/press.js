@@ -15,6 +15,9 @@ function toUnitAxis(raw) {
   return v.normalize();
 }
 
+const turn = new THREE.Quaternion();
+const axisOf = new THREE.Vector3();
+
 /** @param {number} p */
 function easeOutCubic(p) {
   const inv = 1 - p;
@@ -35,12 +38,15 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
 
   /** @type {WeakMap<THREE.Object3D, THREE.Vector3>} */
   const restPositions = new WeakMap();
+  /** @type {WeakMap<THREE.Object3D, THREE.Quaternion>} */
+  const restTurns = new WeakMap();
   /** @type {WeakMap<THREE.Object3D, number>} Last pressed amount (0..1), kept after the animation ends. */
   const amounts = new WeakMap();
 
   /**
    * @type {Map<THREE.Object3D, {
    *   rest: THREE.Vector3,
+   *   turned: THREE.Quaternion,
    *   axis: THREE.Vector3,
    *   depth: number,
    *   t: number,
@@ -73,6 +79,12 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
       state.rest.y + state.axis.y * state.depth * state.t,
       state.rest.z + state.axis.z * state.depth * state.t,
     );
+    obj.userData.pressed = state.t;
+    // Optional userData.pressTilt, a rotation vector (rad): a button that gives way more on one side
+    const tilt = obj.userData.pressTilt;
+    if (!tilt) return;
+    const angle = axisOf.fromArray(tilt).length();
+    obj.quaternion.copy(state.turned).multiply(turn.setFromAxisAngle(axisOf.normalize(), angle * state.t));
   }
 
   function tick(dt) {
@@ -139,8 +151,10 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
       return;
     }
 
+    if (!restTurns.has(obj)) restTurns.set(obj, obj.quaternion.clone());
     active.set(obj, {
       rest,
+      turned: restTurns.get(obj),
       axis,
       depth,
       t: currentT,
@@ -189,6 +203,8 @@ export function createPress({ addTicker, requestRender, durationMs = 80 }) {
     const rest = restPositions.get(obj);
     if (rest) {
       obj.position.copy(rest);
+      if (restTurns.has(obj)) obj.quaternion.copy(restTurns.get(obj));
+      obj.userData.pressed = 0;
       requestRender?.();
     }
   }

@@ -19,7 +19,7 @@ const btns = (s) => s.split(' ').map((n) => `btn_${n}`);
 export const devices = {
   ipod: {
     source: 'assets-src/ipod_classic_apple_studio/iPod.gltf',
-    maxTris: 10_000, maxBytes: 1.2e6, size: [0.062, 0.102, 0.020],
+    maxTris: 18_000, maxBytes: 1.2e6, size: [0.061, 0.102, 0.021],
     optimize: ['--color-codec', 'uastc'],
     required: ['screen', 'wheel', 'wheel_center', ...btns('menu prev next play select')],
     screens: { screen: { normal: [0, 0, 1], up: [0, 1, 0] } },

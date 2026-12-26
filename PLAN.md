@@ -79,6 +79,7 @@
    │  ├─ placeholder.js                 用盒子拼出符合模型约定的占位设备
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
    │  ├─ ipod-lcd.js                    iPod 的 160×130 单色点阵屏
+   │  ├─ ipod-materials.js              iPod 的亚克力和亮面塑料
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
    │  ├─ nav.js  loading.js  credits.js  theme.js
@@ -111,7 +112,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 - 静止姿态 = 首页展示时的样子：NDSL 合盖，哈苏遮光罩合上。首页展示的倾角由代码里的 `pose` 决定，模型本身摆正。
 - 名字只用小写字母、数字、下划线。约定之外的零件可以合并以减少 draw call。
 - 自定义数据写成 Blender 自定义属性，导出时勾选 Include Custom Properties；在 Three.js 里位于 `object.userData`。
-- **按钮** `btn_<名字>`：独立网格，原点在按钮中心。`userData.pressAxis`：本地坐标里的按下方向（单位向量）；`userData.pressDepth`：按下深度（米）。没有这两项时代码默认沿 -Z 按 0.0006 米。
+- **按钮** `btn_<名字>`：独立网格，原点在按钮中心。`userData.pressAxis`：本地坐标里的按下方向（单位向量）；`userData.pressDepth`：按下深度（米）。没有这两项时代码默认沿 -Z 按 0.0006 米。可选 `userData.pressTilt`：按到底时的旋转向量（弧度），按键往一侧倾。
 - **可转动部件**：一个空物体 `<名字>_pivot`，原点在转轴上，转轴是它的本地 X 轴，部件网格挂在它下面。`userData.openAngle`：打开时的 `rotation.x`（弧度，带正负号）。代码把 `rotation.x` 从 0 插值到 `openAngle`。`_pivot` 自身没有基础旋转；转轴需要朝别的方向时，由固定的父节点 `<名字>_mount` 承担，代码不用管它。可选 `userData.openStart` / `openEnd`（0–1，缺省 0 和 1）：开启进度 `h` 中该部件转动的区间，角度 = `openAngle * clamp((h - openStart) / (openEnd - openStart), 0, 1)`。
 - **屏幕** `screen`：单独一个矩形平面（两个三角形），正好盖住可见显示区，紧贴玻璃下方，法线朝外。节点本地轴：X = 画面右，Y = 画面上，Z = 法线，`screenPose` 靠它取方向。UV 铺满 0–1，(0,0) 在显示内容的左下角。代码会把它的材质换成 `CanvasTexture`，推进镜头时以它为目标。
 - **玻璃** `<名字>_glass`：透明，推进到最后代码会把它淡出。
@@ -248,7 +249,7 @@ screen.redraw();   // 状态变了就调用
 
 | 项目 | 预算 |
 |---|---|
-| iPod glb | ≤ 10k 面，≤ 1.2 MB |
+| iPod glb | ≤ 18k 面，≤ 1.2 MB |
 | NDSL glb | ≤ 15k 面，≤ 1.5 MB |
 | F1 glb | ≤ 50k 面，≤ 2.5 MB |
 | 哈苏 glb | ≤ 40k 面，≤ 2.5 MB |
