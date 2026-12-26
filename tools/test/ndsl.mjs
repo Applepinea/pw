@@ -335,12 +335,36 @@ async function run(name, browser, base) {
     // English: rebuilt, with the same category
     await page.evaluate(() => window.__pw.app.getCurrent().instance.library.select(2));
     await calm();
+    // Every name fits on its bar, chosen or not, on the stage and above the shelf.
+    const tooWide = () => page.evaluate(() => [...document.querySelectorAll('.nds-choice')].flatMap((c) => {
+      const plain = c.querySelector('.nds-plain');
+      const used = [...plain.children].reduce((n, k) => n + (k.getClientRects().length ? k.offsetWidth : 0), 0);
+      const over = [used - c.offsetWidth, c.querySelector('.nds-cut').offsetWidth - c.offsetWidth * 1.08];
+      return Math.max(...over) > 0 ? [`${c.ariaLabel} by ${Math.max(...over).toFixed(0)} px`] : [];
+    }).join());
+    check(await tooWide() === '', `the names fit their bars (${await tooWide()})`);
+    // Held at the top, the bar has ink behind it, down to below its own edge: nothing mixes with the names.
+    const backed = () => page.evaluate(() => {
+      const bar = document.querySelector('.nds-bar');
+      const ink = getComputedStyle(bar, '::before');
+      return `${bar.classList.contains('is-stuck')},${Number(ink.opacity) > 0.01},${new DOMMatrix(ink.transform === 'none' ? '' : ink.transform).f === 0}`;
+    });
+    await page.evaluate(() => document.querySelector('.nds-page').scrollIntoView({ behavior: 'instant' }));
+    await page.waitForTimeout(700);
+    const before = await backed();
+    await page.evaluate(() => window.scrollBy(0, 220));
+    await page.waitForTimeout(900);
+    check(before === 'false,false,false' && await backed() === 'true,true,true', `ink runs down behind the bar once it is held at the top (${before} / ${await backed()})`);
+    await shot('bar-stuck');
+    await page.evaluate(() => document.querySelector('.nds-page').scrollIntoView({ behavior: 'instant' }));
+    await calm();
     await page.evaluate(() => window.__pw.settings.set('lang', 'en'));
     await page.waitForFunction(() => document.querySelector('.nds-head .sr-only')?.textContent === 'GAMES');
     await inStep(2, 'after a change of language');
     const chinese = await page.evaluate(() => document.getElementById('content').innerText.match(/[\u4e00-\u9fff]+/g)?.join() ?? '');
     check(chinese === '', `no Chinese is left in English (${chinese})`);
     await overflow('in English');
+    check(await tooWide() === '', `the names fit their bars in English (${await tooWide()})`);
     await shot('shelf-en');
     await scrollP(1);
     await calm();

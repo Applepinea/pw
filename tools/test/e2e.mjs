@@ -910,9 +910,14 @@ async function run(name) {
       await page.waitForTimeout(700);
       check(await hints() === 'false,true', `the arrows have done their job (${await hints()})`);
       await page.locator('.guide-down').click();
-      await page.waitForFunction(() => window.__pw.scroll.p === 1, null, { timeout: 6000 }).catch(() => {});
-      check(await page.evaluate(() => window.__pw.scroll.p === 1), 'the line leads into the device');
+      // All the way: past the stretch where the screen stands still (holdVh), or the ride would go on under what follows.
+      const inside = () => page.evaluate(() => window.__pw.scroll.p === 1 && Math.abs(scrollY - document.getElementById('spacer').offsetHeight + innerHeight) < 2);
+      for (let k = 0; k < 60 && !await inside(); k++) await page.waitForTimeout(100);
+      check(await inside(), 'the line leads into the device');
+      await page.waitForTimeout(200);
       await scrollP(0);
+      // The menu leaves before the camera goes back (holdVh)
+      await page.waitForFunction(() => window.__pw.scroll.p === 0, null, { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(700);
       check(await hints() === 'false,false', `only the dots are left (${await hints()})`);
 

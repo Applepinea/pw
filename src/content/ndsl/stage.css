@@ -59,6 +59,7 @@
 [data-layout="beside"] .nds-down span { min-height: var(--tall); padding: 0 calc(var(--tall) * 0.64); font-size: calc(var(--tall) * 0.48); }
 
 [data-layout="under"] .nds-menu { left: 5%; right: 5%; top: calc(var(--below) + 26px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--unit) * 0.22) 5%; }
+:lang(en) [data-layout="under"] .nds-choice { font-size: calc(var(--unit) * 0.52); }
 [data-layout="under"] .nds-choice:nth-child(1) { --tilt: -5deg; }
 [data-layout="under"] .nds-choice:nth-child(2) { --tilt: 2deg; }
 [data-layout="under"] .nds-choice:nth-child(3) { --tilt: 2deg; }

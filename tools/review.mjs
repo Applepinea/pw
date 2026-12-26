@@ -36,12 +36,14 @@ async function sheet(name, rows, cell) {
   const canvas = sharp({ create: { width: rows[0].length * (cell + gap) - gap, height: rows.length * (h + gap) - gap, channels: 3, background: '#d33' } })
     .composite(cells.map(({ input, x, y }) => ({ input, left: x * (cell + gap), top: y * (h + gap) })));
   const flat = await canvas.png().toBuffer();
-  let quality = 86;
+  let [quality, width] = [86, rows[0].length * (cell + gap) - gap];
   let jpg;
   do {
-    jpg = await sharp(flat).jpeg({ quality, mozjpeg: true }).toBuffer();
-    quality -= 6;
-  } while (jpg.length > LIMIT && quality > 30);
+    jpg = await sharp(flat).resize(width).jpeg({ quality, mozjpeg: true }).toBuffer();
+    // Very colourful sheets get smaller rather than blotchy.
+    if (quality > 56) quality -= 6;
+    else width = Math.round(width * 0.93);
+  } while (jpg.length > LIMIT);
   await sharp(jpg).toFile(`${out}/${name}.jpg`);
   console.log(`${name}.jpg  ${(jpg.length / 1024).toFixed(0)} KB`);
 }

@@ -41,6 +41,8 @@ const VARS = {
   'blot-rose': blot(COLOR.rose, 58, 11),
   'run-ink': run(COLOR.ink, 5),
   'run-rose': run(COLOR.rose, 31),
+  'run-blue': run(COLOR.blue, 17),
+  'run-edge': run(COLOR.ink, 17), // the same drops, as a line below them
   dots: picture(0, 0, 400, 300, `<path fill="${COLOR.rose}" d="${halftone(400, 300, 9, (x, y) => 0.8 - 1.7 * Math.hypot(x - 0.5, (y - 0.5) * 0.9))}"/>`),
 };
 export function dress(el) {

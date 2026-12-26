@@ -1,4 +1,5 @@
 import './style.css';
+import './bar.css';
 import './stage.css';
 import './object.css';
 import './item.css';
@@ -105,7 +106,7 @@ export function mount(ctx) {
     if (button) device.library.select(Number(button.dataset.index), false);
   });
 
-  // The bar moves up into the logo's place while that is away (style.css), but only once it is held at the top.
+  // The bar moves up into the logo's place while that is away (bar.css), but only once it is held at the top.
   const stuck = new IntersectionObserver(([entry]) => bar.classList.toggle('is-stuck', entry.intersectionRatio < 1 && entry.boundingClientRect.top < 200), {
     threshold: 1, rootMargin: `-${Math.ceil(parseFloat(getComputedStyle(bar).top)) + 1}px 0px 0px`,
   });

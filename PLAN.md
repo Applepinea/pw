@@ -260,7 +260,7 @@ screen.redraw();   // 状态变了就调用
 每页一个目录，空闲时才加载，不占首屏的 JS 预算。`index.js` 导出 `mount(ctx)`，返回 `{ dispose() }`（没有要清理的就不返回）。`ctx` 的完整类型写在 `ui/page.js` 的 `PageContext`。
 
 - `ctx.stage`：一屏大的透明层，正好盖在放大后的设备屏幕上；p ≥ 0.93 可见，p 到 1 才能点。`ctx.place()` 给出屏幕画面在上面的位置和放大倍数。要和画布上的图逐像素对齐时用 `ctx.place(true)`（NDSL 标题分层动画）。
-- 停留段：`config.devices[id].holdVh` > 0 时，屏幕铺满后画面再停住这么长的滚动距离，期间发 `enter:hold`（`{ id, h }`，h 从 0 到 1）。h 只在 p = 1 之后开始，往回时镜头等 h 回到 0 才退，所以按 h 做的动画天然可以倒放；h 有最高速度，再快地划也看得见。减少动态效果时没有停留段。
+- 停留段：`config.devices[id].holdVh` > 0 时，屏幕铺满后画面再停住这么长的滚动距离，期间发 `enter:hold`（`{ id, h }`，h 从 0 到 1）。h 只在 p = 1 之后开始，往回时镜头等 h 回到 0 才退，所以按 h 做的动画天然可以倒放；h 有最高速度，再快地划也看得见。减少动态效果时没有停留段。页面用 `ctx.hold()` 读当前的 h。
 - `ctx.page`：下面正常滚动的页面，满宽、没有内边距。底色 `--bg` 自动等于设备屏幕的 `bg`，不要另设。
 - `ctx.device`：设备模块 `setup()` 的返回值。各页用到的：iPod `os`、`watch(fn)`；NDSL `library`，变化时发 `ndsl:state`；F1 `dash`；哈苏 `shots`、`setPhoto`、`engrave`。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
 - 需要自己处理手指的区域（游戏、拖动）加属性 `data-own-touch`，否则上下滑会滚动页面。

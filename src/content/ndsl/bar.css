@@ -1,0 +1,55 @@
+/* The four categories above the shelf (their look: .nds-choice in style.css). They stay at the top of the window. */
+
+.nds-bar {
+  --unit: 46px;
+  position: sticky;
+  --up: -52px;
+  top: calc(66px + var(--safe-top));
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 0 14px;
+  transition: transform 340ms cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+#logo.is-away ~ #content .nds-bar.is-stuck { transform: translateY(var(--up)); }
+/* Held at the top, ink runs down behind it: what passes there must not mix with the words.
+   Until then it is as good as transparent, but painted: doing that on the way would hold up the scrolling. */
+.nds-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - 50vw);
+  bottom: -60px;
+  width: 100vw;
+  height: 280px;
+  background: linear-gradient(var(--blue), var(--blue)) 0 0 / 100% 233px no-repeat, var(--run-blue) 0 232px / 480px 52px repeat-x, var(--run-edge) 0 237px / 480px 52px repeat-x;
+  opacity: 0.001;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition: transform 240ms ease-in, opacity 0s 240ms;
+  will-change: transform, opacity;
+}
+.nds-bar.is-stuck::before { opacity: 1; pointer-events: auto; transform: none; transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1); }
+.nds-bar .nds-choice { --tilt: -3deg; font-size: 24px; }
+.nds-bar .nds-choice:nth-child(even) { --tilt: 2deg; }
+.nds-bar .nds-emblem { display: none; }
+.nds-bar .is-latin { font-size: 0.95em; }
+.nds-bar .nds-jag { inset: -10% -4%; }
+.nds-bar .nds-jag::after { inset: 3px 4px; }
+.nds-bar .nds-spot { inset: -56% -9%; }
+
+@media (max-width: 899px) {
+  :lang(en) .nds-bar .nds-choice { font-size: 19px; }
+}
+@media (min-width: 900px) {
+  .nds-bar { --unit: 54px; --up: -62px; top: 80px; gap: 18px; }
+  .nds-bar .nds-choice { font-size: 30px; }
+}
+
+/* A phone held sideways: the logo is in the corner, so the bar can stay beside it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .nds-bar { --up: 0px; top: 14px; max-width: min(620px, 100vw - 250px); }
+}

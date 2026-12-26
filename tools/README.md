@@ -37,6 +37,7 @@ node tools/content/covers.mjs      # 收藏的封面 → NDSL 页
 node tools/content/projects.mjs    # 用 gh 更新 GitHub 项目的数据 → F1 页
 node tools/pipeline/pixel-font.mjs # 改了 iPod 的文字以后：重裁像素字体
 node tools/pipeline/ndsl-font.mjs  # 改了收藏清单或 NDSL 页文字以后：重裁粗体字
+node tools/pipeline/f1-font.mjs    # F1 页的西文细体字，一般不用重跑
 ```
 
 截图脚本会打印控制台报错和失败的请求，有问题时退出码为 1。
