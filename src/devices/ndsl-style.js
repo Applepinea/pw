@@ -3,20 +3,21 @@
  * All colours are here and nowhere else: the page gets them as CSS variables (--pink, --blue, ...).
  */
 export const COLOR = {
-  pink: '#6a45ff', // upper screen and shelf
-  blue: '#eaff3d', // lower screen and an opened item
-  rose: '#9a50ff', // patterns on pink
-  deep: '#c4f02a', // patterns on blue
-  neon: '#eaff3d', // in small doses: what is chosen, tape, numbers
-  mark: '#6a45ff', // behind what is chosen on blue
-  label: '#ffffff', // the tape on the title card
-  ink: '#0d0d0d',
+  pink: '#3dc9fe', // upper screen and shelf
+  blue: '#1a56f0', // lower screen and an opened item
+  rose: '#1d92f6', // patterns on pink
+  deep: '#0727c3', // patterns on blue
+  neon: '#6afdfe', // in small doses: what is chosen, tape, numbers
+  mark: '#fd0a14', // behind what is chosen on blue
+  label: '#6afdfe', // the tape on the title card
+  ink: '#020227',
   paper: '#ffffff',
 };
 
+
 /** Ink that pours over the window, one after the other: to another category, and to an opened item */
-export const WIPE = [COLOR.blue, COLOR.pink, COLOR.ink];
-export const SHEET = [COLOR.ink, COLOR.rose, COLOR.blue];
+export const WIPE = [COLOR.paper, COLOR.blue, COLOR.deep];
+export const SHEET = [COLOR.deep, COLOR.paper, COLOR.blue];
 
 /** In the order of the lower screen: two above, two below. */
 export const CATEGORIES = ['anime', 'films', 'games', 'music'];
@@ -56,11 +57,11 @@ export const EMBLEM = [
  * @type {[string | null, string, number, number, number, number][]}
  */
 const LOOKS = [
-  [COLOR.paper, COLOR.ink, 0, 1.06, -6, -0.02],
-  [COLOR.pink, COLOR.paper, 2, 0.9, 5, 0.05],
+  [COLOR.paper, COLOR.deep, 0, 1.06, -6, -0.02],
+  [COLOR.blue, COLOR.paper, 2, 0.9, 5, 0.05],
   [null, COLOR.paper, 1, 1.1, -3, -0.04],
-  [COLOR.blue, COLOR.ink, 0, 0.96, 7, 0.03],
-  [COLOR.pink, COLOR.paper, 2, 0.92, -4, 0],
+  [COLOR.neon, COLOR.ink, 0, 0.96, 7, 0.03],
+  [COLOR.blue, COLOR.paper, 2, 0.92, -4, 0],
 ];
 /** Every word begins with another look, but always has the same one. */
 export function cut(word, from = 0) {
