@@ -384,8 +384,6 @@ black = simple('black', (0.004, 0.0045, 0.005), 0.6)
 gap_mat = simple('gap', (0.035, 0.055, 0.06), 0.9)
 rubber = simple('jack', (0.03, 0.036, 0.04), 0.55)
 print_mat = simple('print', (0.16, 0.21, 0.22), 0.7)
-logo_mat = mat.copy()                       # a shade deeper than the lid, as light hardly gets into the channel
-logo_mat.name = 'logo'
 gold = simple('gold', (0.7, 0.45, 0.16), 0.35, 1)
 led = simple('led', (0.10, 0.42, 0.01), 0.5, 0, (0.05, 0.30, 0.0))
 
@@ -490,8 +488,65 @@ def cover(inset, y, z_end):
     return [(ring[0][0], z_end), *[(x, z) for x, z, _, _ in ring], (ring[-1][0], z_end)]
 
 
-# Logo: two frames pressed into the lid, a round-bottomed channel each.
-LOGO, LOGO_W, LOGO_D = [(-6.35, 6.35, pz - 5.2, pz + 5.2) for pz in (-4.95, 6.2)], 1.05, 0.42
+# The deck's texture runs evenly along x and z: (u, v) = (x, z, 1) @ DECK_UV. Points of other parts are left out.
+rows_ = [(c.x / 1e-3, -c.y / 1e-3, *base.data.uv_layers[0].data[li].uv) for p in base.data.polygons if p.normal.z > 0.99
+         for li in p.loop_indices for c in [base.data.vertices[base.data.loops[li].vertex_index].co] if abs(c.z / 1e-3 - 1.63) < 0.02]
+rows_ = np.array(rows_)
+at, to = np.c_[rows_[:, :2], np.ones(len(rows_))], rows_[:, 2:]
+far = (abs(rows_[:, 0]) > 60) & (abs(to - np.array(uv)).max(1) > 0.02)
+DECK_UV = np.linalg.lstsq(at[far], to[far], rcond=None)[0]
+for _ in range(12):
+    err = abs(at @ DECK_UV - to).max(1)
+    good = err <= max(np.median(err) * 2, 1e-3)
+    DECK_UV = np.linalg.lstsq(at[good], to[good], rcond=None)[0]
+print('DECK UV', DECK_UV.round(5).tolist(), 'fits', good.mean().round(2), 'error', err[good].max().round(4))
+assert good.mean() > 0.5 and err[good].max() < 0.004
+
+# Shades of the lid's plastic from dark to light, for the logo. Painted where the texture held the screens.
+SHADE = (0.03, 0.74, 0.21, 0.78)                # u0, v0, u1, v1, v from the top
+SHADES = (0.7, 1.1)
+for img in bpy.data.images:
+    if not any(k in img.name for k in ('baseColor', 'normal', 'metallicRoughness')):
+        continue
+    a = pixels(img)
+    h, w = a.shape[:2]
+    plain = a[int((1 - uv[1]) * h), int(uv[0] * w), :3].copy()
+    x0, x1 = int(SHADE[0] * w), int(SHADE[2] * w)
+    a[int(SHADE[1] * h):int(SHADE[3] * h), x0 - 8:x1 + 8, :3] = plain
+    if 'baseColor' in img.name:
+        a[int(SHADE[1] * h):int(SHADE[3] * h), x0:x1, :3] = np.clip(plain * np.linspace(*SHADES, x1 - x0)[None, :, None], 0, 1)
+    if 'metallicRoughness' in img.name:
+        # Baked shadow on the deck: replaced by an even one under the hinge, which the screen's block gets as well.
+        vv, uu = np.mgrid[0:h, 0:w]
+        m = np.linalg.inv(DECK_UV[:2].T)
+        du, dv = (uu + 0.5) / w - DECK_UV[2, 0], 1 - (vv + 0.5) / h - DECK_UV[2, 1]
+        X, Z = m[0, 0] * du + m[0, 1] * dv, m[1, 0] * du + m[1, 1] * dv
+        area = (abs(X) > 34.8) & (abs(X) < 63.4) & (Z > -30.4) & (Z < 33.4)
+        a[:, :, 0] = np.where(area, plain[0] * (1 - 0.5 * np.exp(-(np.maximum(Z + 27, 0) / 2.8) ** 2)), a[:, :, 0])
+    store(img, a)
+
+
+def deck_uv(o):
+    """Give a part of the lower half the deck's texture, from a plain strip beside the D-pad."""
+    layer = o.data.uv_layers[0].data
+    for l in o.data.loops:
+        z = min(max(-o.data.vertices[l.vertex_index].co.y / 1e-3, -30), 32)
+        layer[l.index].uv = np.array((-61.5, z, 1)) @ DECK_UV
+    return o
+
+
+def shaded(o, shades):
+    """One shade for every point, in the order they were made."""
+    layer = o.data.uv_layers[0].data
+    for l in o.data.loops:
+        t = (shades[l.vertex_index] - SHADES[0]) / (SHADES[1] - SHADES[0])
+        layer[l.index].uv = (SHADE[0] + (SHADE[2] - SHADE[0]) * min(max(t, 0.005), 0.995), 1 - (SHADE[1] + SHADE[3]) / 2)
+    return o
+
+
+# Logo: two raised frames, round on top. The site's light comes from the player's side, which makes a ridge seen from
+# above look like a groove; so its normals are mirrored front to back, as if lit from the top, with a soft shadow below.
+LOGO, LOGO_W, LOGO_H = [(-6.35, 6.35, pz - 5.2, pz + 5.2) for pz in (-4.95, 6.2)], 1.1, 0.4
 
 
 def frame_line(x0_, x1_, z0_, z1_, r, seg=6):
@@ -502,18 +557,22 @@ def frame_line(x0_, x1_, z0_, z1_, r, seg=6):
     return pts
 
 
-islands, cuts = [], []
 for box in LOGO:
     line = frame_line(*box, 1.9)
-    channel = []
-    for t in np.linspace(-1, 1, 9):                         # from the outer edge over the bottom to the inner one
-        d, slope = LOGO_W * (t + 1) / 2, 4 * LOGO_D / LOGO_W * t
-        channel.append([((x - nx * d, TOP_Y - LOGO_D * (1 - t * t), z - nz * d), (nx * slope, 1, nz * slope)) for x, z, nx, nz in line])
-    tray.append(sheet('logo', logo_mat, channel, close=True))
-    cuts.append([(x, z) for x, z, _, _ in line])
-    islands.append([(x - nx * LOGO_W, z - nz * LOGO_W) for x, z, nx, nz in line])
-tray.append(flat('tray_top', mat, cover(outer[-1][0], outer[-1][1], HZ + 3), outer[-1][1], True, cuts))
-tray += [flat('logo_inside', mat, line, TOP_Y, True) for line in islands]
+    ridge = []
+    for t in np.linspace(-1, 1, 9):                         # from the outer edge over the top to the inner one
+        d, slope = LOGO_W * (t + 1) / 2, -4 * LOGO_H / LOGO_W * t
+        ridge.append([((x - nx * d, TOP_Y - 0.01 + LOGO_H * (1 - t * t), z - nz * d), (nx * slope, 1, nz * slope)) for x, z, nx, nz in line])
+    o = shaded(sheet('logo', mat, ridge, close=True), [1 - 0.12 * max(0, q[1][2]) / math.hypot(1, q[1][0], q[1][2]) for row in ridge for q in row])
+    o.data.normals_split_custom_set_from_vertices([P(q[1][0], q[1][1], -q[1][2]).normalized() for row in ridge for q in row])
+    tray.append(o)
+    for grow, drop, dark in ((1.1, 0.6, 0.72), (-0.8, 0.5, 0.8)):      # outside, inside
+        d0 = 0 if grow > 0 else -LOGO_W
+        soft = [[((x + nx * (d0 + grow * t), TOP_Y + 0.03 - 0.02 * t, z + nz * (d0 + grow * t) + drop * t * (nz * grow > 0)), (0, 1, 0)) for x, z, nx, nz in line]
+                for t in (0, 0.35, 0.7, 1)]
+        tone = [1 - (1 - dark) * (1 - t) ** 1.5 * (0.35 + 0.65 * max(0, nz * (1 if grow > 0 else -1))) for t in (0, 0.35, 0.7, 1) for _, _, nx, nz in line]
+        tray.append(shaded(sheet('logo_shadow', mat, soft, close=True), tone))
+tray.append(flat('tray_top', mat, cover(outer[-1][0], outer[-1][1], HZ + 3), outer[-1][1], True))
 tray.append(flat('tray_floor', mat, cover(wall[-1][0], FLOOR_Y, HZ + 3.6), FLOOR_Y, False))
 # End faces next to the caps, following their curve.
 heights = [RIM_Y, RIM_Y + 0.25, 3.5, FLOOR_Y - 1.1, *[w[1] for w in wall[5:]], 6.6, 7.4, *[o_[1] for o_ in outer[2:]]]
@@ -756,17 +815,40 @@ bm.free()
 lx0, lx1, lz0, lz1 = screen_box(bottom)
 E2 = 0.9                                        # black border
 step = (lx0 - E2 - 3.0, lx1 + E2 + 3.0, lz0 - E2 - 2.8, lz1 + E2 + 2.7)
-block = (step[0] - 1.15, step[1] + 1.15, -28.75, step[3] + 1.15)      # ends under the hinge, close to the barrel
-line = [q for q in frame_line(*block, 1.7, 8) if q[1] > 0]
-line = [(block[1], block[2], 1, 0), *line, (block[0], block[2], -1, 0)]
-spread = lambda nx, nz: 2.4 * nx * nx + 1.3 * nz * nz  # noqa: E731  how far the curve reaches out
-rise, rows = (BLOCK - DECK - 0.2) / (1 - math.cos(math.radians(75))), []
-for t in np.radians(np.linspace(0, 75, 9)):
-    rows.append([((x + nx * spread(nx, nz) * (1 - math.sin(t)), DECK + 0.015 + rise * (1 - math.cos(t)), z + nz * spread(nx, nz) * (1 - math.sin(t))),
-                  (nx * rise * math.sin(t), spread(nx, nz) * math.cos(t) + 1e-4, nz * rise * math.sin(t))) for x, z, nx, nz in line])
-for t in np.radians(np.linspace(72, 0, 5)):
-    d = 0.25 * (1 - math.sin(t))
-    rows.append([((x - nx * d, BLOCK - 0.25 * (1 - math.cos(t)), z - nz * d), (nx * math.sin(t), math.cos(t), nz * math.sin(t))) for x, z, nx, nz in line])
+block = (step[0] - 1.25, step[1] + 1.25, -28.75, step[3] + 1.4)
+corner = [q for q in frame_line(*block, 2.2, 8) if q[1] > 0]
+sides = np.linspace(block[2], block[3] - 2.2, 14)[:-1]
+under = np.linspace(-30.4, block[2], 6)[:-1]            # goes on below the barrel, following it, so no end shows
+line = [(block[1], z, 1, 0) for z in (*under, *sides)] + corner + [(block[0], z, -1, 0) for z in (*sides[::-1], *under[::-1])]
+SOFT = 0.6                                              # the curve starts this far inside the block's edge
+
+
+def reach_out(z, nx, nz):
+    """Width of the curve: wide in front, narrow beside the buttons, and flaring out towards the hinge."""
+    t = min(max((-10 - z) / 14, 0), 1)
+    return (2.25 + 2.6 * t * t * (3 - 2 * t)) * nx * nx + 2.3 * nz * nz
+
+
+def below_barrel(y, z):
+    r = HR + 0.12
+    return min(y, HY - math.sqrt(r * r - (z - HZ) ** 2)) if abs(z - HZ) < r else y
+
+
+def slope_at(u):
+    """One S-curve from the top (u = 0) to the deck (1), steeper near the top: height 1..0."""
+    return 0.5 + 0.5 * math.cos(math.pi * u ** 0.72)
+
+
+rows = []
+for u in np.linspace(0, 1, 15):
+    dh = (slope_at(max(u - 0.01, 0)) - slope_at(min(u + 0.01, 1))) / (min(u + 0.01, 1) - max(u - 0.01, 0))
+    row = []
+    for x, z, nx, nz in line:
+        w_ = reach_out(z, nx, nz) + SOFT
+        d, side = u * w_ - SOFT, dh * (BLOCK - DECK) / w_
+        zz = z + nz * d
+        row.append(((x + nx * d, below_barrel(DECK + 0.015 + (BLOCK - DECK - 0.015) * slope_at(u), zz), zz), (nx * side, 1, nz * side)))
+    rows.append(row)
 up = lambda b_, r, hole=False: rect(b_[0], b_[1], -b_[3], -b_[2], r, hole)  # noqa: E731  for plates turned up
 grown = lambda d: (lx0 - d, lx1 + d, lz0 - d, lz1 + d)  # noqa: E731
 matte = mat.copy()
@@ -775,12 +857,14 @@ coat = next(n for n in matte.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inp
 for link in list(coat.links):
     matte.node_tree.links.remove(link)
 coat.default_value = 0
-inner_line = [(x - nx * 0.25, z - nz * 0.25) for x, z, nx, nz in line]
+inner_line = [(x - nx * SOFT, z - nz * SOFT) for x, z, nx, nz in line if z >= block[2] - 1e-6]
+tuck = [[((x, below_barrel(BLOCK, z), z), (0, 1, 0)) for x in (block[0] + SOFT, block[1] - SOFT)] for z in (*under, block[2])]
 hole_line = frame_line(step[0] - 0.12, step[1] + 0.12, step[2] - 0.12, step[3] + 0.12, 1.3)
 lip = [[((x - nx * d, y, z - nz * d), (-nx * side, up_, -nz * side)) for x, z, nx, nz in hole_line]
        for d, y, side, up_ in ((-0.1, BLOCK, 0, 1), (0.03, BLOCK - 0.06, 0.7, 0.7), (0.08, BLOCK - 0.18, 1, 0), (0.12, FRAME - 0.05, 1, 0))]
-bits += [sheet('block', mat, rows),
-         flat('rim', mat, inner_line, BLOCK, True, [[(x + nx * 0.1, z + nz * 0.1) for x, z, nx, nz in hole_line]]),
+bits += [deck_uv(sheet('block', mat, rows)),
+         deck_uv(flat('rim', mat, inner_line, BLOCK, True, [[(x + nx * 0.1, z + nz * 0.1) for x, z, nx, nz in hole_line]])),
+         deck_uv(sheet('tuck', mat, tuck)),
          sheet('step', mat, lip, close=True),
          turned(plate('frame', matte, [up(step, 1.18), up(grown(E2), 0.6, True)], -FRAME * 1e-3, -(LCD - 0.1) * 1e-3, 0.12e-3, 2), 'up'),
          flat('border', black, [(x, z) for x, z, _, _ in frame_line(*grown(E2 + 0.1), 0.6)], LCD - 0.05, True)]
