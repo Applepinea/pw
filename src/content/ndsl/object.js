@@ -1,5 +1,5 @@
 import { FORMATS } from './formats.js';
-import { coverHtml, escape, pick } from './cover.js';
+import { coverHtml, coverOf, escape, pick } from './cover.js';
 import { MEDIA } from './media.js';
 
 /**
@@ -10,9 +10,18 @@ import { MEDIA } from './media.js';
 const box = (list) => ['left', 'top', 'width', 'height'].map((k, i) => `${k}:calc(var(--mm)*${list[i]})`).join(';');
 const inset = (list) => `inset:${list.map((v) => `calc(var(--mm)*${v})`).join(' ')}`;
 
-/** The printed front: picture, platform band, shine. */
-function front(item, format, lang) {
-  const { size: [w, h], art, strip, mark, badge, align, kind } = format;
+/** What is not picture on a scan of the real box, the console's band above all: how much, at the top, right, bottom and left. */
+function bandOf(item, { size: [w, h], art, strip, kind, scan }) {
+  if (!coverOf(item)?.box || scan) return undefined;
+  const [across, up] = kind === 'box' ? [w, h] : [w - art[1] - art[3], h - art[0] - art[2]];
+  return ['top', 'right', 'bottom', 'left'].map((side, i) => ((side === strip?.[0] ? strip[1] : 0) + (kind === 'box' ? art[i] : 0)) / (i % 2 ? across : up));
+}
+
+/** The printed front: picture, platform band, shine. A scan is all of it at once. */
+function front(item, format, lang, small) {
+  const { size: [w, h], art, strip, mark, badge, align, kind, scan } = format;
+  const shine = kind === 'case' || kind === 'tape' ? '<i class="nds-shine"></i>' : '';
+  if (coverOf(item)?.box && scan !== 'bare') return `<div class="nds-art" style="${inset(kind === 'box' ? [0, 0, 0, 0] : art)}">${coverHtml(item, { ratio: 1, lang, small, whole: true })}</div>${shine}`;
   const [side, breadth, bg, color, text, letters] = strip ?? [];
   const room = [...art];
   if (side === 'top') room[0] += breadth;
@@ -30,14 +39,14 @@ function front(item, format, lang) {
     band = `<b class="nds-strip is-${side}${align ? ` at-${align}` : ''}" style="${box(place)};background:${bg};color:${color}${letters ? `;font-size:calc(var(--mm)*${letters})` : ''}"><span${across ? ' class="is-tall"' : ''}>${text}</span>${mark ? `<i class="nds-mark">${mark}</i>` : ''}</b>`;
   }
   if (badge) band += `<b class="nds-badge" style="${box(badge)};background:${badge[4]}">${badge[5]}</b>`;
-  return `<div class="nds-art" style="${inset(room)}">${coverHtml(item, { ratio, lang })}</div>${band}${kind === 'case' || kind === 'tape' ? '<i class="nds-shine"></i>' : ''}`;
+  return `<div class="nds-art" style="${inset(room)}">${coverHtml(item, { ratio, lang, small })}</div>${band}${shine}`;
 }
 
 function media(item, format, lang) {
   const m = MEDIA[format.media];
   const [w, h] = m.size;
   const size = `--mw:${w};--mh:${h};--lift:${m.lift ?? 1}${m.middle ? ';--at:50%' : ''}`;
-  const print = (ratio) => coverHtml(item, { ratio, lang, plain: true });
+  const print = (ratio) => coverHtml(item, { ratio, lang, plain: true, cut: bandOf(item, format) });
   if (format.media === 'record') {
     const grooves = [146, 134, 121, 108, 95, 82, 69].map((r) => `<circle cx="150" cy="150" r="${r}"/>`).join('');
     return `<div class="nds-media is-record" style="${size}"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="150" fill="#141216"/><g fill="none" stroke="#38343d" stroke-width="1.6">${grooves}</g><path fill="#fff" opacity=".13" d="M150 150L40 48A150 150 0 0 1 84 15ZM150 150L260 252A150 150 0 0 1 216 285Z"/></svg><div class="nds-label" style="left:33%;top:33%;width:34%;height:34%;border-radius:50%">${print(1)}</div><i class="nds-hole"></i></div>`;
@@ -61,12 +70,13 @@ export function objectHtml(item, { lang, whole = false }) {
   const { size: [w, h, d], kind, shell, inside = shell, spine } = format;
   const title = escape(pick(item.title, lang));
   const face = (cls, html = '', style = '') => `<div class="nds-face ${cls}"${style && ` style="${style}"`}>${html}</div>`;
-  const cover = face('is-front', front(item, format, lang));
+  const cover = face('is-front', front(item, format, lang, !whole));
   const back = spine ? face('is-spine', `<span>${title}</span>`, `background:${spine[0]};color:${spine[1]}`) : '';
   let parts = back + cover;
   if (whole && kind === 'case') {
-    const lining = format.manual ? `<div class="nds-manual">${coverHtml(item, { ratio: (w * 0.76) / (h * 0.82), lang })}</div>`
-      : `<div class="nds-print">${coverHtml(item, { ratio: w / h, lang, plain: true })}</div><i class="nds-tint" style="opacity:${format.print}"></i>`;
+    const cut = bandOf(item, format);
+    const lining = format.manual ? `<div class="nds-manual">${coverHtml(item, { ratio: (w * 0.76) / (h * 0.82), lang, cut })}</div>`
+      : `<div class="nds-print">${coverHtml(item, { ratio: w / h, lang, plain: true, cut })}</div><i class="nds-tint" style="opacity:${format.print}"></i>`;
     const { size: [mw, mh], round, middle } = MEDIA[format.media];
     parts = face('is-tray', `<i class="nds-well${round ? ' is-round' : ''}${middle ? ' is-middle' : ''}" style="--mw:${mw};--mh:${mh}"></i>${media(item, format, lang)}`)
       + `<div class="nds-hinge">${back}${face('is-spine-in')}<div class="nds-lid">${cover}${face('is-inner', lining)}</div></div>`;

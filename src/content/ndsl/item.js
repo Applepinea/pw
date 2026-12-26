@@ -1,8 +1,9 @@
 import { COLOR } from '../../devices/ndsl-style.js';
 import { FORMATS } from './formats.js';
-import { coverOf, escape, pick } from './cover.js';
+import { creditOf, escape, pick } from './cover.js';
 import { burstHtml } from './letters.js';
 import { objectHtml, openSize } from './object.js';
+import { nameOf } from './platforms.js';
 import { createPour } from './pour.js';
 
 const FLY_MS = 680;
@@ -29,9 +30,10 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   const format = FORMATS[item.format];
   const title = pick(item.title, lang);
   const note = pick(item.note, lang);
-  const maker = pick(item.by, lang);
-  const credit = coverOf(item);
-  const facts = [pick(format.name, lang), item.year, maker].filter(Boolean);
+  const [about, kind, maker] = [item.about, item.genre, item.by].map((v) => pick(v, lang));
+  const [words, source, author] = creditOf(item) ?? [];
+  // A digital edition that names its console says both.
+  const facts = [nameOf(item, lang), item.platform && pick(format.name, lang), item.year, maker, kind].filter(Boolean);
   const opens = Boolean(format.media);
   const still = isStill();
 
@@ -45,9 +47,10 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
     <div class="nds-info">
       <h2><span>${escape(title)}</span></h2>
       <ul class="nds-facts">${facts.map((f, i) => `<li style="--n:${i}">${escape(f)}</li>`).join('')}${item.sample ? `<li class="is-sample" style="--n:${facts.length}">${text.sample}</li>` : ''}</ul>
+      ${about ? `<p class="nds-about">${escape(about)}</p>` : ''}
       ${item.rating ? starsHtml(item.rating, text.rating.replace('{n}', item.rating)) : ''}
       ${note ? `<p class="nds-note">${escape(note)}</p>` : ''}
-      ${credit?.source ? `<p class="nds-credit"><a href="${escape(credit.source)}" target="_blank" rel="noopener">${escape(text.cover.replace('{author}', credit.author))} · SteamGridDB</a></p>` : ''}
+      ${words ? `<p class="nds-credit"><a href="${source}" target="_blank" rel="noopener">${escape(text[words].replace('{author}', author))}</a></p>` : ''}
     </div>
     <button type="button" class="nds-back" autofocus><span>${text.back}</span></button>`;
   host.append(el);

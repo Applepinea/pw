@@ -3,7 +3,7 @@ import { FORMATS } from './formats.js';
 import { escape, pick } from './cover.js';
 import { cutHtml, emblemHtml } from './letters.js';
 import { objectHtml } from './object.js';
-import { platformOf, platformsHtml } from './platforms.js';
+import { nameOf, platformOf, platformsHtml } from './platforms.js';
 import library from './library.json';
 
 const COLUMNS = [[1180, 5], [900, 4], [620, 3], [0, 2]]; // from this width on, so many side by side
@@ -13,7 +13,6 @@ const SETTLE_MS = 700;
 const FIRST = 2; // rows that are built right away and stay, so nothing is built during the camera move
 
 const known = (item) => item.id && FORMATS[item.format];
-export const nameOf = (item, lang) => pick(FORMATS[item.format].short ?? FORMATS[item.format].name, lang);
 
 /**
  * The shelf of one category: rows of objects standing on planks. Only rows near the window hold real objects.
@@ -35,10 +34,21 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
     else delete row.dataset.built;
     const items = rows.get(row);
     row.querySelectorAll('.nds-obj').forEach((o, i) => { o.innerHTML = on ? objectHtml(items[i], { lang }) : ''; });
+    // Names far away are not drawn, but searching the page still finds them.
+    row.querySelectorAll('.nds-tag').forEach((tag) => (on ? tag.removeAttribute('hidden') : tag.setAttribute('hidden', 'until-found')));
   }
 
+  // Hundreds of rows: whatever is far away costs next to nothing (style.css), and is not asked whether it is seen.
   const near = new IntersectionObserver((list) => {
-    for (const { target, isIntersecting } of list) if (rows.has(target)) build(target, isIntersecting);
+    for (const { target, isIntersecting, boundingClientRect: { top } } of list) {
+      if (!rows.has(target)) continue;
+      build(target, isIntersecting);
+      if (isIntersecting) seen.observe(target);
+      else {
+        seen.unobserve(target);
+        target.classList.toggle('is-in', top < 0);
+      }
+    }
   }, { rootMargin: '70% 0px' });
 
   // Its things jump up when a row comes in from below, and sink when it leaves that way. What has gone past the top stays.
@@ -52,7 +62,7 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
       const title = pick(item.title, lang);
       return `<li style="--i:${i}"><button type="button" class="nds-pick" data-id="${escape(item.id)}" aria-label="${escape(text.pick.replace('{title}', title))}">
         <span class="nds-stand"><span class="nds-obj" style="--ow:${w};--oh:${h};--mm:calc(var(--shelf) * ${shelf})"></span></span>
-        <span class="nds-tag"><b>${escape(title)}</b><small>${escape(nameOf(item, lang))}${item.sample ? `<em>${text.sample}</em>` : ''}</small></span>
+        <span class="nds-tag" hidden="until-found"><b>${escape(title)}</b><small>${escape(nameOf(item, lang, true))}${item.sample ? `<em>${text.sample}</em>` : ''}</small></span>
       </button></li>`;
     }).join('')}</ul>`;
   }
@@ -83,10 +93,10 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
     el.querySelectorAll('ul').forEach((row, i) => {
       rows.set(row, groups[i]);
       row.classList.toggle('is-kept', i < kept);
-      if (i < FIRST) build(row, true);
-      else near.observe(row);
+      if (i >= FIRST) near.observe(row);
+      else build(row, true);
     });
-    for (const part of el.children) seen.observe(part);
+    for (const part of el.children) if (!rows.has(part) || part.dataset.built) seen.observe(part);
     // Lower or higher boxes: the planks slide to their new height.
     const moves = were.map((y, i) => [el.querySelectorAll('.nds-row')[i], y]).map(([row, y]) => [row, y - plank(row)]);
     for (const [row, y] of moves) if (y) row.animate([{ translate: `0 ${y}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.3,1)' });
@@ -108,11 +118,11 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
   function narrow(button) {
     if (button.dataset.platform === platform) return;
     platform = button.dataset.platform;
-    const strip = button.parentElement;
-    strip.classList.add('is-used');
-    for (const other of strip.children) other.setAttribute('aria-pressed', String(other === button));
+    const line = button.parentElement;
+    line.parentElement.classList.add('is-used');
+    for (const other of line.parentElement.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
     const behavior = isStill() ? 'instant' : 'smooth';
-    strip.scrollTo({ left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2, behavior });
+    line.scrollTo({ left: button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2, behavior });
     // However few there are, the page stays long enough not to slip from under the finger.
     el.style.minHeight = `${Math.ceil(window.innerHeight - el.getBoundingClientRect().top)}px`;
     if (isStill()) {
@@ -136,8 +146,8 @@ export function createShelf({ el, lang, text, isStill, onPick }) {
   }
   window.addEventListener('resize', onResize);
   el.addEventListener('click', (e) => {
-    const strip = e.target.closest('[data-platform]');
-    if (strip) narrow(strip);
+    const platformButton = e.target.closest('[data-platform]');
+    if (platformButton) narrow(platformButton);
     const button = e.target.closest('.nds-pick');
     if (!button || sinking) return;
     const row = button.closest('.nds-row');

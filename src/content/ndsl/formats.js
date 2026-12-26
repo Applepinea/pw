@@ -18,10 +18,11 @@
  *   size: [number, number, number], shell: string, inside?: string, art: [number, number, number, number],
  *   strip?: ['top' | 'bottom' | 'left' | 'right' | 'tag', number, string, string, string, number?], align?: 'center' | 'end', mark?: string,
  *   badge?: [number, number, number, number, string, string], spine?: [string, string],
- *   media?: string, manual?: boolean, print?: number, square?: boolean, shelf?: number
+ *   media?: string, manual?: boolean, print?: number, square?: boolean, shelf?: number, scan?: 'bare' | 'full'
  * }} Format  name: in full, also over the shelf (platforms.js). short: for narrow labels. manual: a booklet in the lid. print: the lid is see-through and shows the back of
  *   the cover, with this much of the plastic's colour over it. square: takes a square picture, not an upright one.
- *   shelf: drawn smaller than life next to the others
+ *   shelf: drawn smaller than life next to the others. scan: those of this box (covers.mjs) come without the console's band
+ *   (bare), or have none that could be told from the picture (full)
  */
 
 import { FOUR, GBC, PS, SIXTY_FOUR, SWITCH, SWITCH2_BAND, VITA_BAND, swirl } from './signs.js';
@@ -36,6 +37,8 @@ const TRAY = { ...JEWEL, shell: DARK }; // the black tray shows behind the hinge
 const CLAMSHELL = { kind: 'case', size: [130, 180, 27], shell: '#17161a', art: [1, 1, 1, 0], media: 'md', manual: true };
 const CARDBOARD = { kind: 'box', square: true, size: [127, 127, 22], art: [0, 0, 0, 0] };
 const LYING = { kind: 'box', square: true, size: [179, 125, 32], shelf: 0.8 }; // Super NES and Nintendo 64 outside Japan
+
+const DIGITAL = { kind: 'flat', size: [104, 154, 0], shell: '#fff', art: [3, 3, 3, 3] };
 
 const SILVER = 'linear-gradient(90deg, #92949c, #e0e1e6)';
 
@@ -58,7 +61,7 @@ export const FORMATS = {
   '3ds': { name: 'Nintendo 3DS', kind: 'case', square: true, size: [137, 124, 14], shell: '#f1f2f3', art: [3, 3, 3, 1], strip: ['right', 13, '#e4e5e8', '#c8102e', 'NINTENDO 3DS'], spine: ['#f1f2f3', '#c8102e'], media: '3ds', manual: true },
   ds: { name: 'Nintendo DS', kind: 'case', square: true, size: [137, 124, 16], shell: DARK, art: [3, 3, 3, 1], strip: ['left', 14, '#111013', '#fff', 'NINTENDO DS'], spine: ['#111013', '#fff'], media: 'ds', manual: true },
   gba: { name: 'Game Boy Advance', short: 'GBA', ...CARDBOARD, shell: '#b7b9c0', strip: ['left', 18, SILVER, '#1f2230', 'GAME BOY ADVANCE'], spine: ['#d6d7de', '#1f2230'], media: 'gba' },
-  'gba-jp': { name: { zh: 'Game Boy Advance（日版）', en: 'Game Boy Advance (Japan)' }, short: { zh: 'GBA 日版', en: 'GBA (JP)' }, kind: 'box', square: true, size: [135, 86, 20], shell: '#eceef1', art: [0, 0, 0, 0], strip: ['top', 14, '#eceef1', '#1f2230', 'GAME BOY ADVANCE'], spine: ['#eceef1', '#1f2230'], media: 'gba' },
+  'gba-jp': { name: { zh: 'Game Boy Advance（日版）', en: 'Game Boy Advance (Japan)' }, short: { zh: 'GBA 日版', en: 'GBA (JP)' }, kind: 'box', square: true, scan: 'full', size: [135, 86, 20], shell: '#eceef1', art: [0, 0, 0, 0], strip: ['top', 14, '#eceef1', '#1f2230', 'GAME BOY ADVANCE'], spine: ['#eceef1', '#1f2230'], media: 'gba' },
   gbc: { name: 'Game Boy Color', short: 'GBC', ...CARDBOARD, shell: '#b7b9c0', strip: ['left', 18, SILVER, '#262b66', GBC, 10], spine: ['#d6d7de', '#262b66'], media: 'gbc' },
   'gbc-jp': { name: { zh: 'Game Boy Color（日版）', en: 'Game Boy Color (Japan)' }, short: { zh: 'GBC 日版', en: 'GBC (JP)' }, kind: 'box', size: [96, 120, 22], shell: '#17161a', art: [0, 0, 0, 0], strip: ['left', 15, '#17161a', '#fff', GBC, 9], spine: ['#17161a', '#fff'], media: 'gbc' },
   gb: { name: 'Game Boy', ...CARDBOARD, shell: '#b9b8b2', strip: ['left', 18, '#cfcec8', '#2a2f7a', 'GAME BOY'], spine: ['#cfcec8', '#2a2f7a'], media: 'gb' },
@@ -80,7 +83,7 @@ export const FORMATS = {
   'saturn-jp': { name: { zh: 'Sega Saturn（日版）', en: 'Sega Saturn (Japan)' }, short: { zh: 'Sega Saturn 日版', en: 'Sega Saturn (JP)' }, ...TRAY, strip: ['left', 13, 'linear-gradient(90deg, #97803f, #efe0ab 60%, #c3a75f)', '#17161a', 'SEGA SATURN', 9.6], spine: ['#d3b86f', '#17161a'] },
   md: { name: 'Sega Mega Drive', short: 'Mega Drive', ...CLAMSHELL, strip: ['left', 23, 'radial-gradient(circle, #4b92d8 28%, #0000 32%) 0 0 / calc(var(--mm) * 3) calc(var(--mm) * 3), #1d5fae', '#fff', 'MEGA DRIVE', 19], spine: ['#1d5fae', '#fff'] },
   'md-jp': { name: { zh: 'Sega Mega Drive（日版）', en: 'Sega Mega Drive (Japan)' }, short: { zh: 'Mega Drive 日版', en: 'Mega Drive (JP)' }, ...CLAMSHELL, strip: ['top', 10, '#fbfbf8', '#2c55a8', 'Mega Drive Cartridge', 6.4], spine: ['#fbfbf8', '#17161a'] },
-  dc: { name: 'Sega Dreamcast', short: 'Dreamcast', ...TRAY, art: [2, 2, 2, 25], badge: [14, 2, 16, 121, 'none', `<svg viewBox="0 0 16 121" aria-hidden="true"><path fill="#0b0b0d" d="M0 0H16C11 34 11 87 16 121H0Z"/><text transform="translate(9.4 80) rotate(-90)" font-size="9.6" font-weight="400" letter-spacing="0" fill="#fff">Dreamcast</text><g transform="translate(1.6 84) scale(.45)">${swirl('#ef6a1f')}</g></svg>`], spine: [BLACK, '#fff'] },
+  dc: { name: 'Sega Dreamcast', short: 'Dreamcast', ...TRAY, scan: 'bare', art: [2, 2, 2, 25], badge: [14, 2, 16, 121, 'none', `<svg viewBox="0 0 16 121" aria-hidden="true"><path fill="#0b0b0d" d="M0 0H16C11 34 11 87 16 121H0Z"/><text transform="translate(9.4 80) rotate(-90)" font-size="9.6" font-weight="400" letter-spacing="0" fill="#fff">Dreamcast</text><g transform="translate(1.6 84) scale(.45)">${swirl('#ef6a1f')}</g></svg>`], spine: [BLACK, '#fff'] },
   'dc-jp': { name: { zh: 'Sega Dreamcast（日版）', en: 'Sega Dreamcast (Japan)' }, short: { zh: 'Dreamcast 日版', en: 'Dreamcast (JP)' }, ...TRAY, badge: [118, 2, 22, 24, '#e85d1c', `<svg viewBox="0 0 20 20" aria-hidden="true" style="width:66%">${swirl('#fff')}</svg><span style="font-size:.3em;font-weight:700;color:#fff">Dreamcast</span>`], spine: ['#e85d1c', '#fff'] },
   // Other games
   xbox: { name: 'Xbox', ...SONY, shell: '#3f9b35', strip: ['top', 14, '#107c10', '#fff', 'XBOX'], spine: ['#107c10', '#fff'] },
@@ -93,6 +96,10 @@ export const FORMATS = {
   cd: { name: 'CD', ...JEWEL, spine: ['#f4f4f2', '#111013'] },
   vinyl: { name: { zh: '黑胶唱片', en: 'Vinyl' }, kind: 'sleeve', square: true, size: [315, 315, 5], shell: '#eceae4', art: [0, 0, 0, 0], spine: ['#eceae4', '#111013'], media: 'record', shelf: 0.55 },
   cassette: { name: { zh: '磁带', en: 'Cassette' }, kind: 'tape', size: [69, 109, 17], shell: CLEAR, art: [2, 2, 2, 2], spine: ['#f4f4f2', '#111013'], media: 'tape' },
-  // Anything
-  digital: { name: { zh: '数字版', en: 'Digital' }, kind: 'flat', size: [104, 154, 0], shell: '#fff', art: [3, 3, 3, 3] },
+  // Bought without a box
+  steam: { name: 'Steam', ...DIGITAL },
+  epic: { name: 'Epic Games Store', short: 'Epic', ...DIGITAL },
+  dmm: { name: 'DMM GAMES', ...DIGITAL },
+  dlsite: { name: 'DLsite', ...DIGITAL },
+  digital: { name: { zh: '数字版', en: 'Digital' }, ...DIGITAL },
 };

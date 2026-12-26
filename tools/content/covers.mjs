@@ -1,9 +1,16 @@
-// Usage: node tools/content/covers.mjs [--force <id>] [--dry]
+// Usage: node tools/content/covers.mjs [--force <id>] [--dry] [--redo]
 // Fetches the covers for the library (src/content/ndsl/library.json) into public/covers/. Runs on the owner's computer
 // only: the key for SteamGridDB must not get into the site or the repository. It is read from STEAMGRIDDB_API_KEY or
 // from .env.local (ignored by git) and never printed.
-// A picture in assets-src/covers/<id>.(jpg|png|webp) always wins, for every category. SteamGridDB only knows games.
-// API: https://www.steamgriddb.com/api/v2 (version 2.10.0). STEAMGRIDDB_URL points tests at a mock server.
+// A picture in assets-src/covers/<id>.(jpg|png|webp) always wins, for every category. Next comes what
+// tools/content/cover-sources.json names for a game, without a key:
+//   "steam:620"              the upright picture of that shop page
+//   "box:gba/Mother 3 (Japan)"  a scan of the box from github.com/libretro-thumbnails, used as it is:
+//                            the site then leaves out the console's band it would draw itself (object.js)
+// All other games are looked up on SteamGridDB, which only knows games.
+// Every picture is made small in the same way, in two sizes: <id>.webp for the hand, <id>-s.webp for the shelf. What was
+// fetched is kept in assets-src/covers-web/ (not in git), so --redo can make them all again without asking anyone.
+// API: https://www.steamgriddb.com/api/v2 (version 2.10.0). STEAMGRIDDB_URL and COVERS_WEB point tests at a mock server.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,15 +24,24 @@ const LIST = at('src/content/ndsl/library.json');
 const INDEX = at('src/content/ndsl/covers.json');
 const OUT = at('public/covers');
 const LOCAL = at('assets-src/covers');
+const KEPT = at('assets-src/covers-web');
+const SOURCES = at('tools/content/cover-sources.json');
 const API = (process.env.STEAMGRIDDB_URL || 'https://www.steamgriddb.com/api/v2').replace(/\/$/, '');
 const SIZE = { tall: ['600x900'], square: ['1024x1024', '512x512'] };
-const PIXELS = 560; // width; the largest it is ever shown is an opened box on a computer
+const WEB = process.env.COVERS_WEB; // tests only
+const STEAM_API = `${WEB || 'https://api.steampowered.com'}/IStoreBrowseService/GetItems/v1/`;
+const STEAM_FILES = `${WEB || 'https://shared.akamai.steamstatic.com'}/store_item_assets/`;
+const BOX_FILES = `${WEB || 'https://raw.githubusercontent.com'}/libretro-thumbnails/`;
+const REPOS = { nes: 'Nintendo_-_Nintendo_Entertainment_System', snes: 'Nintendo_-_Super_Nintendo_Entertainment_System', n64: 'Nintendo_-_Nintendo_64', gb: 'Nintendo_-_Game_Boy', gbc: 'Nintendo_-_Game_Boy_Color', gba: 'Nintendo_-_Game_Boy_Advance', gc: 'Nintendo_-_GameCube', wii: 'Nintendo_-_Wii', wiiu: 'Nintendo_-_Wii_U', ds: 'Nintendo_-_Nintendo_DS', '3ds': 'Nintendo_-_Nintendo_3DS', ps1: 'Sony_-_PlayStation', ps2: 'Sony_-_PlayStation_2', ps3: 'Sony_-_PlayStation_3', psp: 'Sony_-_PlayStation_Portable', vita: 'Sony_-_PlayStation_Vita', saturn: 'Sega_-_Saturn', md: 'Sega_-_Mega_Drive_-_Genesis', dc: 'Sega_-_Dreamcast' };
+const SIZES = { '': [480, 74], '-s': [260, 70] }; // width and quality: an opened box on a computer; one on the shelf
 const PAUSE_MS = 350; // between games, to be a polite guest
+const AT_ONCE = 6; // for the sources that serve plain files
 const LARGEST = 20 * 1024 * 1024;
 
 const args = process.argv.slice(2);
 const force = args.includes('--force') ? args[args.indexOf('--force') + 1] : null;
 const dry = args.includes('--dry');
+const redo = args.includes('--redo');
 
 /** Something the owner has to know about and that ends the run. */
 class Stop extends Error {}
@@ -86,7 +102,7 @@ async function findGrid(game, square) {
 
 async function download(address) {
   const url = new URL(address);
-  if (!process.env.STEAMGRIDDB_URL && !(url.protocol === 'https:' && /(^|\.)steamgriddb\.com$/.test(url.hostname))) throw new Error(`图片地址不是 SteamGridDB 的：${url.hostname}`);
+  if (!process.env.STEAMGRIDDB_URL && !(url.protocol === 'https:' && /(^|\.)(steamgriddb\.com|steamstatic\.com|raw\.githubusercontent\.com)$/.test(url.hostname))) throw new Error(`图片地址不对：${url.hostname}`);
   const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`图片下载失败（${res.status}）`);
   const data = Buffer.from(await res.arrayBuffer());
@@ -94,12 +110,42 @@ async function download(address) {
   return data;
 }
 
-/** Writes the picture for the site and returns a short mark that changes with it. */
+/** Writes the pictures for the site and returns a short mark that changes with them. */
 async function save(id, picture) {
-  const webp = await sharp(picture, { limitInputPixels: 6e7 }).rotate().resize({ width: PIXELS, height: PIXELS * 1.6, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+  const flat = await sharp(picture, { limitInputPixels: 6e7 }).rotate().flatten({ background: '#fff' }).toColourspace('srgb').png({ compressionLevel: 1 }).toBuffer();
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(path.join(OUT, `${id}.webp`), webp);
-  return createHash('sha256').update(webp).digest('hex').slice(0, 8);
+  const mark = createHash('sha256');
+  for (const [end, [width, quality]] of Object.entries(SIZES)) {
+    const webp = await sharp(flat).resize({ width, height: Math.round(width * 1.6), fit: 'inside', withoutEnlargement: true }).webp({ quality, effort: 6, smartSubsample: true }).toBuffer();
+    writeFileSync(path.join(OUT, `${id}${end}.webp`), webp);
+    mark.update(webp);
+  }
+  return mark.digest('hex').slice(0, 8);
+}
+
+/** What was fetched before, or what fetch() gets now. */
+async function original(id, fetchIt) {
+  const file = path.join(KEPT, id);
+  if (existsSync(file) && force !== id) return readFileSync(file);
+  const data = await fetchIt();
+  mkdirSync(KEPT, { recursive: true });
+  writeFileSync(file, data);
+  return data;
+}
+
+/** Where Steam keeps the upright pictures of these shop pages. */
+async function steamPictures(ids) {
+  const found = {};
+  for (let i = 0; i < ids.length; i += 40) {
+    const ask = { ids: ids.slice(i, i + 40).map((appid) => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true } };
+    const res = await fetch(`${STEAM_API}?input_json=${encodeURIComponent(JSON.stringify(ask))}`, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Stop(`Steam 返回 ${res.status}，过一会儿再运行一次。`);
+    for (const { id, assets } of (await res.json()).response?.store_items ?? []) {
+      const file = assets?.library_capsule_2x ?? assets?.library_capsule;
+      if (file) found[id] = STEAM_FILES + assets.asset_url_format.replace('${FILENAME}', file);
+    }
+  }
+  return found;
 }
 
 const localOf = (id) => ['jpg', 'jpeg', 'png', 'webp'].map((e) => path.join(LOCAL, `${id}.${e}`)).find(existsSync);
@@ -107,7 +153,12 @@ const localOf = (id) => ['jpg', 'jpeg', 'png', 'webp'].map((e) => path.join(LOCA
 async function main() {
   const library = JSON.parse(readFileSync(LIST, 'utf8'));
   const index = existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, 'utf8')) : {};
-  const store = () => writeFileSync(INDEX, `${JSON.stringify(index, null, 2)}\n`);
+  const sources = existsSync(SOURCES) ? JSON.parse(readFileSync(SOURCES, 'utf8')) : {};
+  // In the order of the list and one to a line, so that a change is easy to see
+  const store = () => {
+    const there = all.map(({ id }) => id).filter((id) => index[id]);
+    writeFileSync(INDEX, there.length ? `{\n${there.map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify(index[id])}`).join(',\n')}\n}\n` : '{}\n');
+  };
   const all = Object.entries(library).flatMap(([category, items]) => items.map((item) => ({ ...item, category })));
   const count = { local: 0, loaded: 0, kept: 0, missing: [] };
 
@@ -121,6 +172,7 @@ async function main() {
   }
 
   const wanted = [];
+  const named = [];
   for (const item of all) {
     const file = localOf(item.id);
     if (file) {
@@ -135,11 +187,39 @@ async function main() {
         store();
       }
       count.local += 1;
-    } else if (index[item.id] && existsSync(path.join(OUT, `${item.id}.webp`)) && force !== item.id) count.kept += 1;
+    } else if (index[item.id] && Object.keys(SIZES).every((end) => existsSync(path.join(OUT, `${item.id}${end}.webp`))) && force !== item.id && !redo) count.kept += 1;
     else if (item.sample) continue;
+    else if (sources[item.id]) named.push(item);
     else if (item.category === 'games') wanted.push(item);
     else count.missing.push(`${item.id}：SteamGridDB 只有游戏，请把图片放进 assets-src/covers/${item.id}.jpg`);
   }
+
+  const pictures = named.length ? await steamPictures(named.map(({ id }) => sources[id].match(/^steam:(\d+)$/)?.[1]).filter(Boolean).map(Number)) : {};
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (named.length) {
+      const { id } = named.shift();
+      const [kind, ref] = [sources[id].slice(0, sources[id].indexOf(':')), sources[id].slice(sources[id].indexOf(':') + 1)];
+      const [console_, name] = [ref.slice(0, ref.indexOf('/')), ref.slice(ref.indexOf('/') + 1)];
+      const address = kind === 'steam' ? pictures[ref] : kind === 'box' && REPOS[console_] && `${BOX_FILES}${REPOS[console_]}/master/Named_Boxarts/${encodeURIComponent(`${name}.png`)}`;
+      if (!address) count.missing.push(`${id}：${sources[id]} 没有竖版封面，在 cover-sources.json 里删掉这一项就会去 SteamGridDB 找`);
+      else if (dry) console.log(`会下载  ${id}  ←  ${sources[id]}`);
+      else {
+        try {
+          const picture = await original(id, async () => {
+            const data = await download(address);
+            const other = data.length < 300 && data.toString().match(/^[^/\n]+\.png$/)?.[0]; // the same box under another name
+            return other ? download(new URL(encodeURIComponent(other), address).href) : data;
+          });
+          const v = await save(id, picture);
+          index[id] = kind === 'steam' ? { v, steam: Number(ref) } : { v, box: REPOS[console_] };
+          count.loaded += 1;
+        } catch (err) {
+          count.missing.push(`${id}：${sources[id]}，${err.message}`);
+        }
+      }
+    }
+  }));
+  if (!dry) store();
 
   if (wanted.length && !key) {
     throw new Stop(`还有 ${wanted.length} 个游戏没有封面，但没找到 SteamGridDB 的密钥。
@@ -163,8 +243,8 @@ async function main() {
       }
       console.log(`${dry ? '会下载' : '下载'}  ${item.id}  ←  ${game.name}（作者 ${grid.author?.name ?? '未知'}）`);
       if (!dry) {
-        const v = await save(item.id, await download(grid.url));
-        index[item.id] = { v, source: `https://www.steamgriddb.com/grid/${grid.id}`, author: grid.author?.name ?? 'SteamGridDB', game: game.id };
+        const v = await save(item.id, await original(item.id, () => download(grid.url)));
+        index[item.id] = { v, grid: grid.id, author: grid.author?.name ?? 'SteamGridDB' };
         store();
       }
       count.loaded += 1;

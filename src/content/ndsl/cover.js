@@ -13,6 +13,13 @@ export const escape = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCode
 /** A text that may be given per language. */
 export const pick = (v, lang) => (v && typeof v === 'object' ? v[lang] ?? v.zh ?? v.en : v) ?? '';
 export const coverOf = (item) => covers[item.id];
+/** Where that picture is from: its words in text.js, the page it was found on, and who made it. */
+export function creditOf(item) {
+  const { steam, box, grid, author } = coverOf(item) ?? {};
+  if (steam) return ['steam', `https://store.steampowered.com/app/${steam}/`];
+  if (box) return ['scan', `https://github.com/libretro-thumbnails/${box}`];
+  return grid ? ['cover', `https://www.steamgriddb.com/grid/${grid}`, author] : null;
+}
 
 function seedOf(text) {
   let h = 2166136261;
@@ -99,12 +106,22 @@ function poster(item, ratio, lang, plain) {
 }
 
 /**
- * @param {{ ratio: number, lang: 'zh' | 'en', plain?: boolean }} opts plain: without the title, for discs and labels
+ * @param {{ ratio: number, lang: 'zh' | 'en', plain?: boolean, small?: boolean, whole?: boolean, cut?: number[] }} opts
+ *   plain: without the title, for discs and labels. small: the file for the shelf. whole: a scan that fills its place to
+ *   the edges. cut: leave out this much of a scan at its top, right, bottom and left (0 to 1), the console's band
  * @returns {string} HTML that fills its parent
  */
-export function coverHtml(item, { ratio, lang, plain = false }) {
+export function coverHtml(item, { ratio, lang, plain = false, small = false, whole = false, cut }) {
   const file = covers[item.id];
-  return file
-    ? `<img src="${import.meta.env.BASE_URL}covers/${encodeURIComponent(item.id)}.webp?v=${file.v}" alt="" decoding="async" draggable="false">`
-    : poster(item, ratio, lang, plain);
+  if (!file) return poster(item, ratio, lang, plain);
+  const address = (end) => `${import.meta.env.BASE_URL}covers/${encodeURIComponent(item.id)}${end}.webp?v=${file.v}`;
+  const style = [];
+  if (!small) style.push(`background:url(${address('-s')}) center/${whole ? '100% 100%' : 'cover'}`); // it is there already
+  if (whole) style.push('object-fit:fill');
+  if (cut?.some(Boolean)) {
+    const [top, right, bottom, left] = cut;
+    const [w, h] = [1 / (1 - left - right), 1 / (1 - top - bottom)];
+    style.push(`position:absolute;max-width:none;width:${(w * 100).toFixed(1)}%;height:${(h * 100).toFixed(1)}%;left:${(-left * w * 100).toFixed(1)}%;top:${(-top * h * 100).toFixed(1)}%`);
+  }
+  return `<img src="${address(small ? '-s' : '')}" alt="" decoding="async" draggable="false"${style.length ? ` style="${style.join(';')}"` : ''}>`;
 }

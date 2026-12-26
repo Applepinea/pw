@@ -1,5 +1,5 @@
 /* The consoles over the shelf of games (platforms.js): strips of tape, the chosen one torn off in neon */
-.nds-platforms { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: 1240px; margin: 20px auto -8px; padding: 6px 22px; }
+.nds-platforms { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: 1240px; margin: 20px auto 16px; padding: 6px 22px; }
 .nds-platforms button { position: relative; flex: none; padding: 5px 0; border: 0; background: none; color: var(--paper); font: 400 19px / 1 var(--fat); cursor: pointer; rotate: -1.4deg; z-index: 0; }
 .nds-platforms button:nth-child(even) { rotate: 1.1deg; }
 .nds-platforms button:nth-child(3n) { rotate: -0.5deg; }
@@ -28,9 +28,11 @@
 .nds-row.is-kept .nds-tag { transition: opacity 160ms; }
 .nds-row.is-kept:not(.is-in) .nds-tag { opacity: 0; }
 
-/* A phone has no room for a wall of names: one strip to push along with the finger, cut off where it goes on */
+/* A phone has no room for a wall of names: one strip for each maker, cut off where it goes on, to push along with the finger */
+.nds-platforms > div { display: contents; }
 @media (max-width: 619px) {
-  .nds-platforms { flex-wrap: nowrap; gap: 7px; margin-top: 14px; padding: 6px 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .nds-platforms::-webkit-scrollbar { display: none; }
-  .nds-platforms span { height: 38px; }
+  .nds-platforms { display: block; margin: 12px auto -2px; padding: 0; }
+  .nds-platforms > div { position: relative; display: flex; gap: 7px; padding: 4px 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .nds-platforms > div::-webkit-scrollbar { display: none; }
+  .nds-platforms span { height: 36px; }
 }

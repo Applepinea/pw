@@ -43,6 +43,8 @@ export function mount(ctx) {
     FACES.forEach((face, i) => root.style.setProperty(`--face${i}`, face));
   }
 
+  document.fonts.load('20px "PW Cut T"', '一').catch(() => {}); // before the first name is needed
+
   let timers = [];
   let pour = null;
   const later = (fn, ms) => timers.push(window.setTimeout(fn, ms));

@@ -67,6 +67,7 @@
 .nds-rating .is-off path { fill: rgb(255 255 255 / 0.35); }
 .nds-rating .is-on path { fill: var(--neon); transform-box: fill-box; transform-origin: center; }
 .nds-note { max-width: 30em; margin: 0 0 18px 6px; padding: 16px 26px 18px 22px; background: var(--paper); font-size: 17px; line-height: 1.7; clip-path: polygon(0 6px, 100% 0, calc(100% - 10px) 100%, 8px calc(100% - 4px)); white-space: pre-line; }
+.nds-about { max-width: 27em; margin: 0 0 22px 8px; font-weight: 600; font-size: 19px; line-height: 1.7; text-wrap: balance; }
 .nds-credit { margin: 0 0 0 8px; font-size: 13px; }
 .nds-credit a { color: inherit; }
 
@@ -100,6 +101,7 @@
   .nds-info h2 { margin-bottom: 14px; }
   .nds-facts { gap: 7px 9px; margin-bottom: 14px; }
   .nds-facts li { font-size: 15px; }
+  .nds-about { margin-bottom: 14px; font-size: 17px; line-height: 1.6; }
   .nds-rating { width: 176px; margin-bottom: 14px; }
   .nds-note { padding: 13px 20px 15px 18px; font-size: 16px; }
   .nds-back { right: calc(14px + var(--safe-right)); top: calc(14px + var(--safe-top)); }

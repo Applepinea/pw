@@ -30,7 +30,8 @@ const LIBRARY = { anime: [], films: make(FILMS), games: make(GAMES), music: make
 Object.assign(LIBRARY.games[1], { title: { zh: '名字特别长的一个测试条目，看看会不会挤坏版面', en: 'A Test Entry With a Remarkably Long Name to See Whether Anything Breaks' }, by: '某个工作室', note: '很长的一段感想。'.repeat(24) });
 LIBRARY.games.find((g) => g.format === 'digital').platform = 'switch';
 LIBRARY.music[0].title = '<b>"&quot;';
-const COVERS = { 't-ps5': { v: 'abc', source: 'https://www.steamgriddb.com/grid/1', author: 'Somebody', game: 1 } };
+const COVERS = { 't-ps5': { v: 'abc', grid: 1, author: 'Some <b>body' }, 't-steam': { v: 'abc', steam: 620 }, 't-gba': { v: 'abc', box: 'Some_Console' }, 't-ps2': { v: 'abc', box: 'Some_Console' }, 't-dc': { v: 'abc', box: 'Some_Console' } };
+for (const id of Object.keys(COVERS)) Object.assign(LIBRARY.games.find((g) => g.id === id), { genre: { zh: '解谜', en: 'Puzzle' }, about: { zh: '一句介绍。', en: 'One sentence.' } });
 
 async function browserRuns(names) {
   const picture = await sharp({ create: { width: 560, height: 840, channels: 3, background: '#7a4' } }).webp().toBuffer();
@@ -72,6 +73,7 @@ async function run(name, browser, base) {
     : { viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(20000); // the first page waits for Vite to prepare everything
   await page.addInitScript(() => {
     localStorage.setItem('pw.guide', 'sd');
     window.__moving = () => document.getAnimations().filter((a) => a.playState === 'running' && a.timeline instanceof DocumentTimeline && a.effect.target.closest('.nds')).length;
@@ -158,6 +160,28 @@ async function run(name, browser, base) {
     const cols = mobile ? 8 : 5;
     await sharp({ create: { width: cols * cw, height: Math.ceil(cells.length / cols) * ch, channels: 3, background: '#222' } })
       .composite(cells.map((c, i) => ({ input: c.data, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 82 }).toFile(`${shots}/${name}-formats${half}.jpg`);
+    if (half !== '2') {
+      // Where a picture is from decides its credit, and whether the box needs a band of its own.
+      const credits = { 't-ps5': ['封面：Some <b>body · SteamGridDB', 'https://www.steamgriddb.com/grid/1', true], 't-steam': ['封面：Steam', 'https://store.steampowered.com/app/620/', false], 't-gba': ['盒子扫描：libretro-thumbnails', 'https://github.com/libretro-thumbnails/Some_Console', false], 't-ps2': ['盒子扫描：libretro-thumbnails', 'https://github.com/libretro-thumbnails/Some_Console', false], 't-dc': ['盒子扫描：libretro-thumbnails', 'https://github.com/libretro-thumbnails/Some_Console', true] };
+      await page.evaluate(() => window.__pw.app.getCurrent().instance.library.select(2));
+      await page.waitForFunction((n) => document.querySelectorAll('.nds-pick').length === n, GAMES.length);
+      await calm();
+      for (const [id, want] of Object.entries(credits)) {
+        const button = page.locator(`[data-id="${id}"]`);
+        await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.waitForFunction((v) => document.querySelector(`[data-id="${v}"] .nds-face`), id);
+        const small = await button.evaluate((el) => el.querySelector('.is-front img').src.includes('-s.webp'));
+        await tap(button);
+        await page.waitForSelector('.nds-item.is-open');
+        const got = await page.evaluate(() => {
+          const a = document.querySelector('.nds-credit a');
+          return [a.textContent, a.href, Boolean(document.querySelector('.nds-item .is-front :is(.nds-strip, .nds-badge)')), document.querySelector('.nds-about').textContent, document.querySelector('.nds-info').textContent.includes('解谜'), document.querySelector('.nds-item .is-front img').src.includes('-s.webp')];
+        });
+        check(small && JSON.stringify(got) === JSON.stringify([...want, '一句介绍。', true, false]), `${id}: credit, band, description, genre, large picture (${JSON.stringify(got)})`);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('.nds-item', { state: 'detached' });
+      }
+    }
     if (half !== '1') check(await page.evaluate(() => document.querySelector('[data-id="t-cd"] b').textContent) === '<b>"&quot;', 'titles are shown as written, not as HTML');
   };
 
@@ -274,6 +298,8 @@ async function run(name, browser, base) {
     await overflow('on the shelf');
     const built = await page.evaluate(() => [document.querySelectorAll('.nds-row[data-built]').length, document.querySelectorAll('.nds-row').length]);
     check(!mobile || built[0] < built[1], `only rows near the window are built (${built.join(' of ')})`);
+    const far = await page.evaluate(() => [...document.querySelectorAll('ul.nds-row')].filter((row) => Boolean(row.dataset.built) === [...row.querySelectorAll('.nds-tag')].some((t) => t.getAttribute('hidden') === 'until-found')).length);
+    check(far === 0, 'names far away are not drawn but can still be searched for, those near are drawn');
     const wide = await page.evaluate(() => {
       const list = [...document.querySelectorAll('.nds-row[data-built] .nds-pick')].map((b) => [b.dataset.id, b.getBoundingClientRect(), b.querySelector('.is-front').getBoundingClientRect()]);
       return list.filter(([, b, o]) => o.left < b.left - 4 || o.right > b.right + 4 || o.height < 40).map(([id]) => id);
@@ -301,15 +327,15 @@ async function run(name, browser, base) {
       check(await there() === want && now.on === 1 && now.id === id && now.seen && now.n === want.split(',').length && now.y === at && now.up, `only ${id}: ${await there()} (${JSON.stringify(now)}, was at ${at})`);
     }
     if (mobile) {
-      const strip = () => page.evaluate(() => [document.querySelector('.nds-platforms').scrollLeft, scrollY, document.querySelector('.nds-platforms [aria-pressed="true"]').dataset.platform]);
+      const strip = () => page.evaluate(() => { const on = document.querySelector('.nds-platforms [aria-pressed="true"]'); return [on.parentElement.scrollLeft, scrollY, on.dataset.platform]; });
       const was = await strip();
-      const y = await page.evaluate(() => { const { top, height } = document.querySelector('.nds-platforms').getBoundingClientRect(); return top + height / 2; });
+      const y = await page.evaluate(() => { const { top, height } = document.querySelector('.nds-platforms [aria-pressed="true"]').parentElement.getBoundingClientRect(); return top + height / 2; });
       await touch('touchStart', [{ x: 120, y }]);
       for (let i = 1; i <= 10; i++) { await touch('touchMove', [{ x: 120 + i * 20, y: y + i }]); await page.waitForTimeout(16); }
       await touch('touchEnd', []);
       await page.waitForTimeout(300);
       const is = await strip();
-      check(is[0] < was[0] - 100 && is[1] === was[1] && is[2] === was[2], `a finger pushes the strip of consoles along and chooses nothing (${was} / ${is})`);
+      check(is[0] < was[0] - 100 && is[1] === was[1] && is[2] === was[2], `a finger pushes a maker's strip of consoles along and chooses nothing (${was} / ${is})`);
     }
     await shot('platform');
     await overflow('with one console');
@@ -488,12 +514,20 @@ async function coversRun() {
   const put = (list) => writeFileSync(listFile, JSON.stringify({ anime: [], films: [], games: [], music: [], ...list }));
 
   const asked = [];
+  const web = [];
   let mode = 'ok';
   const tall = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#a33' } }).png().toBuffer();
   const flat = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: '#33a' } }).jpeg().toBuffer();
   const mock = createHttp((req, res) => {
     const url = new URL(req.url, 'http://x');
     const send = (code, data, head = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...head }); res.end(JSON.stringify(data)); };
+    if (url.pathname.startsWith('/IStoreBrowseService/')) return send(200, { response: { store_items: JSON.parse(url.searchParams.get('input_json')).ids.filter(({ appid }) => appid === 620).map(({ appid }) => ({ id: appid, assets: { library_capsule: 'up.jpg', asset_url_format: `steam/apps/${appid}/\${FILENAME}?t=1` } })) } });
+    if (/^\/(store_item_assets|libretro-thumbnails)\//.test(url.pathname)) {
+      web.push(decodeURIComponent(url.pathname));
+      if (web.at(-1).endsWith('/Alias.png')) res.end('Real (Japan).png');
+      else res.end(tall);
+      return;
+    }
     if (url.pathname.startsWith('/img/')) { res.end(url.pathname.includes('square') ? flat : tall); return; }
     asked.push(url.pathname + url.search);
     if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { success: false, errors: ['no'] });
@@ -512,7 +546,7 @@ async function coversRun() {
   });
   await new Promise((r) => { mock.listen(0, r); });
   const start = (key, ...more) => new Promise((resolve) => {
-    const env = { ...process.env, COVERS_ROOT: root, STEAMGRIDDB_URL: `http://localhost:${mock.address().port}`, STEAMGRIDDB_API_KEY: key };
+    const env = { ...process.env, COVERS_ROOT: root, STEAMGRIDDB_URL: `http://localhost:${mock.address().port}`, COVERS_WEB: `http://localhost:${mock.address().port}`, STEAMGRIDDB_API_KEY: key };
     const child = spawn(process.execPath, ['tools/content/covers.mjs', ...more], { env });
     let text = '';
     child.stdout.on('data', (d) => { text += d; });
@@ -539,16 +573,31 @@ async function coversRun() {
   check(asked.includes('/search/autocomplete/Game%20a') && asked.includes('/search/autocomplete/Other') && asked.some((q) => q.startsWith('/grids/game/12?')) && asked.some((q) => q.startsWith('/grids/game/77?')) && !asked.some((q) => q.includes('mine')), 'searches by title or `search`, uses `sgdb`, prefers the exact name');
   check(asked.filter((q) => q.startsWith('/grids')).every((q) => /types=static/.test(q) && /nsfw=false/.test(q) && /humor=false/.test(q)), 'asks for still pictures without adult or joke ones');
   const [ma, mb, md, mc] = await Promise.all(['a', 'b', 'd', 'disc'].map((id) => sharp(cover(id)).metadata()));
-  check(ma.width === 560 && ma.height === 840 && mb.width === mb.height && md.width === md.height && mc.width === 560, `sizes: ${[ma, mb, md, mc].map((m) => `${m.width}x${m.height}`)}`);
+  check(ma.width === 480 && ma.height === 720 && mb.width === mb.height && md.width === md.height && mc.width === 480 && existsSync(cover('a-s')), `sizes: ${[ma, mb, md, mc].map((m) => `${m.width}x${m.height}`)}`);
   const list = index();
-  check(list.a.author === 'Good "One"' && list.a.source === 'https://www.steamgriddb.com/grid/503' && list.disc.local && list.mine.local && !list.mine.source, 'notes author and source; own pictures win');
+  check(list.a.author === 'Good "One"' && list.a.grid === 503 && list.disc.local && list.mine.local && !list.mine.grid, 'notes author and source; own pictures win');
   check(/没搜到“Nothing”/.test(go.text) && /film：SteamGridDB 只有游戏/.test(go.text), 'says what is missing and why');
   asked.length = 0;
   const again = await start('');
   check(again.code === 0 && !asked.some((q) => /Game%20a|\/77/.test(q)), 'a second run does not fetch again what is there');
   const forced = await start('', '--force', 'c');
   check(forced.code === 0 && asked.some((q) => q.startsWith('/grids/game/77')), '--force fetches one again');
+  mkdirSync(path.join(root, 'tools/content'), { recursive: true });
+  writeFileSync(path.join(root, 'tools/content/cover-sources.json'), JSON.stringify({ shop: 'steam:620', scan: 'box:gba/Alias', gone: 'steam:1' }));
+  const before = JSON.parse(readFileSync(listFile, 'utf8'));
+  put({ games: [game('shop', 'steam'), game('scan', 'gba-jp'), game('gone', 'steam')] });
+  asked.length = 0;
+  const named = await start('');
+  const from = index();
+  check(named.code === 0 && asked.length === 0 && from.shop.steam === 620 && from.scan.box === 'Nintendo_-_Game_Boy_Advance' && web.at(-1).endsWith('/Named_Boxarts/Real (Japan).png') && existsSync(cover('shop-s')) && existsSync(cover('scan')), 'pictures named in cover-sources.json come from Steam and from scans of boxes, other names followed');
+  check(/gone：steam:1 没有竖版封面/.test(named.text), 'says which of them has none');
+  web.length = 0;
+  rmSync(cover('shop'));
+  const redone = await start('', '--redo');
+  check(redone.code === 0 && existsSync(cover('shop')) && web.length === 0, '--redo makes them again without fetching');
+  put(before);
   rmSync(cover('a'));
+  rmSync(path.join(root, 'assets-src/covers-web/a'));
   mode = 'limit';
   const limit = await start('');
   check(limit.code === 1 && /限流/.test(limit.text) && /2 分钟/.test(limit.text), 'stops at the limit and says so');
@@ -566,7 +615,24 @@ async function coversRun() {
   return { name: 'covers (mock server)', out, failed };
 }
 
+/** The owner's list itself: nothing missing, nothing misspelt. */
+function listRun() {
+  const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
+  const { games } = read('src/content/ndsl/library.json');
+  const covers = read('src/content/ndsl/covers.json');
+  const both = (v) => typeof v === 'string' ? v.trim() : v?.zh?.trim() && v?.en?.trim();
+  const real = games.filter((g) => !g.sample);
+  const tests = {
+    'known formats': (g) => FORMATS[g.format] && (!g.platform || FORMATS[g.platform]),
+    'names, makers, genres and descriptions in both languages': (g) => both(g.title) && both(g.by) && g.genre?.zh && g.genre?.en && g.about?.zh && g.about?.en,
+    'a year': (g) => Number.isInteger(g.year) && g.year > 1980,
+    'a cover in both sizes': (g) => covers[g.id] && ['', '-s'].every((end) => existsSync(`public/covers/${g.id}${end}.webp`)),
+  };
+  const out = Object.entries(tests).map(([what, ok]) => { const bad = real.filter((g) => !ok(g)).map((g) => g.id); return `${bad.length ? 'FAIL ' : 'ok   '} all ${real.length} games have ${what}${bad.length ? `: not ${bad.slice(0, 12).join()}` : ''}`; });
+  return { name: 'library.json', out, failed: out.filter((l) => l.startsWith('FAIL')).length };
+}
+
 const names = ['desktop', 'mobile'].filter(wanted);
-const results = (await Promise.all([names.length ? browserRuns(names) : [], wanted('covers') && part !== 'boxes' ? coversRun().then((r) => [r]) : []])).flat();
+const results = (await Promise.all([names.length ? browserRuns(names) : [], wanted('covers') && part !== 'boxes' ? coversRun().then((r) => [r, listRun()]) : []])).flat();
 for (const r of results) console.log(`\n== ${r.name}: ${r.failed ? `${r.failed} FAILED` : 'passed'}\n${r.out.join('\n')}`);
 process.exit(results.some((r) => r.failed) ? 1 : 0);
