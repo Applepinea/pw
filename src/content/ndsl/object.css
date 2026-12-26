@@ -1,0 +1,129 @@
+/* The physical editions (object.js). --mm: size of a millimetre */
+
+.nds-obj {
+  position: relative;
+  width: calc(var(--mm) * var(--ow));
+  height: calc(var(--mm) * var(--oh));
+  perspective: 900px;
+  perspective-origin: 50% 88%;
+}
+
+.nds-turn {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(24deg);
+  transform-style: preserve-3d;
+  transition: transform 220ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.nds-turn.is-flat { transform: rotateY(14deg); }
+
+.nds-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--shell);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.nds-face::after { /* the outline, above the picture */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--ink);
+}
+
+.nds-art { position: absolute; overflow: hidden; }
+.nds-art svg, .nds-art img, .nds-label svg, .nds-label img, .nds-manual svg, .nds-manual img, .nds-print svg, .nds-print img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nds-obj text { font-family: var(--fat); font-weight: 900; }
+
+.nds-strip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font: 900 calc(var(--mm) * 7.4) / 1 "Arial Narrow", "HelveticaNeue-CondensedBold", Arial, sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.nds-strip.is-top { justify-content: flex-start; padding-left: calc(var(--mm) * 5); }
+.nds-strip.is-tag { font-size: calc(var(--mm) * 4.1); line-height: 1.15; text-align: center; letter-spacing: 0; }
+.nds-strip .is-tall { transform: rotate(-90deg); }
+
+.nds-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 58%, rgb(255 255 255 / 0.28) 58.3%, rgb(255 255 255 / 0.1) 74%, transparent 74.3%);
+}
+
+.nds-face.is-spine, .nds-face.is-spine-in {
+  right: auto;
+  width: calc(var(--mm) * var(--d));
+  transform: translateZ(calc(var(--mm) * var(--d) * -1)) rotateY(-90deg);
+  transform-origin: 0 50%;
+}
+.nds-face.is-spine-in { background: var(--inside); transform: rotateY(90deg); }
+.is-spine span {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--mm) * 6);
+  font: 700 calc(var(--mm) * var(--d) * 0.6) / 1 var(--sans);
+  white-space: nowrap;
+  transform: rotate(90deg) translateY(-50%);
+  transform-origin: 0 0;
+}
+
+/* Open: what the detail view adds. The hinge is the back edge of the spine, the lid hangs on its front edge. */
+.nds-face.is-tray, .nds-face.is-back { background: var(--inside); transform: translateZ(calc(var(--mm) * var(--d) * -1)); }
+.nds-hinge, .nds-lid { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 460ms cubic-bezier(0.3, 1.25, 0.45, 1); }
+.nds-hinge { transform-origin: 0 50% calc(var(--mm) * var(--d) * -1); }
+.nds-lid { transform-origin: 0 50% 0; }
+.nds-face.is-inner { background: var(--inside); transform: rotateY(180deg); }
+.nds-face.is-inner::before, .nds-face.is-tray::before { /* the rim of the plastic */
+  content: "";
+  position: absolute;
+  inset: calc(var(--mm) * 4);
+  border: 1px solid rgb(0 0 0 / 0.3);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.nds-print { position: absolute; inset: calc(var(--mm) * 4); overflow: hidden; }
+.nds-tint { position: absolute; inset: 0; background: var(--shell); }
+.nds-manual { position: absolute; inset: 9% 9% 9% 15%; border: 1px solid rgb(0 0 0 / 0.5); overflow: hidden; }
+
+.nds-media {
+  position: absolute;
+  left: calc(50% - var(--mm) * var(--mw) / 2);
+  top: calc(50% - var(--mm) * var(--mh) / 2);
+  width: calc(var(--mm) * var(--mw));
+  height: calc(var(--mm) * var(--mh));
+  transition: transform 460ms cubic-bezier(0.3, 1.3, 0.45, 1);
+}
+.nds-media > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.nds-label { position: absolute; overflow: hidden; }
+.nds-hole { position: absolute; left: 50%; top: 50%; width: calc(var(--mm) * 15); height: calc(var(--mm) * 15); margin: calc(var(--mm) * -7.5); border-radius: 50%; background: var(--inside); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.55); }
+.is-record .nds-hole { width: calc(var(--mm) * 8); height: calc(var(--mm) * 8); margin: calc(var(--mm) * -4); background: var(--blue); }
+.nds-well { position: absolute; left: 50%; top: 32%; width: calc(var(--mm) * 40); height: calc(var(--mm) * 42); border: 1px solid rgb(0 0 0 / 0.35); background: rgb(0 0 0 / 0.1); transform: translate(-50%, -50%); }
+.nds-well.is-round { top: 50%; width: calc(var(--mm) * 124); height: calc(var(--mm) * 124); border-radius: 50%; }
+.is-case .nds-media:not(.is-disc) { top: calc(32% - var(--mm) * var(--mh) / 2); }
+.is-case .is-disc { transform: rotate(-120deg); }
+.is-box > .nds-media, .is-tape > .nds-media, .is-sleeve > .nds-media { transform: translateZ(calc(var(--mm) * var(--d) * -0.5)); }
+.nds-face.is-flap { bottom: auto; height: calc(var(--mm) * var(--d)); transform-origin: 50% 0; transform: translateZ(calc(var(--mm) * var(--d) * -1)) rotateX(90deg); -webkit-backface-visibility: visible; backface-visibility: visible; transition: transform 300ms; }
+
+.is-open .nds-turn.is-case { transform: translateX(calc(var(--mm) * (var(--w) + var(--d)) / 2)) rotateX(14deg) rotateY(-5deg) rotateZ(-1deg); }
+.is-open .nds-hinge { transform: rotateY(-88deg); }
+.is-open .nds-lid { transform: rotateY(-78deg); }
+.is-open .is-case .nds-media { transform: translate3d(0, calc(var(--mm) * (var(--lift) - 1) * 16), 6px) scale(var(--lift)) rotate(calc((var(--lift) - 1) * 7deg)); }
+.is-open .is-case .is-disc { transform: none; }
+.is-open .nds-turn.is-box, .is-open .nds-turn.is-tape { transform: translateY(calc(var(--mm) * var(--rise) / 2)) rotateX(-6deg) rotateY(20deg); }
+.is-open .is-box > .nds-media, .is-open .is-tape > .nds-media { transform: translate3d(0, calc(var(--mm) * var(--rise) * -1 - (var(--h) - var(--mh)) * var(--mm) / 2), calc(var(--mm) * var(--d) * -0.5)) rotate(3deg); }
+.is-open .nds-face.is-flap { transform: translateZ(calc(var(--mm) * var(--d) * -1)) rotateX(200deg); }
+.is-open .nds-turn.is-sleeve { transform: translateX(calc(var(--mm) * var(--w) * -0.26)) rotateX(6deg) rotateY(12deg); }
+.is-open .is-sleeve > .nds-media { transform: translate3d(calc(var(--mm) * var(--w) * 0.52), 0, calc(var(--mm) * var(--d) * -0.5)) rotate(40deg); }

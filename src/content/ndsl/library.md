@@ -1,0 +1,49 @@
+<!--
+收藏清单怎么写（library.json）
+
+四个分类：anime 动漫、films 电影、games 游戏、music 音乐。每个分类是一个列表，网页按列表里的顺序摆。
+一项写一行。放哪种实体版由 format 决定，只有数字版就写 digital（只有一张封面，没有盒子）。
+
+必填
+  id       小写字母、数字、连字符，全表不能重复。封面文件用它命名，定了就别改
+  title    名字。一种写法就够时写 "名字"，中英文不同时写 { "zh": "中文名", "en": "English name" }
+  format   实体版，见下表
+
+选填
+  year     年份，数字
+  by       开发商、导演或音乐人。可以和 title 一样分中英文
+  rating   评分，0.5 到 5，可以有半分
+  note     自己写的一两句话。可以分中英文，换行写 \n
+  search   只给游戏用：找封面时搜的词，一般写英文原名
+  sgdb     只给游戏用：SteamGridDB 上这个游戏的数字编号（游戏页网址最后的数字）。搜错时用它最准
+  sample   true 表示示例，网页上会标“示例”。换成真的清单时，把带 sample 的几项删掉
+
+format 可以写
+  游戏  switch  switch2  3ds  ds  gba  gb  ps1  ps2  ps3  ps4  ps5  psp  vita  xbox  pc（光盘版）
+  影视  bluray  uhd（4K）  dvd
+  音乐  cd  vinyl（黑胶）  cassette（磁带）
+  都行  digital
+  要加新的：在 formats.js 里照样子添一行，尺寸单位是毫米。
+
+例子
+  { "id": "my-game", "title": { "zh": "游戏名", "en": "Game Name" }, "format": "switch", "year": 2020,
+    "by": "开发商", "rating": 4.5, "note": "一句感想。", "search": "Game Name" }
+  { "id": "my-album", "title": "专辑名", "format": "vinyl", "year": 1975 }
+
+  JSON 里每项之间要有逗号，最后一项后面没有逗号。某个分类留空就写 []。
+
+封面
+  游戏：在 https://www.steamgriddb.com 登录，到 Preferences 的 API 页生成密钥，在项目根目录建 .env.local，写一行
+          STEAMGRIDDB_API_KEY=你的密钥
+        然后运行  node tools/content/covers.mjs
+        先看看会找到什么、不下载：加 --dry。某一张不满意要重下：--force <id>
+        密钥只留在自己电脑上，不要写进别的文件。
+  动漫、电影、音乐，以及想用自己图片的游戏：把图片放到 assets-src/covers/<id>.jpg（png、webp 也行），再运行同一条命令。
+        自己放的图片优先。竖版盒子用竖图（约 2:3），CD、黑胶、GB、GBA、DS、3DS、PS1 用方图。
+  处理好的图在 public/covers/，来源和作者记在 covers.json，这两处都由脚本写，要一起提交。
+  还没有封面的，网页会按名字画一张。
+-->
+
+# 收藏清单说明
+
+说明都在本文件开头的注释里，用文本编辑器打开就能看到。清单本身在 `library.json`。

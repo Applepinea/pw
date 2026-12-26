@@ -11,6 +11,7 @@ function isGlassMesh(obj) {
 }
 
 const TOUCH_RINGS = [6, 11, 16]; // px around the finger that are searched for a button
+const OWN_TOUCH = ['wheel', 'screen_bottom']; // surfaces with a use of their own, up to their edges
 const TAP_WAIT_MS = 90; // a finger that moves on within this time is swiping, not pressing
 const TAP_SLOP_PX = 8;
 /** Everything on a device that reacts to a tap. */
@@ -72,7 +73,7 @@ export function createPicker({ canvas, camera, bus, getRoot, getDeviceId, getIns
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     const direct = pickAt(x, y, rect, root);
-    if (direct.button || !near || direct.surface === 'wheel') return direct.button ? direct : null;
+    if (direct.button || !near || OWN_TOUCH.includes(direct.surface)) return direct.button ? direct : null;
     // A fingertip covers far more than the smallest buttons: take the closest one around it.
     for (const r of TOUCH_RINGS) {
       for (let k = 0; k < 8; k += 1) {
