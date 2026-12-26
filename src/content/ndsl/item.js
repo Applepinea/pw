@@ -45,7 +45,7 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
       <${opens ? 'button type="button"' : 'div'} class="nds-obj" style="--ow:${format.size[0]};--oh:${format.size[1]}">${objectHtml(item, { lang, whole: true })}</${opens ? 'button' : 'div'}>
     </div></div>
     <div class="nds-info">
-      <h2><span>${escape(title)}</span></h2>
+      <h2><span>${escape(title).replaceAll('é', '<i class="nds-acute">e</i>')}</span></h2>
       <ul class="nds-facts">${facts.map((f, i) => `<li style="--n:${i}">${escape(f)}</li>`).join('')}${item.sample ? `<li class="is-sample" style="--n:${facts.length}">${text.sample}</li>` : ''}</ul>
       ${about ? `<p class="nds-about">${escape(about)}</p>` : ''}
       ${item.rating ? starsHtml(item.rating, text.rating.replace('{n}', item.rating)) : ''}
