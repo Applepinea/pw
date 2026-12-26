@@ -1,3 +1,4 @@
+import { makeAcrylic } from './ipod-materials.js';
 import { BLEED, EDGE, createDeviceScreen, MONO } from './screen.js';
 
 /**
@@ -120,6 +121,9 @@ export default {
   setup(root, ctx) {
     const { bus, requestRender } = ctx;
     const pivot = root.getObjectByName('lid_pivot');
+    // The lid's thin clear shell
+    const shell = root.getObjectByName('lid_glass');
+    if (shell?.isMesh) makeAcrylic(shell, 0.4);
     const openAngle = pivot?.userData?.openAngle ?? -2.4435;
 
     const state = {

@@ -47,8 +47,9 @@ export function makeGlossy(mesh) {
  * front it would lie like a haze over the screen.
  * material.opacity (0..1) fades the whole layer.
  * @param {import('three').Mesh} mesh
+ * @param {number} [gloss] strength of the reflections
  */
-export function makeAcrylic(mesh) {
+export function makeAcrylic(mesh, gloss = 1) {
   mesh.material?.dispose();
   const mat = new MeshStandardMaterial({
     color: 0x6c7277, roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 0.4,
@@ -61,7 +62,8 @@ export function makeAcrylic(mesh) {
       float body = 0.01 + 0.3 * edge;
       vec3 shine = totalSpecular * smoothstep(0.0, 0.12, edge) * (1.0 - edge);
       if (gl_FrontFacing) shine += mirror(normal, eye) * studio(normal, eye) * 0.4 * (1.0 - edge) * (1.0 - 0.5 * smoothstep(0.0, 0.12, edge));
-      outgoingLight = (totalDiffuse * body + shine) * opacity;
+      outgoingLight = (totalDiffuse * body + shine * ${gloss.toFixed(2)}) * opacity;
       diffuseColor.a = body * opacity;`);
+  mat.customProgramCacheKey = () => `acrylic-${gloss}`;
   mesh.material = mat;
 }

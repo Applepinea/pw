@@ -73,6 +73,14 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
 
+### 2026-12-26 · Claude · NDSL 外盖和小零件对照实物重做
+- 模型：外盖重建（圆角曲率连续，彩色内胆外包一层薄亚克力，节点 `lid_glass`）；新做扬声器孔、麦克风和 MIC 字、转轴上两盏灯、耳机孔、屏幕黑边；底座前角改圆。13.2k 面，1.57 MB
+- 按钮边缘的脏痕：原因是烘焙阴影被压缩成色块。已从贴图里清掉，缝隙改用模型做；粗糙度贴图改用 UASTC（`optimize.mjs --data-codec`）
+- 改了 `src/`（用户点名）：`devices/ndsl.js` 给 `lid_glass` 接亚克力材质；`devices/ipod-materials.js` 的 `makeAcrylic` 加反光强度参数
+- iPod 用户已确认定稿
+- 实测：e2e 四组通过，JS gzip 238.2 KB；真机没测
+- 改了 `PLAN.md` 预算里 NDSL 一行；截图在 `review/2026-12-26/` 的 `ndsl-*`
+
 ### 2026-12-26 · Claude · iPod 外形、按键、屏幕对照实物重做
 - 模型：正面和背壳按照片重建；圆角曲率连续，各层由同一轮廓等距内缩，透明边四周等宽；四个外圈键做成鼓起的圆环，转盘改平，屏幕加黑框；亚克力前缘是 2.5D 弧面，最外圈透出不锈钢边。17.7k 面，0.81 MB
 - 改了 `src/`（用户点名）：新增 `devices/ipod-materials.js`（亚克力和亮面塑料）；`devices/ipod.js` 接材质、转盘随手指微倾；`devices/ipod-lcd.js`、`styles/content.css`、`devices/placeholder.js` 屏幕改黑白；`core/press.js` 支持 `pressTilt`；`config.js` 的 iPod `pitch` 改 0
@@ -111,14 +119,3 @@ P5 收尾与打磨（G5.1–G5.3 已完成，待 U6.1 内容定稿）
 - 手机性能分低在开头几秒：创建渲染器和第一次绘制各占住主线程约 0.5 秒（CPU 降 4 倍时），内容 1.2–2 秒出现。拆开收益小，没有改
 - 署名四台都能看到，深浅色和中英文都正常
 - 依赖里写的 G5.1 还没做（用户要求先测）；Gemini 改完如果动了渲染或加了依赖，再跑一次 `node tools/test/perf.mjs`
-
-### 2026-12-26 · Claude · C5.1 全站截图
-- 新增 `tools/review.mjs`；20 张在 `review/2026-12-26/`：`<ipod|ndsl|f1|hasselblad|credits>-<1440|414>-<light|dark>.jpg`。每张上排中文、下排英文，从左到右是首页、推进中、内容页开头、内容页末尾
-- 自动检查：没有横向溢出、文字截断和报错
-- **Gemini 可以开始 G5.1。** 我看到的问题（除第 1 条外都是小事）：
-  1. 首页没有任何“往下滑”的提示；`nav.scrollHint` 写好了但没有地方用
-  2. 导航栏半透明，推进到 F1 碳纤维上时，没选中的文字不好认（`f1-1440-*` 第 2 列），底色可以更实
-  3. 电脑英文 iPod 内容页滚到底时，顶部小字被导航栏压住一半，内容区顶部留白要再大一点
-  4. 署名里 NDSL 和 F1 已有“来源链接”，“原始链接见仓库 license.txt”可以删；iPod 作者显示 Unknown，中文应为“未知”
-  5. NDSL、F1、哈苏的占位内容不足一屏，“末尾”与“开头”相同，等正式内容
-- Lighthouse 提示给 G5.2 / G5.3：音效和语言按钮的 `aria-label` 不包含按钮上看得见的字；缺 meta description

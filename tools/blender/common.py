@@ -11,7 +11,11 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
+
+MM = 1e-3
 
 
 def script_args():
@@ -274,3 +278,89 @@ def finish(objs, path):
         export_animations=False, export_tangents=False, export_cameras=False, export_lights=False,
         export_image_format='AUTO',
     )
+
+
+# --- shapes: built facing the front (glTF +Z, Blender -Y), points are (x, z) in metres --------------------
+def outline(x0, x1, z0, z1, r, seg):
+    """Rounded rectangle, counter-clockwise seen from the front: [(x, z, nx, nz)]."""
+    pts = []
+    for cx, cz, start in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)):
+        for i in range(seg + 1):
+            a = math.radians(start + 90 * i / seg)
+            pts.append((cx + r * math.cos(a), cz + r * math.sin(a), math.cos(a), math.sin(a)))
+    return pts
+
+
+def g2_outline(half_w, half_h, cz, corner, inset=0, seg=22):
+    """Rounded rectangle around (0, cz), moved inwards by `inset`, all in mm; `corner` = length of a corner along the
+    side. The corners' curvature rises from 0 and falls back to 0 (G2), unlike an arc's, which jumps.
+    Starts at the right side's upper corner. Same format as outline()."""
+    n = 400
+    ramp = lambda t: (lambda v: v * v * (3 - 2 * v))(min(1, max(0, t / 0.42)))  # noqa: E731
+    bend = np.array([ramp(t) * ramp(1 - t) for t in (np.arange(n) + 0.5) / n])
+    angle = np.concatenate([[0], np.cumsum(bend)])
+    angle *= math.pi / 2 / angle[-1]
+    mid = (angle[1:] + angle[:-1]) / 2
+    # Travelling up the right side (0, 1), turning left.
+    x, z = (np.concatenate([[0], np.cumsum(f(mid))]) for f in (lambda a: -np.sin(a), np.cos))
+    k = corner / z[-1]
+    at = np.interp(np.linspace(0, angle[-1], seg + 1), angle, np.arange(n + 1))  # evenly by direction
+    turn = [tuple(np.interp(i, np.arange(n + 1), v) for v in (x * k, z * k, angle)) for i in at]
+    turn = [(0, 0, 0)] + turn[1:-1] + [(-corner, corner, math.pi / 2)]
+    pts = []
+    for q in range(4):
+        w, h = (half_w, half_h) if q % 2 == 0 else (half_h, half_w)
+        c, s_ = round(math.cos(q * math.pi / 2)), round(math.sin(q * math.pi / 2))
+        for px, pz, a in turn:
+            nx, nz = math.cos(a), math.sin(a)
+            u, v = w + px - nx * inset, h - corner + pz - nz * inset
+            pts.append(((u * c - v * s_) * MM, (u * s_ + v * c + cz) * MM, nx * c - nz * s_, nx * s_ + nz * c))
+    return pts
+
+
+def plate(name, mat, loops, front, back, edge, seg):
+    """Slab without a rear face. loops[0] is the outline, the others are holes. The front edges are rounded with
+    radius `edge` (0 = sharp; a pair = width and depth of an elliptic, "2.5D" edge). A loop may carry its own back depth and edge: (points, back, edge)."""
+    verts, normals, faces, rims = [], [], [], []
+    for loop in loops:
+        pts, b, e = loop if isinstance(loop, tuple) else (loop, back, edge)
+        n = len(pts)
+        wide, e = e if isinstance(e, tuple) else (e, e)
+        steps = (min(seg, 2) if e < 0.2 * MM else seg) if e else 0  # tiny edges need no more
+        rows = [(0, b, 1, 0), (0, front + e, 1, 0)]     # inset, depth, share of side normal, of front normal
+        for i in range(1, steps + 1):
+            a = math.pi / 2 * i / steps
+            side, face = math.cos(a) * e, math.sin(a) * wide  # an ellipse's normal
+            rows.append((wide * (1 - math.cos(a)), front + e * (1 - math.sin(a)), side / math.hypot(side, face), face / math.hypot(side, face)))
+        base = len(verts)
+        for inset, y, side, face in rows:
+            for x, z, nx, nz in pts:
+                verts.append((x - nx * inset, y, z - nz * inset))
+                normals.append((nx * side, -face, nz * side))
+        if not e:                                       # sharp edge: the front face needs its own vertices
+            for x, z, nx, nz in pts:
+                verts.append((x, front, z))
+                normals.append((0, -1, 0))
+        flip = loop is not loops[0]
+        for r in range(len(rows) - 1):
+            for i in range(n):
+                j = (i + 1) % n
+                q = [base + r * n + i, base + r * n + j, base + (r + 1) * n + j, base + (r + 1) * n + i]
+                faces.append(q[::-1] if flip else q)
+        rims.append(list(range(len(verts) - n, len(verts))))
+    flat = [i for rim in rims for i in rim]
+    tris = tessellate_polygon([[Vector((verts[i][0], verts[i][2], 0)) for i in rim] for rim in rims])
+    for t in tris:
+        a, b, c = (Vector(verts[flat[i]]) for i in t)
+        t = [flat[i] for i in t]
+        faces.append(t if (b - a).cross(c - a).y < 0 else t[::-1])
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.uv_layers.new(name='UVMap')
+    me.materials.append(mat)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.normals_split_custom_set_from_vertices(normals)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o

@@ -1,6 +1,6 @@
 // Usage: node tools/pipeline/optimize.mjs <in.glb> <out.glb> [--size 1024] [--main-size 2048]
 //        [--main <texture or material name regex>] [--texture ktx2|webp] [--quality 85 (webp)]
-//        [--qlevel 255 (ETC1S)] [--normal-codec uastc|etc1s] [--color-codec etc1s|uastc] [--normal-rdo 1 (UASTC, higher = smaller)]
+//        [--qlevel 255 (ETC1S)] [--normal-codec uastc|etc1s] [--color-codec etc1s|uastc] [--data-codec etc1s|uastc (roughness, occlusion)] [--normal-rdo 1 (UASTC, higher = smaller)]
 // Not `gltf-transform optimize`: that flattens the scene, joins meshes and quantizes positions, which breaks
 // pivots, empties such as wheel_center, and button origins. Positions stay float32 here; meshopt still packs them.
 // UVs are kept even without a texture: the site puts a CanvasTexture on screen meshes.
@@ -29,6 +29,7 @@ const format = opt('texture', 'ktx2');
 const qlevel = opt('qlevel', '255');
 const normalCodec = opt('normal-codec', 'uastc');
 const colorCodec = opt('color-codec', 'etc1s');
+const dataCodec = opt('data-codec', 'etc1s');
 const normalRdo = opt('normal-rdo', '1');
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
@@ -65,7 +66,7 @@ async function toKtx2(img, i, { isNormal, isColor }) {
   const channels = isOpaque ? 'R8G8B8' : 'R8G8B8A8';
   await run(KTX, ['create', '--format', `${channels}_${isColor ? 'SRGB' : 'UNORM'}`,
     '--assign-tf', isColor ? 'srgb' : 'linear', '--generate-mipmap',
-    ...((isNormal ? normalCodec : isColor ? colorCodec : 'etc1s') === 'uastc'
+    ...((isNormal ? normalCodec : isColor ? colorCodec : dataCodec) === 'uastc'
       ? ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', normalRdo, '--zstd', '18']
       : ['--encode', 'basis-lz', '--clevel', '3', '--qlevel', qlevel]),
     src, dst]);

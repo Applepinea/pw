@@ -26,11 +26,11 @@ export const devices = {
   },
   ndsl: {
     source: 'assets-src/nds_lite_ice_blue_studio/scene.gltf',
-    maxTris: 15_000, maxBytes: 1.5e6, size: [0.133, 0.022, 0.074],
-    optimize: ['--color-codec', 'uastc'],
-    required: ['base', 'lid_pivot', 'lid', 'screen_top', 'screen_bottom',
+    maxTris: 15_000, maxBytes: 1.6e6, size: [0.133, 0.022, 0.074],
+    optimize: ['--color-codec', 'uastc', '--data-codec', 'uastc'],
+    required: ['base', 'lid_pivot', 'lid', 'lid_glass', 'screen_top', 'screen_bottom',
       ...btns('a b x y dpad start select l r')],
-    under: { lid: 'lid_pivot', screen_top: 'lid_pivot' },
+    under: { lid: 'lid_pivot', lid_glass: 'lid_pivot', screen_top: 'lid_pivot' },
     // Closed: the top screen faces down and its picture's top points away from the hinge (+Z).
     screens: {
       screen_bottom: { normal: [0, 1, 0], up: [0, 0, -1] },

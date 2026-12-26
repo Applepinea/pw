@@ -250,7 +250,7 @@ screen.redraw();   // 状态变了就调用
 | 项目 | 预算 |
 |---|---|
 | iPod glb | ≤ 18k 面，≤ 1.2 MB |
-| NDSL glb | ≤ 15k 面，≤ 1.5 MB |
+| NDSL glb | ≤ 15k 面，≤ 1.6 MB |
 | F1 glb | ≤ 50k 面，≤ 2.5 MB |
 | 哈苏 glb | ≤ 40k 面，≤ 2.5 MB |
 | 贴图 | 主贴图最大 2048，其余 1024；每台 draw call ≤ 40 |

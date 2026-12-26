@@ -1,4 +1,7 @@
-"""NDS Lite: split base / lid / buttons, close the lid, add both screens.
+"""NDS Lite: split base / buttons, rebuild the lid, close it, add both screens.
+The base and the buttons are the source's. The lid is built from scratch after photographs of a real one (corners with
+continuous curvature, a coloured tray under a thin clear shell), and so are the small dark parts: speaker holes,
+microphone, lights, headphone jack and the gaps around the buttons.
 Numbers below are in source units, glTF axes (x right, y up, z towards the player)."""
 import os
 import sys
@@ -6,15 +9,17 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from common import outline as rounded  # noqa: E402  (`outline` is a variable below)
 import bmesh  # noqa: E402
 import numpy as np  # noqa: E402
-from mathutils.geometry import closest_point_on_tri  # noqa: E402
+from mathutils.geometry import closest_point_on_tri, tessellate_polygon  # noqa: E402
 from mathutils.interpolate import poly_3d_calc  # noqa: E402
 
 # The model is a little thick for its width (closed 133 x 25.0 mm at true width, real 133 x 21.5).
 # 0.98 splits the difference; squashing Y alone would make the hinge barrel oval.
 SCALE = 0.98 * 0.133 / 13.4
 SEAM = 0.02            # gap between closed lid rim and base, source units (0.2 mm)
+CORNER = 8.0           # length of the rounded corners along the side, mm
 PRESS = 0.0005
 OPEN_DEG = 140
 LIFT = 0.0001          # screens sit this far above the removed faces, clear of the coplanar frame (m)
@@ -51,6 +56,24 @@ def fix_texture(img, channels):
     store(img, a)
 
 
+def blur(a, r):
+    for _ in range(3):
+        for axis in (0, 1):
+            p = np.concatenate([np.repeat(np.take(a, [0], axis), r + 1, axis), a, np.repeat(np.take(a, [-1], axis), r, axis)], axis)
+            c = np.cumsum(p, axis=axis, dtype=np.float64)
+            n = a.shape[axis]
+            a = (np.take(c, range(2 * r + 1, n + 2 * r + 1), axis) - np.take(c, range(n), axis)) / (2 * r + 1)
+    return a
+
+
+def fill_dark(a, u0, v0, u1, v1):
+    """Replace dark spots in the occlusion by what surrounds them, inside a box given in texture coordinates."""
+    h, w = a.shape[:2]
+    part = a[int(v0 * h):int(v1 * h), int(u0 * w):int(u1 * w), 0]
+    ok = 1.0 - (blur((part < 0.4).astype(float), 6) > 0.004)       # the spot and its soft rim
+    part[:] = blur(part * ok, 30) / np.maximum(blur(ok, 30), 1e-6)
+
+
 for img in bpy.data.images:
     if 'baseColor' in img.name:
         fix_texture(img, (0, 1, 2))
@@ -59,6 +82,17 @@ for img in bpy.data.images:
         h, w = a.shape[:2]
         x0, x1 = int(0.750 * w), int(0.797 * w)
         a[int(0.635 * h):int(0.650 * h), x0:x1, :3] = a[int(0.632 * h), x0:x1, :3]
+        y0, y1 = int(0.218 * h), int(0.254 * h)                    # painted lights, modelled below
+        x0, x1 = int(0.300 * w), int(0.330 * w)
+        t = np.linspace(0, 1, x1 - x0)[None, :, None]
+        a[y0:y1, x0:x1, :3] = a[y0:y1, x0, :3][:, None] * (1 - t) + a[y0:y1, x1, :3][:, None] * t
+        store(img, a)
+    elif 'normal' in img.name:
+        # Along the front edge of the base the islands' margins hold sideways normals that show as a row of dashes.
+        a = pixels(img)
+        h, w = a.shape[:2]
+        edge = a[int(0.035 * h):int(0.09 * h), :int(0.52 * w), :3]
+        edge[edge[:, :, 1] < 0.46] = (0.5, 0.5, 1)
         store(img, a)
     elif 'metallicRoughness' in img.name:
         fix_texture(img, (1, 2))               # roughness, metalness; occlusion (R) is fine there
@@ -67,7 +101,28 @@ for img in bpy.data.images:
         h, w = a.shape[:2]
         barrel_uv = a[int(0.592 * h):int(0.708 * h), int(0.592 * w):int(0.955 * w), 0]
         np.maximum(barrel_uv, 0.85, out=barrel_uv)
+        a[int(0.03 * h):int(0.09 * h), :int(0.505 * w), 1] = a[int(0.2 * h), int(0.45 * w), 1]
+        # Black between the islands bleeds over their edges as dashes; and the hinge caps, dark from the open lid.
+        ao = a[:, :, 0]
+        ok = (ao > 0.03).astype(float)
+        near = blur(ok, 8)
+        spread = blur(ao * ok, 8) / np.maximum(near, 1e-6)
+        ao[:] = np.where((ok == 0) & (near > 1e-4), spread, ao)
+        for u0, v0, u1, v1 in ((0.165, 0.118, 0.355, 0.262), (0.158, 0.385, 0.370, 0.542)):
+            caps = ao[int(v0 * h):int(v1 * h), int(u0 * w):int(u1 * w)]      # their islands lie inside the screens'
+            np.maximum(caps, 0.85, out=caps)
+        # Black discs under the buttons, whose edges came out as grey blocks around them. The gaps are modelled now.
+        for box in ((0.036, 0.168, 0.116, 0.250), (0.388, 0.166, 0.484, 0.268), (0.380, 0.086, 0.424, 0.146)):
+            fill_dark(a, *box)
+        smooth = a[int(0.6 * h):int(0.765 * h), int(0.235 * w):int(0.424 * w), 0]       # the buttons' own islands
+        np.maximum(smooth, 0.9, out=smooth)
         store(img, a)
+
+
+# The emissive map only holds the power light, which is modelled now.
+for link in [l for l in mat.node_tree.links if l.to_socket.name.startswith('Emission')]:
+    mat.node_tree.links.remove(link)
+next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = 0
 
 
 # --- parts --------------------------------------------------------------------------------------------
@@ -102,7 +157,7 @@ for p in small:
     c = center(p)
     x, y, z = c.x, c.z, -c.y
     if y > 3:
-        holes.append(p)                        # speaker holes in the lid
+        holes.append(p)                        # speaker holes in the lid, rebuilt
     elif x < 0:
         buttons['btn_dpad'] = p
     elif z > 2.5:
@@ -131,7 +186,8 @@ def shoulder(c, _n):
 cut = split_by(base, shoulder)
 base = cut.pop('base')
 buttons.update(cut)
-lid = join([lid, *holes], 'lid')
+for p in holes:
+    bpy.data.objects.remove(p)
 
 # --- hinge --------------------------------------------------------------------------------------------
 # Open angle from the flat inside face of the lid: closed it points straight down (glTF -Y).
@@ -167,8 +223,8 @@ print('SOURCE ANGLE %.2f deg' % math.degrees(open_angle))
 
 hinge = Vector((0, -barrel[1], barrel[0]))
 close = Matrix.Translation(hinge) @ Matrix.Rotation(-open_angle, 4, 'X') @ Matrix.Translation(-hinge)
-transform_all([lid, lid_scr], close)
-for o in (lid, lid_scr):
+transform_all([lid_scr], close)
+for o in (lid_scr,):
     for v in o.data.vertices:
         t = min(max((math.hypot(v.co.y - hinge.y, v.co.z - hinge.z) - radius - 0.02) / RAMP, 0), 1)
         t = t * t * (3 - 2 * t)
@@ -176,8 +232,8 @@ for o in (lid, lid_scr):
     o.data.update()
 
 # --- hinge fit ----------------------------------------------------------------------------------------
-# In the source the end caps are squarish and sit off the barrel axis, and the lid stops 1 mm short of them. Make barrel
-# and caps one cylinder (same axis, same radius) and give the lid a concentric edge, so nothing opens up as it turns.
+# In the source the end caps are squarish and sit off the barrel axis. Make them round; the lid's barrel is built as one
+# cylinder with them (same axis, same radius) and the lid gets a concentric edge, so nothing opens up as it turns.
 MM = 0.001 / SCALE
 GAP = 0.12 * MM        # lid edge and barrel ends to caps
 cap_in = 48.7 * MM     # inner face of the caps
@@ -224,41 +280,7 @@ def move_cap(c):
     return Vector((c.x, -(ax_z + z * k), ax_y + y * k))
 
 
-def is_barrel(c):
-    return abs(c.x) < 48.3 * MM and math.hypot(c.z - old_y, -c.y - old_z) < 1.1 * radius
-
-
-def move_barrel(c):
-    y, z = c.z - old_y, -c.y - old_z
-    r = math.hypot(y, z)
-    k = R / r if r > 0.8 * radius else R / radius
-    x = math.copysign(cap_in - GAP, c.x) if abs(c.x) > 47.9 * MM else c.x
-    return Vector((x, -(ax_z + z * k), ax_y + y * k))
-
-
-def is_edge(c):
-    return abs(c.x) > 47.9 * MM and -c.y - old_z < 6.2 * MM and not is_barrel(c)
-
-
-# Where the lid plate leaves the barrel, seen from the axis (lower, upper side).
-NECK = math.radians(-24.4), math.radians(30.1)
-
-
-def move_edge(c):
-    if abs(c.x) < 48.5 * MM:                   # inner corner: ends exactly on the neck, or the surface creases there
-        t = min(max((c.z - edge_y[0]) / (edge_y[1] - edge_y[0]), 0), 1)
-        a = NECK[0] + (NECK[1] - NECK[0]) * t
-        return Vector((math.copysign(cap_in - GAP, c.x), -(ax_z + R * math.cos(a)), ax_y + R * math.sin(a)))
-    y = max(c.z - ax_y, 0)
-    return Vector((c.x, -(ax_z + math.sqrt((R + GAP) ** 2 - y * y)), c.z))
-
-
 edit(base, lambda c: abs(c.x) > 47.9 * MM and c.z > ax_y and -c.y < cz1 + 0.05, long_yz, 1, move_cap)
-corner = [v.co.z for v in lid.data.vertices if is_edge(v.co) and abs(v.co.x) < 48.5 * MM]
-edge_y = min(corner), max(corner)
-# Lid edge first: is_edge depends on where the barrel points still are.
-edit(lid, is_edge, lambda a, b: abs(a.z - b.z) > 1.5 * MM, 3, move_edge)
-edit(lid, is_barrel, long_yz, 1, move_barrel)
 
 # Cradle under the barrel: closes the slit between barrel and base.
 RC = R + 0.15 * MM
@@ -284,7 +306,7 @@ for l in layer.data:
 base = join([base, cradle], 'base')
 
 # True cylinder normals on everything that now lies on the hinge circle; the rest keeps its own.
-for o in (base, lid):
+for o in (base,):
     me = o.data
     normals = [tuple(n.vector) for n in me.corner_normals]
     for p in me.polygons:
@@ -293,19 +315,20 @@ for o in (base, lid):
         if all(R - 0.02 * MM < r.length < R + 0.2 * MM for r in rad) and abs(p.normal.x) < 0.3:
             for li, r in zip(p.loop_indices, rad):
                 normals[li] = tuple(r.normalized() * (1 if p.normal.dot(r) > 0 else -1))
-        elif o is lid and abs(p.normal.z) > 0.9 and all(
-                abs(c.x) < 60.5 * MM and -c.y - old_z < 11 * MM for c in co):
-            # The strip next to the barrel slopes a little; shade it like the flat plate so it does not show as a band.
-            for li in p.loop_indices:
-                normals[li] = (0, 0, math.copysign(1, p.normal.z))
     me.normals_split_custom_set(normals)
 
 hinge = Vector((0, -ax_z, ax_y))
 
 # --- scale to metres ----------------------------------------------------------------------------------
-everything = [base, lid, base_scr, lid_scr, *buttons.values()]
+bpy.data.objects.remove(lid)
+everything = [base, base_scr, lid_scr, *buttons.values()]
 transform_all(everything, Matrix.Scale(SCALE, 4))
 hinge = hinge * SCALE
+# Everything below is measured with the closed console's middle at the origin; the hinge is 7.38 up and 30.87 back.
+HY, HZ, HR = 7.38, -30.87, R * SCALE / 1e-3
+shift = Vector((0, -HZ * 1e-3, HY * 1e-3)) - hinge
+transform_all(everything, Matrix.Translation(shift))
+hinge = hinge + shift
 
 # --- screens: same place as the removed faces ---------------------------------------------------------
 lo, hi = bounds(base_scr)
@@ -318,6 +341,382 @@ lo.z -= LIFT
 top = screen_quad('screen_top', (lo.x, hi.y, lo.z), (hi.x, hi.y, lo.z), (lo.x, lo.y, lo.z), smat)
 for o in (base_scr, lid_scr):
     bpy.data.objects.remove(o)
+top.location.z = 6.35e-3                    # just in front of the new lid's floor
+
+# --- new parts, all in mm and glTF axes (x right, y up, z towards the player), closed ------------------
+CAP = cap_in * SCALE / 1e-3
+W, FRONT, RIM_Y, FLOOR_Y, TOP_Y = 64.68, 36.06, 1.84, 6.4, 10.15
+FIT = 0.12
+
+
+def P(x, y, z):
+    return Vector((x, -z, y)) * 1e-3
+
+
+def simple(name, color, rough, metal=0, glow=None):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Base Color'].default_value = (*color, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    if glow:
+        b.inputs['Emission Color'].default_value = (*glow, 1)
+        b.inputs['Emission Strength'].default_value = 1
+    return m
+
+
+black = simple('black', (0.004, 0.0045, 0.005), 0.6)
+gap_mat = simple('gap', (0.035, 0.055, 0.06), 0.9)
+rubber = simple('jack', (0.03, 0.036, 0.04), 0.55)
+print_mat = simple('print', (0.16, 0.21, 0.22), 0.7)
+logo_mat = simple('logo', (0.42, 0.49, 0.51), 0.35, 0.5)
+gold = simple('gold', (0.7, 0.45, 0.16), 0.35, 1)
+led = simple('led', (0.10, 0.42, 0.01), 0.5, 0, (0.05, 0.30, 0.0))
+clear = simple('clear', (0.8, 0.9, 0.92), 0.05)
+clear.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0.3
+clear.surface_render_method = 'BLENDED'
+
+
+def sheet(name, material, rows, close=False):
+    """Surface through rows of (point, normal) of equal length, faces turned to match the normals."""
+    n, verts = len(rows[0]), [q for row in rows for q in row]
+    faces = []
+    for k in range(len(rows) - 1):
+        for i in range(n if close else n - 1):
+            j = (i + 1) % n
+            f = [k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i]
+            a, b, c, d = (P(*verts[v][0]) for v in f)
+            want = sum((P(*verts[v][1]) for v in f), Vector())
+            faces.append(f if (c - a).cross(d - b).dot(want) > 0 else f[::-1])
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([P(*q[0]) for q in verts], [], faces)
+    return dress(name, me, material, [P(*q[1]).normalized() for q in verts])
+
+
+def dress(name, me, material, normals):
+    layer = me.uv_layers.new(name=base.data.uv_layers[0].name)
+    for l in layer.data:
+        l.uv = uv                               # plain plastic
+    me.materials.append(material)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.normals_split_custom_set_from_vertices(normals)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def flat(name, material, loop, y, up):
+    """Filled outline [(x, z)] at height y."""
+    me = bpy.data.meshes.new(name)
+    tris = tessellate_polygon([[Vector((x, z, 0)) for x, z in loop]])
+    pts = [P(x, y, z) for x, z in loop]
+    out_ = []
+    for t in tris:
+        a, b, c = (pts[i] for i in t)
+        out_.append(t if ((b - a).cross(c - a).z > 0) == up else t[::-1])
+    me.from_pydata(pts, [], out_)
+    return dress(name, me, material, [Vector((0, 0, 1 if up else -1))] * len(pts))
+
+
+def turned(o, face):
+    """Turn a plate() built towards the front so that it faces 'up' or 'down'. Down: x and z stay as drawn."""
+    bake(o, Matrix.Rotation(math.pi / 2 * (1 if face == 'down' else -1), 4, 'X'))
+    layer = o.data.uv_layers[0]
+    layer.name = base.data.uv_layers[0].name
+    for l in layer.data:
+        l.uv = uv
+    return o
+
+
+def path(inset):
+    """The lid's side from the back right over the front to the back left, moved inwards: [(x, z, nx, nz)] in mm."""
+    loop = g2_outline(W, 40, FRONT - 40, CORNER, inset, 14)
+    side = [(x / 1e-3, z / 1e-3, nx, nz) for x, z, nx, nz in loop[:len(loop) // 2]]
+    return side
+
+
+def back_z(y, r=HR + FIT):
+    """Where the lid ends next to the hinge at height y: concentric with the caps."""
+    d = max(y - HY, 0)
+    return HZ + math.sqrt(r * r - d * d)
+
+
+def sweep(name, material, profile):
+    """profile: [(inset, y, share of outward normal, share of upward normal)]"""
+    rows = []
+    for inset, y, side, up in profile:
+        ring = path(inset)
+        ring = [(ring[0][0], back_z(y), 1, 0), *ring, (ring[-1][0], back_z(y), -1, 0)]
+        rows.append([((x, y, z), (nx * side, up, nz * side)) for x, z, nx, nz in ring])
+    return sheet(name, material, rows)
+
+
+def bend(d0, y0, a, b, n, s=1):
+    """Quarter ellipse from the vertical wall at inset d0, y0 up to the flat top."""
+    out_ = []
+    for i in range(n + 1):
+        t = math.pi / 2 * i / n
+        nx, ny = math.cos(t) / a, math.sin(t) / b
+        k = math.hypot(nx, ny)
+        out_.append((d0 + a * (1 - math.cos(t)), y0 + b * math.sin(t), s * nx / k, s * ny / k))
+    return out_
+
+
+# Coloured tray. Outside, under the clear shell:
+SHELL = 0.75
+outer = [(SHELL, RIM_Y, 1, 0), *bend(SHELL, 6.6, 3.4, TOP_Y - 0.45 - 6.6, 10)]
+# Inside: rim, wall, fillet to the floor.
+inner = [(SHELL, RIM_Y, 0, -1), (1.75, RIM_Y, 0, -1)]
+wall = [(1.75 + 0.25 * math.sin(t), RIM_Y + 0.25 * (1 - math.cos(t)), -math.sin(t), -math.cos(t)) for t in np.linspace(0, math.pi / 2, 4)]
+wall += [(2.2 + 1.1 * (1 - math.cos(t)), FLOOR_Y - 1.1 + 1.1 * math.sin(t), -math.cos(t), -math.sin(t)) for t in np.linspace(0, math.pi / 2, 7)]
+tray = [sweep('tray_out', mat, outer), sweep('tray_in', mat, inner + wall)]
+
+
+def cover(inset, y, z_end):
+    ring = path(inset)
+    return [(ring[0][0], z_end), *[(x, z) for x, z, _, _ in ring], (ring[-1][0], z_end)]
+
+
+tray.append(flat('tray_top', mat, cover(outer[-1][0], outer[-1][1], HZ + 3), outer[-1][1], True))
+tray.append(flat('tray_floor', mat, cover(wall[-1][0], FLOOR_Y, HZ + 3.6), FLOOR_Y, False))
+# End faces next to the caps, following their curve.
+heights = [RIM_Y, RIM_Y + 0.25, 3.5, FLOOR_Y - 1.1, *[w[1] for w in wall[5:]], 6.6, 7.4, *[o_[1] for o_ in outer[2:]]]
+heights = sorted(set(round(h_, 4) for h_ in heights))
+for s_ in (1, -1):
+    rows = []
+    for y in heights:
+        d_out = np.interp(y, [q[1] for q in outer], [q[0] for q in outer])
+        x_in = CAP - FIT if y >= FLOOR_Y else W - np.interp(y, [q[1] for q in wall], [q[0] for q in wall])
+        z, dy = back_z(y), max(y - HY, 0)
+        nz, ny = -(z - HZ), -dy
+        rows.append([((s_ * x, y, z), (0, ny, nz)) for x in (x_in, W - d_out)])
+    tray.append(sheet('tray_end', mat, rows))
+
+# Barrel: one cylinder with the caps, ends slightly rounded.
+barrel_rows = []
+end = CAP - FIT
+for x, r, nx in ((-end, HR - 1.5, -1), (-end, HR - 0.15, -1), (-end + 0.15, HR, 0), (end - 0.15, HR, 0), (end, HR - 0.15, 1), (end, HR - 1.5, 1)):
+    ring = [2 * math.pi * i / 64 for i in range(64)]
+    barrel_rows.append([((x, HY + r * math.sin(a), HZ + r * math.cos(a)),
+                         (nx, math.sin(a) * (1 - abs(nx)), math.cos(a) * (1 - abs(nx)))) for a in ring])
+tray.append(sheet('barrel', mat, barrel_rows, close=True))
+
+
+def on_barrel(name, material, x, a_mid, half_w, half_len, lift=0.03, n=20):
+    """Slot with round ends on the hinge cylinder. a_mid: direction seen from the axis, 0 = player, 90 = up."""
+    rows = []
+    for t in np.linspace(-1, 1, n + 1):
+        t = math.sin(t * math.pi / 2)                       # denser at the ends
+        over = max(0, abs(t) * half_len - (half_len - half_w))
+        w_ = math.sqrt(max(half_w ** 2 - over ** 2, 1e-6))
+        a = math.radians(a_mid) + t * half_len / HR
+        r = HR + lift
+        rows.append([((x + k * w_, HY + r * math.sin(a), HZ + r * math.cos(a)), (0, math.sin(a), math.cos(a))) for k in (-1, 1)])
+    return sheet(name, material, rows)
+
+
+# Microphone: on the lid's barrel, facing halfway between the two open halves.
+MIC = -90 - (180 - OPEN_DEG) / 2        # closed; opening turns it to 90 - 20 = 70 degrees
+tray.append(on_barrel('mic', black, -0.7, MIC, 0.55, 1.75))
+curve = bpy.data.curves.new('mic_text', 'FONT')
+curve.body, curve.size, curve.resolution_u = 'MIC.', 2.5, 2
+text = bpy.data.objects.new('mic_text', curve)
+bpy.context.scene.collection.objects.link(text)
+bpy.context.view_layer.update()
+me = bpy.data.meshes.new_from_object(text)
+bpy.data.objects.remove(text)
+bm = bmesh.new()                                # enough points up and down to follow the barrel
+bm.from_mesh(me)
+for y in np.arange(0.2, 2, 0.2):
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, y, 0), plane_no=(0, 1, 0))
+bm.to_mesh(me)
+bm.free()
+normals = []
+for v in me.vertices:
+    # Read with the lid open from the player's side: up on the picture is away from the player.
+    a = math.radians(MIC) + (v.co.y - 0.9) / HR
+    r = HR + 0.03
+    v.co = P(1.1 + v.co.x, HY + r * math.sin(a), HZ + r * math.cos(a))
+    normals.append(P(0, math.sin(a), math.cos(a)).normalized())
+for p in me.polygons:
+    if p.normal.dot(normals[p.vertices[0]]) < 0:
+        p.flip()
+me.materials.clear()
+for l in list(me.uv_layers):
+    me.uv_layers.remove(l)
+tray.append(dress('mic_text', me, print_mat, normals))
+
+# Around the upper screen: black border, raised frame, and four small pads.
+def rect(x0_, x1_, z0_, z1_, r, hole=False):
+    loop = outline_mm(x0_, x1_, z0_, z1_, r)
+    return [(x, z, -nx, -nz) for x, z, nx, nz in loop] if hole else loop
+
+
+def outline_mm(x0_, x1_, z0_, z1_, r, seg=6):
+    return rounded(x0_ * 1e-3, x1_ * 1e-3, z0_ * 1e-3, z1_ * 1e-3, r * 1e-3, seg)
+
+
+def screen_box(o):
+    lo_, hi_ = bounds(o)
+    return lo_.x / 1e-3, hi_.x / 1e-3, -hi_.y / 1e-3, -lo_.y / 1e-3
+
+
+bpy.context.view_layer.update()
+sx0, sx1, sz0, sz1 = screen_box(top)
+E1 = 0.7
+edge = plate('screen_edge', black, [rect(sx0 - E1 - .2, sx1 + E1 + .2, sz0 - E1 - .2, sz1 + E1 + .2, .6), rect(sx0 + .02, sx1 - .02, sz0 + .02, sz1 - .02, .05, True)], 6.32e-3, 6.45e-3, 0, 0)
+frame = plate('screen_frame', mat, [rect(sx0 - 3.6, sx1 + 3.6, sz0 - 3.6, sz1 + 3.6, 1.6), rect(sx0 - E1, sx1 + E1, sz0 - E1, sz1 + E1, .7, True)], 6.0e-3, 6.45e-3, 0.15e-3, 3)
+tray += [turned(edge, 'down'), turned(frame, 'down')]
+for px, pz in ((-46.8, 29.2), (46.8, 29.2), (-46.8, -21.5), (46.8, -21.5)):
+    tray.append(turned(plate('pad', mat, [rect(px - 1.8, px + 1.8, pz - 1.8, pz + 1.8, .5)], 6.12e-3, 6.45e-3, 0.12e-3, 2), 'down'))
+for px in (-53.4, -48.7, -44.0, 44.0, 48.7, 53.4):
+    for pz in (-0.3, 4.4):
+        disc = [(px + 0.68 * math.cos(a), pz + 0.68 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
+        tray.append(flat('speaker', black, disc, FLOOR_Y - 0.03, False))
+# Logo under the clear shell: two rounded frames.
+for pz in (-4.95, 6.2):
+    o = [rect(-6.2, 6.2, -pz - 5.1, -pz + 5.1, 1.7), rect(-5.45, 5.45, -pz - 4.35, -pz + 4.35, 1.1, True)]
+    tray.append(turned(plate('logo', logo_mat, o, -(TOP_Y - 0.25) * 1e-3, -(TOP_Y - 0.5) * 1e-3, 0.1e-3, 2), 'up'))
+lid = join(tray, 'lid')
+
+# Clear shell: rim, side, one wide curve into the top.
+skin = [(SHELL, RIM_Y + 0.1, 0, -1), (0.15, RIM_Y + 0.1, 0, -1), (0.15, RIM_Y + 0.1, 0.7, -0.7), (0, RIM_Y + 0.25, 1, 0), *bend(0, 6.2, 4.6, TOP_Y - 6.2, 12)]
+shell = join([sweep('shell_side', clear, skin),
+              flat('shell_top', clear, cover(4.6, TOP_Y, back_z(TOP_Y, HR + 0.02)), TOP_Y, True)], 'lid_glass')
+
+# --- base: rounder corners like the lid's --------------------------------------------------------------
+BF = 35.69
+old = [(W, BF - CORNER), (W, 32.44), (64.25, 34.06), (63.06, 35.25), (61.44, BF), (W - CORNER, BF)]
+new = [(x / 1e-3, z / 1e-3, nx, nz) for x, z, nx, nz in g2_outline(W, 40, BF - 40, CORNER, 0, 24)[:25]]
+cx, cz = W - CORNER, BF - CORNER
+
+
+def reach(line, a):
+    """Distance from the corner's centre to the outline in direction a, and the outline's normal direction there."""
+    for p0, p1 in zip(line, line[1:]):
+        a0, a1 = math.atan2(p0[1] - cz, p0[0] - cx), math.atan2(p1[1] - cz, p1[0] - cx)
+        if a0 - 1e-6 <= a <= a1 + 1e-6 and a1 > a0:
+            r0, r1 = math.hypot(p0[0] - cx, p0[1] - cz), math.hypot(p1[0] - cx, p1[1] - cz)
+            r = r0 * r1 * math.sin(a1 - a0) / (r0 * math.sin(a - a0) + r1 * math.sin(a1 - a))
+            t = (a - a0) / (a1 - a0)
+            return r, Vector((p0[2] + (p1[2] - p0[2]) * t, p0[3] + (p1[3] - p0[3]) * t)).normalized() if len(p0) > 2 else None
+    return 1, None
+
+
+def in_corner(c, x_min=cx, z_min=cz):
+    return abs(c.x) / 1e-3 > x_min and -c.y / 1e-3 > z_min
+
+
+# Points where the corners start, or the walls beyond would be pulled along.
+bm = bmesh.new()
+bm.from_mesh(base.data)
+for co, no in ((P(cx, 0, 0), (1, 0, 0)), (P(-cx, 0, 0), (1, 0, 0)), (P(0, 0, cz), (0, 1, 0))):
+    near = [f for f in bm.faces if any(in_corner(v.co, 40, 10) for v in f.verts)]
+    geom = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
+bm.to_mesh(base.data)
+bm.free()
+edit(base, lambda c: in_corner(c, 61.4, 32.4), lambda a, b: math.hypot(a.x - b.x, a.y - b.y) > 1.2e-3 and abs(a.z - b.z) < 1e-5, 3, lambda c: c)
+
+
+def round_off(c):
+    x, z = abs(c.x) / 1e-3 - cx, -c.y / 1e-3 - cz
+    a = math.atan2(z, x)
+    k = reach(new, a)[0] / reach(old, a)[0]
+    return Vector((math.copysign(cx + x * k, c.x) * 1e-3, -(cz + z * k) * 1e-3, c.z))
+
+
+edit(base, in_corner, lambda a, b: False, 1, round_off)
+me = base.data
+normals = [tuple(n.vector) for n in me.corner_normals]
+for p in me.polygons:
+    if abs(p.normal.z) > 0.92 or not all(in_corner(me.vertices[i].co, cx - 0.01, cz - 0.01) for i in p.vertices):
+        continue
+    for li, vi in zip(p.loop_indices, p.vertices):
+        c = me.vertices[vi].co
+        a = min(max(math.atan2(-c.y / 1e-3 - cz, abs(c.x) / 1e-3 - cx), 0), math.pi / 2)
+        n = reach(new, a)[1]
+        down = min(max((-5.65 - c.z / 1e-3) / 5.8, 0), 1)
+        h_ = math.sqrt(1 - down * down)
+        normals[li] = (math.copysign(n.x * h_, c.x), -n.y * h_, -down)
+me.normals_split_custom_set(normals)
+
+# --- base: headphone jack, gaps around the buttons, lights ---------------------------------------------
+bm = bmesh.new()
+bm.from_mesh(base.data)
+inside = [f for f in bm.faces if 40.5 < f.calc_center_median().x / 1e-3 < 53 and -6.8 < f.calc_center_median().z / 1e-3 < -1
+          and 30 < -f.calc_center_median().y / 1e-3 < 35.6]
+bmesh.ops.delete(bm, geom=inside, context='FACES')
+bm.to_mesh(base.data)
+bm.free()
+KX, KY, KR, K0, KH = 49.2, -4.2, 2.85, 40.3, 2.15       # round part: centre, radius; long part: left end, half height
+
+
+def keyhole(d, hole=False):
+    r, h_, x0_, e = KR - d, KH - d, K0 + d, max(0.8 - d, 0.2)
+    a1 = math.pi - math.asin(h_ / r)
+    pts = [(KX + r * math.cos(a), KY + r * math.sin(a), math.cos(a), math.sin(a)) for a in np.linspace(-a1, a1, 33)]
+    pts += [(x0_ + e - e * math.sin(t), KY + h_ - e + e * math.cos(t), -math.sin(t), math.cos(t)) for t in np.linspace(0, math.pi / 2, 5)]
+    pts += [(x0_ + e - e * math.cos(t), KY - h_ + e - e * math.sin(t), -math.cos(t), -math.sin(t)) for t in np.linspace(0, math.pi / 2, 5)]
+    return [(x * 1e-3, y * 1e-3, -nx if hole else nx, -ny if hole else ny) for x, y, nx, ny in pts]
+
+
+def ring_mm(x, y, r, hole=False, seg=28):
+    f_ = -1 if hole else 1
+    return [((x + r * math.cos(a)) * 1e-3, (y + r * math.sin(a)) * 1e-3, f_ * math.cos(a), f_ * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, seg, endpoint=False)]
+
+
+front = -(BF + 0.06) * 1e-3
+# The source's opening is a little smaller: widen it to stay hidden behind the frame.
+for v in base.data.vertices:
+    x, y, z = v.co.x / 1e-3, v.co.z / 1e-3, -v.co.y / 1e-3
+    if abs(z - BF) > 0.02 or not (40.5 < x < 51.5 and -6 < y < -1.5):
+        continue
+    r = math.hypot(x - KX, y - KY)
+    if x > 47:
+        v.co.x, v.co.z = (KX + (x - KX) * 2.72 / r) * 1e-3, (KY + (y - KY) * 2.72 / r) * 1e-3
+    else:
+        v.co.z = (KY + math.copysign(KH - 0.25, y - KY)) * 1e-3
+bits = [plate('jack', rubber, [keyhole(0), keyhole(0.55, True)], front, front + 2.2e-3, 0.05e-3, 2),
+        plate('jack_floor', black, [keyhole(0.5)], front + 1.6e-3, front + 1.7e-3, 0, 0),
+        plate('jack_ring', rubber, [ring_mm(KX, KY, KR - 0.6), ring_mm(KX, KY, KR - 1.0, True)], front + 0.7e-3, front + 1.7e-3, 0.1e-3, 2)]
+for x in (42.4, 44.2):
+    bits.append(plate('contact', gold, [outline_mm(x, x + 0.6, KY + 0.35, KY + 1.4, 0.1, 2)], front + 1.3e-3, front + 1.65e-3, 0, 0))
+
+
+def gap(name, inner_, outer_):
+    y = 1.65 + 0.04
+    return sheet(name, gap_mat, [[((x, y, z), (0, 1, 0)) for x, z in line] for line in (inner_, outer_)], close=True)
+
+
+def cross(d):
+    """The D-pad's outline, moved outwards by d."""
+    ax0, ax1, bx0, bx1 = -58.2 - d, -41.0 + d, -52.5 - d, -46.7 + d
+    az0, az1, bz0, bz1 = -5.8 - d, 0.0 + d, -11.4 - d, 5.7 + d
+    return [(ax0, az0), (bx0, az0), (bx0, bz0), (bx1, bz0), (bx1, az0), (ax1, az0), (ax1, az1), (bx1, az1), (bx1, bz1), (bx0, bz1), (bx0, az1), (ax0, az1)]
+
+
+# The corners' lower halves are only two or three flats: a smooth skin over them.
+levels = [(0, 1.65, 1, 0), (0, -8.24, 1, 0)]
+levels += [(3.24 * (1 - math.cos(t)), -8.24 - 3.24 * math.sin(t), math.cos(t), -math.sin(t)) for t in np.linspace(0, math.pi / 2, 7)[1:]]
+for s_ in (1, -1):
+    bits.append(sheet('corner', mat, [[((s_ * (x + nx * (0.02 - d)), y, z + nz * (0.02 - d)), (s_ * nx * side, up, nz * side))
+                                       for x, z, nx, nz in new[::2]] for d, y, side, up in levels]))
+bits.append(gap('gap_dpad', cross(-0.5), cross(0.16)))
+for name, o in buttons.items():
+    if name in ('btn_dpad', 'btn_l', 'btn_r'):
+        continue
+    bx0, bx1, bz0, bz1 = screen_box(o)
+    r = (bx1 - bx0) / 2
+    circle_ = lambda q: [((bx0 + bx1) / 2 + q * math.cos(a), (bz0 + bz1) / 2 + q * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)]  # noqa: E731
+    bits.append(gap('gap_' + name, circle_(r - 0.5), circle_(r + 0.15)))
+bits.append(on_barrel('led_charge', black, 52.6, 78, 0.5, 2.9))
+bits.append(on_barrel('led_power', led, 54.9, 78, 0.5, 2.9))
+base = join([base, *bits], 'base')
+
 
 # --- hierarchy and userData ---------------------------------------------------------------------------
 base.name = base.data.name = 'base'
@@ -331,6 +730,8 @@ pivot = empty('lid_pivot', hinge)
 pivot['openAngle'] = -round(math.radians(OPEN_DEG), 5)
 set_origin(lid, hinge)
 set_parent(lid, pivot)
+set_origin(shell, hinge)
+set_parent(shell, pivot)
 set_parent(top, pivot)
 
 finish([base, bottom, pivot, *buttons.values()], out)
