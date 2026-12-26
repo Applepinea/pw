@@ -29,6 +29,14 @@ node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] 
 
 `npm run build` 后跑 `node tools/test/perf.mjs`：首屏大小、加载时间、推进动画帧时间（手机尺寸，CPU 降速 4 倍；显卡仍是本机的，不能代替真机）。
 
+放素材用的脚本（写法见各页目录里的 `.md`）：
+
+```powershell
+node tools/content/photos.mjs      # assets-src/photos/ 里的照片 → 哈苏页
+node tools/content/covers.mjs      # 收藏的封面 → NDSL 页
+node tools/content/projects.mjs    # 用 gh 更新 GitHub 项目的数据 → F1 页
+```
+
 截图脚本会打印控制台报错和失败的请求，有问题时退出码为 1。
 
 ## 模型原始文件（不进 git）

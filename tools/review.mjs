@@ -1,6 +1,6 @@
 // Usage: npm run build && node tools/review.mjs [--out review/<date>] [--url <address>]
 // Contact sheets of the whole site for review/: every device on a computer and a phone, light and dark.
-// Each sheet has Chinese on top and English below: home, half way in, content top, content end.
+// Each sheet has Chinese on top and English below: home, half way in, the screen as large as the window, a good window further, content end.
 // Also prints anything that sticks out sideways, text that is cut off, and console errors.
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -66,7 +66,16 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
         const bad = [];
         const w = document.documentElement.clientWidth;
         if (document.documentElement.scrollWidth > w) bad.push(`page is ${document.documentElement.scrollWidth} wide`);
+        // Only text counts, and not what a page slides or hides behind an edge of its own.
+        const own = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        const behind = (el) => {
+          for (let up = el.parentElement; up && !['content', 'stage', 'nav'].includes(up.id); up = up.parentElement) {
+            if (getComputedStyle(up).overflowX !== 'visible') return true;
+          }
+          return false;
+        };
         for (const el of document.querySelectorAll('#nav *, #content *, #stage[data-near] *')) {
+          if (!own(el) || el.closest('.sr-only') || behind(el)) continue;
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height) continue;
           const who = `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 24)}"`;
@@ -79,14 +88,14 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
     };
     const scroll = async (part) => {
       await page.evaluate((k) => {
-        const end = document.getElementById('spacer').offsetHeight;
-        scrollTo(0, k === 'end' ? document.documentElement.scrollHeight : end * k);
+        const end = document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight;
+        scrollTo(0, k === 'end' ? document.documentElement.scrollHeight : k > 1 ? end + innerHeight * (k - 1) : end * k);
       }, part);
       await page.waitForTimeout(1300);
     };
     for (const id of devices) {
       await page.locator(`.guide-dot[data-device=${id}]`).click();
-      await page.waitForTimeout(id === 'ipod' ? 600 : 2200);
+      await page.waitForTimeout(id === 'ipod' ? 600 : 1400);
       const row = [await page.screenshot()];
       if (id === 'ipod') await check('home');
       await scroll(0.45);
@@ -94,6 +103,8 @@ async function shoot({ width, height, cell, ratio, phone }, theme) {
       await scroll(1);
       row.push(await page.screenshot());
       await check(`${id} content`);
+      await scroll(2.2);
+      row.push(await page.screenshot());
       await scroll('end');
       row.push(await page.screenshot());
       (shots[id] ??= []).push(row);
