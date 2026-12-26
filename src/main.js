@@ -108,7 +108,7 @@ function devicePose(entry, p) {
 let scroll = null;
 
 function canSwitch() {
-  if (canvas?.dataset?.wheelActive === '1') return false;
+  if (canvas?.dataset?.wheelActive === '1' || app.isStarting()) return false;
   return !scroll || Math.max(scroll.p, scroll.target) <= config.switchLockProgress;
 }
 
@@ -167,7 +167,10 @@ const app = createApp({
   settings,
   registry,
   canSwitch,
-  onWarm: (entry) => screenLayer.rehearse(entry.instance?.screen),
+  onWarm: (entry) => {
+    frameOf(entry); // measuring the model takes a while
+    screenLayer.rehearse(entry.instance?.screen);
+  },
   isBusy: () => carousel.active || canvas.dataset.wheelActive === '1' || performance.now() - lastMove < 300,
   onReady(entry, from, dir) {
     scroll?.setDeviceId(entry.def.id);
@@ -286,7 +289,7 @@ createGuide({
   onSelect: go,
   onStep: (dir) => (dir > 0 ? app.next() : app.prev()),
   onEnter: () => glide.to(enterDistance(), 2.6),
-  canNudge: () => !reducedMotion && scroll?.p === 0 && !carousel.active && Boolean(app.getNeighbor(1)?.drawn) && !document.hidden,
+  canNudge: () => !app.isStarting() && !reducedMotion && scroll?.p === 0 && !carousel.active && Boolean(app.getNeighbor(1)?.drawn) && !document.hidden,
   onNudge: () => carousel.nudge(window.innerWidth < window.innerHeight ? 0.24 : 0.37),
 });
 
@@ -316,9 +319,9 @@ watchReducedMotion((reduced) => {
 });
 
 updateDocument();
-app.switchTo(config.defaultDevice);
+app.start(config.defaultDevice);
 (window.requestIdleCallback || setTimeout)(() => screenLayer.prepare());
-bus.once('page:ready', () => window.setTimeout(page.prefetch, 1500));
+page.prefetch();
 if (params.has('fps')) {
   import('./ui/fps.js').then(({ createFps }) => createFps({
     rendererCtx, app, params, getP: () => shownP, isSliding: () => carousel.active,

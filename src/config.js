@@ -22,6 +22,7 @@ export const config = {
   defaultDevice: 'ipod',
   enterScrollVh: 250,
   wheelStepsPerRev: 24,
+  startLimitMs: 15000, // the loading screen waits for all devices, but not longer than this once the first one is there
   prefetchNeighbors: true,
   keepAll: true, // load and warm up every device in the background and keep it; weak devices only keep the neighbours
   // Real GLBs; set true to fall back to the placeholder boxes

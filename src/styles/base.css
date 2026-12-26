@@ -338,7 +338,26 @@ button:focus-visible {
   color: var(--fg);
   pointer-events: none;
   transform: translate(-50%, -50%);
-  transition: opacity var(--dur-mid) var(--ease);
+  transition: opacity 400ms ease;
+}
+
+/* The start: covers everything until the devices are ready. */
+#loading.is-first {
+  inset: 0;
+  width: auto;
+  height: 100vh;
+  height: 100lvh;
+  padding: 0 calc(50% - 36px);
+  align-content: center;
+  background: var(--bg);
+  pointer-events: auto;
+  touch-action: none;
+  transform: none;
+}
+
+.is-starting,
+.is-starting body {
+  overflow: hidden;
 }
 
 #loading[hidden] {
@@ -347,6 +366,7 @@ button:focus-visible {
 
 #loading.is-hiding {
   opacity: 0;
+  pointer-events: none;
 }
 
 .mark {

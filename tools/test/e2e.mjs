@@ -29,7 +29,7 @@ const server = await createServer({
         return `${code}\nwindow.__pw = { app, scroll, bus, camera, rendererCtx, config, carousel, screenLayer, settings, page, glide, THREE: await import('three') };`;
       }
       if (id.endsWith('/src/config.js')) {
-        return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');`;
+        return `${code}\nconfig.usePlaceholder = !new URLSearchParams(location.search).has('real');\nconfig.startLimitMs = Number(new URLSearchParams(location.search).get('limit')) || 15000;`;
       }
     },
   }],
@@ -148,19 +148,33 @@ async function run(name) {
   try {
     await page.goto(`${base}${kind === 'real' ? `?real${mobile ? '&pan=1' : ''}` : ''}`);
     check(await settle('ipod'), 'loads and shows ipod first');
+    // Every device is loaded and warmed up behind the loading screen, so the first slide costs no more than others.
+    const warm = kind === 'placeholder' || await page.evaluate(() => window.__pw.app.isPrepared());
     await page.waitForTimeout(400);
 
     if (kind === 'real') {
-      // Every device is loaded and warmed up in the background, so showing one the first time costs nothing.
-      const warm = await page.waitForFunction(() => window.__pw.app.isPrepared(), null, { timeout: 15000 }).then(() => true, () => false);
       const programs = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.programs.length);
       const n = await programs();
-      check(warm, 'all devices are prepared in the background');
+      check(warm, 'all devices are prepared when the loading screen goes');
       for (const id of [...IDS.slice(1), 'ipod']) await goto(id);
       check(await programs() === n, `no shader is compiled when a device first appears (${n})`);
       await page.waitForTimeout(300);
     }
     if (part('home')) {
+      if (kind === 'real') {
+        // A slow connection: the Hasselblad does not arrive. The site opens without it and takes it up later.
+        const slow = await context.newPage();
+        await slow.route('**/hasselblad.glb*', async (route) => { await new Promise((r) => { setTimeout(r, 6000); }); await route.continue().catch(() => {}); });
+        await slow.goto(`${base}?real&limit=2500`);
+        await slow.waitForFunction(() => window.__pw);
+        const early = await slow.evaluate(async () => { const { app } = window.__pw; const busy = app.isStarting(); app.next(); return busy && app.getCurrentId() !== 'ndsl'; });
+        await slow.waitForFunction(() => document.getElementById('loading').hidden, null, { timeout: 12000 });
+        const open = await slow.evaluate(async () => { const { app } = window.__pw; const some = !app.isPrepared() && app.getCurrentId() === 'ipod'; await app.next(); return some && app.getCurrentId() === 'ndsl'; });
+        check(early && open, `on a slow connection the site opens without the last device (${early}, ${open})`);
+        check(await slow.waitForFunction(() => window.__pw.app.isPrepared(), null, { timeout: 15000 }).then(() => true, () => false), 'and gets it ready later on');
+        await slow.close();
+        await page.bringToFront();
+      }
       // On-demand rendering
       const frames = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.render.frame);
       const f0 = await frames();

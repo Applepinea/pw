@@ -25,7 +25,7 @@ node tools/review.mjs       # 先 build；拍全站截图到 review/<日期>/
 node tools/screenshot.mjs <url> <out.jpg> [--size 1440x900] [--dark] [--mobile] [--wait 1500]
 ```
 
-`node tools/test/e2e.mjs` 自动走一遍全站流程（电脑和手机尺寸 × 占位和真模型，约 30 秒），截图在 `.tmp/shots/`；`--only desktop-real` 只跑一组。
+`node tools/test/all.mjs` 分成几部分并行走一遍全站流程（电脑和手机尺寸 × 占位和真模型），约 2 分钟；只跑一部分用 `node tools/test/e2e.mjs --only desktop-real --part devices --ids f1`，截图在 `.tmp/shots/`。
 
 `npm run build` 后跑 `node tools/test/perf.mjs`：首屏大小、加载时间、推进动画帧时间（手机尺寸，CPU 降速 4 倍；显卡仍是本机的，不能代替真机）。
 

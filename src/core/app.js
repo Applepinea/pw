@@ -58,6 +58,8 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
   shadow.visible = false;
   scene.add(shadow);
 
+  /** The loading screen is up and all devices get ready behind it. */
+  let starting = true;
   let currentId = null;
   let currentIndex = -1;
   let loadToken = 0;
@@ -82,8 +84,7 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
       .catch((err) => {
         console.warn(`[app] failed to load ${url}, falling back to placeholder:`, err);
         return buildPlaceholder(def);
-      })
-      .finally(() => inflight.delete(def.id));
+      });
     inflight.set(def.id, promise);
     return promise;
   }
@@ -131,8 +132,9 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
   /** @type {Promise<void> | null} */
   let preparing = null;
 
-  /** Resolves when the browser has time and nothing is moving. */
+  /** Resolves when the browser has time and nothing is moving. Behind the loading screen nobody has to wait. */
   function quiet() {
+    if (starting) return new Promise((r) => { setTimeout(r); });
     const idle = window.requestIdleCallback
       ? () => new Promise((r) => { window.requestIdleCallback(r, { timeout: 1000 }); })
       : () => new Promise((r) => { setTimeout(r, 60); });
@@ -204,6 +206,7 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
       return cached;
     }
     const root = await loadRawRoot(def, onProgress);
+    inflight.delete(def.id);
     // Shown and prepared in the background at the same time: whoever comes second takes the first one's.
     if (cache.has(def.id)) return cache.get(def.id);
     applyHomePose(root, def.id);
@@ -223,6 +226,7 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
       console.warn(`[app] unknown device "${targetId}"`);
       return false;
     }
+    if (starting && pendingId) return false; // the first device is on its way, and the site opens with that one
     const nextIdx = order.indexOf(targetId);
     if (targetId === currentId) {
       if (pendingId) {
@@ -268,6 +272,42 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
     onReady?.(entry, fromEntry, side); // ends in tidy(), once the old device has left the view
     requestRender();
     return true;
+  }
+
+  /**
+   * The first device and, unless the device is weak or saves data, all others too: loaded and warmed up behind the
+   * loading screen, so that the very first slide runs as smoothly as any later one. On a slow connection the
+   * site opens with the first device alone after a while, and the rest follows in the background as it does on weak devices.
+   * Sends app:progress { ratio } and, at the end, app:ready.
+   */
+  async function start(id) {
+    const all = [id, ...(keepAll ? order.filter((x) => x !== id) : [])].filter((x) => !usePlaceholderFor(x));
+    const loaded = new Map(all.map((x) => [x, 0]));
+    const report = () => {
+      const files = [...loaded.values()].reduce((a, b) => a + b, 0) / (all.length || 1);
+      const warm = all.filter((x) => cache.get(x)?.warm).length / (all.length || 1);
+      if (starting) bus.emit('app:progress', { ratio: files * 0.8 + warm * 0.2 });
+    };
+    const open = () => {
+      if (!starting || !currentId) return;
+      starting = false;
+      bus.emit('app:ready');
+    };
+    for (const x of all) {
+      loadRawRoot(registry.getDevice(x), (ratio) => {
+        loaded.set(x, ratio);
+        report();
+      });
+    }
+    await switchTo(id);
+    const patience = window.setTimeout(open, Math.max(500, config.startLimitMs - performance.now()));
+    if (keepAll) {
+      const progress = window.setInterval(report, 120);
+      await preparing;
+      window.clearInterval(progress);
+    }
+    window.clearTimeout(patience);
+    open();
   }
 
   function step(delta) {
@@ -329,6 +369,8 @@ export function createApp({ rendererCtx, bus, config, quality, settings, registr
   }
 
   return {
+    start,
+    isStarting: () => starting,
     switchTo,
     next: () => step(1),
     prev: () => step(-1),
