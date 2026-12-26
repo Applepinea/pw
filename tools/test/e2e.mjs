@@ -406,6 +406,20 @@ async function run(name) {
           await point('up', clutch[0], clutch[1] - 40);
           await page.waitForTimeout(500);
           result.push([`clutch pulls, eases and lets go (${pulled.toFixed(1)}, ${half.toFixed(1)})`, pulled > 9 && half < 8 && half > 3 && near(await angle('clutch_l'), 0, 0.1)]);
+          // The rotary switches end at 1 and 14: turned on and on, they stay there. Their pointer is 22.5 degrees per number.
+          for (const name of ['knob_1', 'knob_2', 'knob_3']) {
+            const [, hub] = await middle(name);
+            const r = mobile ? 14 : 30;
+            const round = (way) => Array.from({ length: 40 }, (_, i) => { const a = way * 8 * (i + 1) / 40; return [r * Math.cos(a) - r, r * Math.sin(a)]; });
+            const ends = [];
+            for (const way of [1, -1]) {
+              await drag([hub[0] + r, hub[1]], round(way));
+              await point('up', ...hub);
+              await page.waitForTimeout(400);
+              ends.push(await angle(name));
+            }
+            result.push([`${name} stops at 14 and at 1 (${ends.map((a) => a.toFixed(1))})`, near(ends[0], 112.5) && near(ends[1], 180)]);
+          }
           // Every control answers on the display, and the display is still again afterwards.
           const picture = () => page.evaluate(() => {
             const c = window.__pw.app.getRoot().getObjectByName('screen').material.map.image;

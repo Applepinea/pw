@@ -289,6 +289,11 @@ use_vertex_color(alcantara)
 use_vertex_color(satin)
 statics.append(join(grips, 'grips'))
 stickers = [(reduce(p, 433), center(p)) for p in loose_parts(take('Circle_rotary_sticker'), 1e-5)]
+# The scales of the two outer switches are printed 4 degrees askew: turned so that the pointers meet the numbers.
+middle_x = min((c.x for _, c in stickers), key=abs)
+for o, c in stickers:
+    if c.x != middle_x:
+        o.data.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(4.1), 4, FRONT) @ Matrix.Translation(-c))
 turning = [(o, n, min((c for _, c in stickers), key=lambda c: abs(c.x - center(o).x)) if at is None else at, axis)
            for o, n, at, axis in turning]
 statics.append(join([o for o, _ in stickers], 'dials'))
@@ -301,7 +306,10 @@ for side, wheels in sides.items():
         # Turning by a positive angle brings the next higher number to the front.
         up = abs(axis.z) > abs(axis.x)
         want = Vector((0, 0, -1 if side == 'l' else 1)) if up else Vector((1, 0, 0))
-        turning.append((reduce(p, 900), f'roller_{side}{i}', at, axis if axis.dot(want) > 0 else -axis))
+        axis = axis if axis.dot(want) > 0 else -axis
+        if not up:  # modelled halfway between 1 and 2: the 2 to the front, like the upper two
+            p.data.transform(Matrix.Translation(at) @ Matrix.Rotation(math.radians(20), 4, axis) @ Matrix.Translation(-at))
+        turning.append((reduce(p, 900), f'roller_{side}{i}', at, axis))
 
 # --- LEDs: three separate meshes, so the site can light them --------------------------------------------------
 for src_name, name in (('Circle.003_led', 'leds_top'), ('Circle.009_led', 'leds_left'), ('Circle.008_led', 'leds_right')):

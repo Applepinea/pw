@@ -17,7 +17,7 @@ const CHARGE_MS = 320; // one cell of the battery
 const BRAKE = 56; // % at the front, before the offset of the blue wheel
 const CELLS = 15;
 
-const DIAL_STEP = (Math.PI * 2) / 15; // 14 positions and one gap for the label
+const DIAL_STEP = Math.PI / 8; // the printed scale, 1 to 14; it ends there, the rest of the circle holds the label
 const ROLLER_STEP = (Math.PI * 2) / 9; // numbered 1 to 9
 /** Paddles, from the top: hybrid motor, gears, clutch. All are pulled towards the driver and spring back. */
 const PADDLE = { kind: 'hold', reach: 0.07 };
@@ -30,10 +30,11 @@ const GREEN = '#54cf5b';
 const RED = '#f0606a';
 const BLUE = '#8fb4ff';
 const PURPLE = '#b997e0';
-/** Rotary switches and thumbwheels: name on the display, colour of the part, where it points in the model. */
+/** Rotary switches and thumbwheels: name on the display, colour of the part, where it points in the model
+ * (a rotary switch with its narrow end). */
 const DIALS = {
   knob_1: ['MENU', PURPLE, 9],
-  knob_2: ['STRAT', WHITE, 1],
+  knob_2: ['STRAT', WHITE, 9],
   knob_3: ['ENGINE BRAKE', WHITE, 9],
   roller_l1: ['RECHARGE', YELLOW, 2],
   roller_l2: ['HYDRAULICS', RED, 2],
@@ -247,23 +248,24 @@ export default {
       redraw();
     });
 
-    const dial = (name, step, count) => {
-      const [title, color, start] = DIALS[name];
-      const turn = Math.round((Math.PI * 2) / step);
-      const slot = (k) => (((k + start - 1) % turn) + turn) % turn;
-      return {
-        kind: 'turn',
-        step,
-        skip: count < turn ? (k) => slot(k) >= count : undefined, // the label sits there
-        onStep(k) {
-          state.dials[name] = slot(k) + 1;
-          const n = state.dials[name];
-          if (name === 'knob_1') sayMenu();
-          else if (name === 'roller_r1') say(title, (BRAKE + n * 0.5).toFixed(1), { color, note: `OFFSET +${(n * 0.5).toFixed(1)}` });
-          else say(title, n, { color });
-        },
-      };
+    function turned(name, n) {
+      const [title, color] = DIALS[name];
+      state.dials[name] = n;
+      if (name === 'knob_1') sayMenu();
+      else if (name === 'roller_r1') say(title, (BRAKE + n * 0.5).toFixed(1), { color, note: `OFFSET +${(n * 0.5).toFixed(1)}` });
+      else say(title, n, { color });
+    }
+    /** 1 to 14 with a stop at either end */
+    const knob = (name) => {
+      const stops = Array.from({ length: 14 }, (_, i) => (i + 1 - DIALS[name][2]) * DIAL_STEP);
+      return { kind: 'turn', stops, limits: () => [stops[0], stops[13]], onStep: (i) => turned(name, i + 1) };
     };
+    /** 1 to 9, round and round */
+    const roller = (name) => ({
+      kind: 'turn',
+      step: ROLLER_STEP,
+      onStep: (k) => turned(name, ((((k + DIALS[name][2] - 1) % 9) + 9) % 9) + 1),
+    });
     const clutch = {
       ...CLUTCH,
       onHold: (share) => {
@@ -288,7 +290,7 @@ export default {
         },
       },
     };
-    for (const name of Object.keys(DIALS)) parts[name] = name.startsWith('knob') ? dial(name, DIAL_STEP, 14) : dial(name, ROLLER_STEP, 9);
+    for (const name of Object.keys(DIALS)) parts[name] = name.startsWith('knob') ? knob(name) : roller(name);
     const motion = createMotion({ root, device: 'f1', bus, requestRender, parts });
 
     return {
