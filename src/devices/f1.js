@@ -327,6 +327,8 @@ export default {
     return {
       screen,
       motion,
+      /** What the display shows, for the page it turns into (content/f1/). Read only. */
+      get dash() { return state; },
       setEnter(p) {
         if (glassMat) {
           const fade = Math.max(0, Math.min(1, (p - 0.6) / 0.3));

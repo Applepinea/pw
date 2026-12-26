@@ -298,6 +298,18 @@ async function run(name) {
       await page.waitForTimeout(kind === 'real' ? 2500 : 600);
       check(await current() === 'ipod' && await page.evaluate(() => document.getElementById('loading').hidden),
         `switching away and back while loading ends on ipod (${await current()})`);
+      // Swiped on just as a page's code arrives: it must not be built for the device that is there by then.
+      const late = await page.evaluate(async () => {
+        const { createPage } = await import('/src/ui/page.js');
+        const [stageEl, pageEl] = [document.createElement('div'), document.createElement('div')];
+        const other = createPage({
+          stageEl, pageEl, bus: { on() {}, emit() {} }, getEntry: () => ({ def: { id: 'ndsl' }, instance: {} }),
+          makeContext: () => { throw new Error('built for the wrong device'); },
+        });
+        await other.show('f1');
+        return other.id === null && !pageEl.childElementCount;
+      });
+      check(late, 'a page is not built once another device has taken its place');
     }
 
     if (part('devices')) {

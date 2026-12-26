@@ -1,0 +1,45 @@
+{
+  "fetched": "2026-12-26",
+  "repos": {
+    "dsh-qq-access": {
+      "url": "https://github.com/Applepinea/dsh-qq-access",
+      "language": "JavaScript",
+      "stars": 6,
+      "pushed": "2026-12-24T15:10:21Z",
+      "release": {
+        "tag": "v1.7.2",
+        "date": "2026-12-24T15:10:27Z",
+        "url": "https://github.com/Applepinea/dsh-qq-access/releases/tag/v1.7.2"
+      }
+    },
+    "Undertale-3DS-CN": {
+      "url": "https://github.com/Applepinea/Undertale-3DS-CN",
+      "language": "C++",
+      "stars": 9,
+      "pushed": "2026-12-18T14:17:21Z",
+      "release": {
+        "tag": "v1.0.4",
+        "date": "2026-12-18T14:17:21Z",
+        "url": "https://github.com/Applepinea/Undertale-3DS-CN/releases/tag/v1.0.4"
+      }
+    },
+    "UndertalePSP-CN-Builder": {
+      "url": "https://github.com/Applepinea/UndertalePSP-CN-Builder",
+      "language": "Python",
+      "stars": 2,
+      "pushed": "2026-12-16T04:51:56Z",
+      "release": {
+        "tag": "v0.3.4",
+        "date": "2026-12-16T04:51:57Z",
+        "url": "https://github.com/Applepinea/UndertalePSP-CN-Builder/releases/tag/v0.3.4"
+      }
+    },
+    "Devchievements": {
+      "url": "https://github.com/Applepinea/Devchievements",
+      "language": "Rust",
+      "stars": 1,
+      "pushed": "2026-12-15T02:54:58Z",
+      "release": null
+    }
+  }
+}

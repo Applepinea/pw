@@ -80,9 +80,11 @@
    │  ├─ registry.js                    按 config.order 导出设备
    │  ├─ placeholder.js                 用盒子拼出符合模型约定的占位设备
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
-   │  ├─ ipod-lcd.js                    iPod 的 160×130 单色点阵屏
-   │  ├─ ipod-materials.js              iPod 的亚克力和亮面塑料
-   │  ├─ f1-dash.js f1-lamps.js   （F1 仪表画面、换挡灯）
+   │  ├─ ipod-lcd.js ipod-os.js         iPod 的 160×130 点阵屏；菜单状态，设备和页面共用
+   │  ├─ ipod-text.js ipod-wheel.js ipod-materials.js
+   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；粉蓝配色都在 `COLOR`
+   │  ├─ f1-dash.js f1-lamps.js         F1 仪表画面、换挡灯
+   │  ├─ hasselblad-hood.js hasselblad-glass.js   取景器联动；毛玻璃上的照片
    │  └─ ipod.js ndsl.js f1.js hasselblad.js
    ├─ ui/
    │  ├─ logo.js  logo-art.js           顶部 logo；图形由 `tools/brand/logo.mjs` 生成
@@ -90,7 +92,7 @@
    │  ├─ loading.js  theme.js
    │  ├─ page.js                        按需加载各设备的内容页
    │  └─ screenlayer.js                 屏幕占满窗口后接成页面
-   ├─ content/<id>/index.js style.css text.js   内容页，见 5.8
+   ├─ content/<id>/index.js style.css text.js   内容页，见 5.8；素材怎么填写在各目录的 `.md`
    ├─ audio/click.js clip.js      （clip.js：播放 `public/audio/` 里的短录音）
    ├─ i18n/index.js  zh.js  en.js
    └─ styles/base.css  content.css（各设备内容页的配色和字体）
@@ -138,7 +140,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 ### 4.3 署名
 
-`src/config.js` 里每台设备有 `credit` 字段，`ui/credits.js` 把它们显示在导航的“关于 / Credits”里：
+`src/config.js` 里每台设备有 `credit` 字段，`content/ipod/credits.js` 把它们显示在 iPod 页的“关于本站”下面：
 
 - NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/nds_lite_ice_blue_studio/license.txt`。
 - F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/mclaren_f1_wheel_studio/license.txt`。
@@ -240,7 +242,7 @@ screen.redraw();   // 状态变了就调用
 
 - `draw` 只画界面，底色由 `bg` 铺。同一个 `draw` 既画 3D 屏幕的贴图，也画推进结束后的清晰页面，两边不会不一致。
 - 推进时界面放大到刚好放进窗口就停，外框继续移出画面。屏幕最外圈像素会向外延伸，所以上下边 `EDGE` 以内只能是底色；要通到两侧的横条用 `BLEED`。
-- `styles/content.css` 里该设备的 `--bg` 必须等于 `bg`，否则页面有接缝。
+- `bg` 可以是颜色，也可以是返回颜色的函数。内容页的 `--bg` 自动跟着它。
 
 - iPod：初代黑白单色菜单（顶部标题栏、列表、反色高亮）。
 - NDSL：上下双屏布局。
@@ -259,7 +261,7 @@ screen.redraw();   // 状态变了就调用
 
 - `ctx.stage`：一屏大的透明层，正好盖在放大后的设备屏幕上；p ≥ 0.93 可见，p 到 1 才能点。`ctx.place()` 给出屏幕画面在上面的位置和放大倍数。
 - `ctx.page`：下面正常滚动的页面，满宽、没有内边距。底色 `--bg` 自动等于设备屏幕的 `bg`，不要另设。
-- `ctx.device`：设备模块 `setup()` 的返回值。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
+- `ctx.device`：设备模块 `setup()` 的返回值。各页用到的：iPod `os`、`watch(fn)`；NDSL `library`，变化时发 `ndsl:state`；F1 `dash`；哈苏 `shots`、`setPhoto`、`engrave`。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
 - 需要自己处理手指的区域（游戏、拖动）加属性 `data-own-touch`，否则上下滑会滚动页面。
 - 页面文字放自己的 `text.js`（中英都要）；`i18n/` 只放外壳的文字。样式都写在 `[data-device="<id>"]` 或自己的类名前缀下。
 - 顶部中央 60 px 留给 logo；手机上最底部留出安全区。页面底色和设备屏幕不同的话，在 `#content[data-device="<id>"]` 上写 `--paper: #rrggbb`，logo 的描边和明暗会跟着它。

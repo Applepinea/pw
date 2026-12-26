@@ -1,0 +1,481 @@
+/* Windows Phone 8: flat squares, a strict grid, thin large type. No shadows, gradients or round corners. */
+.f1-start,
+.f1-list,
+.f1-project {
+  --accent-f1: #ff8000;
+  --dim: #949ba2;
+  /* "Segoe UI Light" is a family of its own, without a regular weight. */
+  --plain: "Segoe UI", -apple-system, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: #fff;
+  font-family: "Segoe UI Light", "Segoe UI", -apple-system, "Helvetica Neue", "PingFang SC", "Microsoft YaHei Light", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-weight: 300;
+  line-height: 1.3;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.f1-start button,
+.f1-list button,
+.f1-project button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.f1-start button:focus-visible,
+.f1-list button:focus-visible,
+.f1-project button:focus-visible,
+.f1-project a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.f1-icon {
+  display: block;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-miterlimit: 10;
+}
+
+.f1-round {
+  width: 40px;
+  height: 40px;
+}
+
+/* The start screen, on the sheet over the wheel's display */
+.f1-start {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.f1-start.is-on { visibility: visible; }
+
+.f1-front {
+  position: absolute;
+  pointer-events: none;
+}
+
+.f1-start .f1-tile {
+  position: absolute;
+  transition: transform 160ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.f1-start .f1-tile.is-chosen { z-index: 1; }
+
+.f1-body,
+.f1-plane,
+.f1-face {
+  position: absolute;
+  inset: 0;
+}
+
+.f1-plane { background: var(--tile); }
+.f1-face { overflow: hidden; }
+.f1-face.is-back,
+.is-turned .f1-face { visibility: hidden; }
+.is-turned .f1-face.is-back { visibility: visible; }
+
+.f1-start .f1-body { transition: opacity 120ms; }
+.f1-start.is-bare .f1-body { opacity: 0; transition: none; }
+.f1-start.is-bare .f1-more { visibility: hidden; }
+
+/* Everything on a tile is measured in cells, so that it looks the same at every size. */
+.f1-start .f1-tile { font-size: min(calc(var(--cell) * 0.185), calc(var(--cell) * 0.1 + 8px)); }
+
+.f1-tile b {
+  position: absolute;
+  left: 0.7em;
+  right: 0.7em;
+  bottom: 0.55em;
+  font-family: "Segoe UI Semibold", "Segoe UI", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.f1-face > .f1-icon {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: calc(var(--cell) * 0.86);
+  height: calc(var(--cell) * 0.86);
+  transform: translate(-50%, -50%);
+}
+
+.is-small .f1-face > .f1-icon {
+  top: 50%;
+  width: 62%;
+  height: 62%;
+}
+
+.is-small b { display: none; }
+
+.f1-news {
+  position: absolute;
+  left: 0.52em;
+  right: 0.52em;
+  top: 0.36em;
+  font-size: 1.32em;
+  line-height: 1.32;
+}
+
+.f1-news i {
+  display: flex;
+  justify-content: space-between;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.f1-news u { text-decoration: none; }
+
+.f1-tile s {
+  position: absolute;
+  right: 0.22em;
+  bottom: 0.02em;
+  font-size: 3.6em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.is-wide strong {
+  position: absolute;
+  left: 0.32em;
+  right: 0.32em;
+  top: 0.12em;
+  font-size: 2.05em;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.is-wide em {
+  position: absolute;
+  left: 0.65em;
+  right: 6em;
+  top: 2.95em;
+  font-size: 1.1em;
+  font-style: normal;
+  font-family: var(--plain);
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.is-wide .f1-face > .f1-icon {
+  left: auto;
+  right: calc(var(--cell) * 0.13);
+  top: auto;
+  bottom: calc(var(--cell) * 0.13);
+  width: calc(var(--cell) * 0.72);
+  height: calc(var(--cell) * 0.72);
+  transform: none;
+}
+
+.f1-start .f1-more { position: absolute; }
+
+/* A tile on its way to the project's page leaves its words behind. */
+.f1-tile.is-chosen b,
+.f1-tile.is-chosen strong,
+.f1-tile.is-chosen em,
+.f1-tile.is-chosen .f1-news { opacity: 0; transition: opacity 120ms; }
+.f1-row.is-chosen strong,
+.f1-row.is-chosen em,
+.f1-row.is-chosen small { opacity: 0; transition: opacity 120ms; }
+
+/* The page below */
+#content[data-device="f1"] {
+  min-height: 0;
+  overflow-x: clip;
+  overflow-anchor: none; /* the page changes its place on purpose */
+}
+
+#content[data-device="f1"].is-open {
+  margin-top: -100vh;
+  margin-top: -100lvh; /* over the display */
+}
+
+/* Kept, not removed, so that the list stays in the section it was in */
+.is-open .f1-list {
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.f1-list { padding: 28px 0 calc(72px + var(--safe-bottom)); }
+
+.f1-heads {
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by moving the focus */
+  padding-left: var(--x);
+}
+
+.f1-strip {
+  display: flex;
+  gap: 0.42em;
+  width: max-content;
+  font-size: clamp(46px, calc(var(--cell) * 0.6), 72px);
+  line-height: 1.42;
+}
+
+.f1-strip button {
+  opacity: 0.32;
+  white-space: nowrap;
+  transition: opacity 200ms;
+}
+
+.f1-strip button.is-current { opacity: 1; }
+.f1-strip .is-double { opacity: 0; pointer-events: none; }
+.f1-list .f1-strip button:focus-visible { outline-offset: -3px; }
+
+.f1-panes {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.f1-panes::-webkit-scrollbar { display: none; }
+
+.f1-pane {
+  flex: 0 0 100%;
+  padding: 10px var(--x) 6px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.f1-pane ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.f1-square {
+  position: relative;
+  display: block;
+}
+
+.f1-square .f1-icon {
+  position: absolute;
+  left: 20%;
+  top: 20%;
+  width: 60%;
+  height: 60%;
+}
+
+.f1-list .f1-row {
+  display: grid;
+  grid-template: auto auto / 62px 1fr auto;
+  align-content: center;
+  align-items: baseline;
+  column-gap: 14px;
+  width: 100%;
+  height: 62px;
+  margin-bottom: 14px;
+  transition: transform 160ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.f1-row .f1-square {
+  grid-row: 1 / 3;
+  align-self: center;
+  height: 62px;
+}
+
+.f1-row strong {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  font-size: 23px;
+  font-weight: 300;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.f1-row em,
+.f1-row small {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 14px;
+  font-style: normal;
+  font-family: var(--plain);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f1-row small { color: var(--accent-f1); }
+
+/* A project's page */
+.f1-project {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100lvh;
+  padding: 0 var(--x) calc(64px + var(--safe-bottom));
+}
+
+.f1-project .f1-back {
+  position: absolute;
+  left: var(--x);
+  top: calc(10px + var(--safe-top));
+}
+
+.f1-project h1 {
+  margin: 0;
+  padding-top: calc(78px + var(--safe-top));
+  font-size: clamp(42px, calc(var(--cell) * 0.6), 80px);
+  font-weight: 300;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-transform: lowercase;
+  text-wrap: balance;
+  outline: 0;
+}
+
+.f1-sheet {
+  --square: max(calc(var(--cell) * 2.12), 164px);
+  display: grid;
+  grid-template-columns: var(--square) 1fr;
+  column-gap: 18px;
+  margin-top: 26px;
+}
+
+.f1-sheet .f1-square { height: var(--square); }
+.f1-sheet .f1-icon { left: 26%; top: 26%; width: 48%; height: 48%; }
+
+.f1-project dl {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: -4px 0 -3px;
+}
+
+.f1-project dl > :only-child { margin-top: 0; }
+.f1-project dl > div { margin: 0; }
+
+.f1-project dt {
+  color: var(--dim);
+  font-size: 13px;
+  font-family: var(--plain);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.f1-project dd {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.f1-words {
+  grid-column: 1 / -1;
+  margin-top: 26px;
+}
+
+.f1-words p {
+  margin: 0;
+  max-width: 34em;
+  text-wrap: pretty;
+  font-size: 18px;
+  font-family: var(--plain);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.f1-words .f1-empty {
+  color: var(--dim);
+  font-size: 26px;
+  font-weight: 300;
+  line-height: 1.3;
+}
+
+.f1-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.f1-button {
+  padding: 9px 16px 10px;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 17px;
+  font-family: var(--plain);
+  font-weight: 400;
+  line-height: 1.3;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.f1-button:active { background: #fff; color: #0c0f14; }
+
+.f1-bar {
+  height: 4px;
+  margin-top: 20px;
+  background: #2b3036;
+}
+
+.f1-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-f1);
+}
+
+.f1-stages {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 22px;
+}
+
+.f1-stages li { padding: 6px 0; color: var(--dim); }
+.f1-stages .is-done { color: #fff; }
+
+.f1-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.f1-images img { display: block; width: 100%; }
+
+@media (hover: hover) {
+  .f1-row:hover strong { color: var(--accent-f1); }
+  .f1-strip button:not(.is-current, .is-double):hover { opacity: 0.7; }
+  .f1-button:hover { background: #fff; color: #0c0f14; }
+}
+
+@media (max-width: 350px) {
+  .f1-sheet { --square: calc(var(--cell) * 2.12); column-gap: 14px; }
+  .f1-project dt { font-size: 12px; }
+  .f1-project dd { font-size: 16px; line-height: 1.15; }
+  .f1-row strong { font-size: 19px; }
+  .f1-list .f1-row { column-gap: 10px; }
+}
+
+@media (min-width: 900px) {
+  .f1-list { padding-top: 72px; }
+  .f1-pane { padding-top: 18px; }
+  .f1-list .f1-row { grid-template-columns: 74px 1fr auto; column-gap: 20px; height: 74px; margin-bottom: 18px; }
+  .f1-row .f1-square { height: 74px; }
+  .f1-row strong { font-size: 30px; line-height: 1.25; }
+  .f1-row em,
+  .f1-row small { font-size: 16px; }
+  .f1-project .f1-back { left: max(20px, calc(var(--x) - 72px)); top: 134px; }
+  .f1-project h1 { padding-top: 104px; }
+  .f1-sheet { column-gap: 40px; margin-top: 44px; }
+  .f1-sheet .f1-square { grid-row: 1 / 3; }
+  .f1-words { grid-column: 2; grid-row: 1; margin: -7px 0 34px; }
+  .f1-words p { font-size: 20px; }
+  .f1-project dl { grid-column: 2; flex-flow: row wrap; justify-content: flex-start; gap: 14px 44px; align-self: end; }
+  .f1-project dd { font-size: 26px; }
+}

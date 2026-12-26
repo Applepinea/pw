@@ -1,5 +1,5 @@
 // Usage: node tools/test/all.mjs [e2e | pages]
-// Runs the whole test suite in parts, four at a time, and prints only what failed plus one line for each part.
+// Runs the whole test suite in parts, five at a time, and prints only what failed plus one line for each part.
 // Full output: .tmp/test-<n>.txt. Exit code 1 when anything failed.
 import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const e2e = ['mobile-real', 'desktop-real'].flatMap((run) => [
   ['e2e', '--only', run, '--part', 'home'],
 ]).concat([['e2e', '--only', 'mobile-placeholder'], ['e2e', '--only', 'desktop-placeholder']]);
 const pages = ['ipod', 'ndsl', 'f1', 'hasselblad'].filter((id) => existsSync(`tools/test/${id}.mjs`)).map((id) => [id]);
-const queue = [...(which === 'pages' ? [] : e2e), ...(which === 'e2e' ? [] : pages)];
+const queue = [...(which === 'e2e' ? [] : pages), ...(which === 'pages' ? [] : e2e)]; // the longest first
 let failed = 0;
 let n = 0;
 
@@ -34,5 +34,5 @@ async function worker() {
   }
 }
 
-await Promise.all([0, 1, 2, 3].map(async (k) => { await new Promise((r) => { setTimeout(r, k * 1500); }); await worker(); }));
+await Promise.all([0, 1, 2, 3, 4].map(async (k) => { await new Promise((r) => { setTimeout(r, k * 1500); }); await worker(); }));
 process.exit(failed ? 1 : 0);

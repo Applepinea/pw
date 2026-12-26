@@ -67,6 +67,10 @@ export function createPage({ stageEl, pageEl, bus, getEntry, makeContext }) {
     try {
       const mod = await PAGES[id]();
       if (mine !== turn) return;
+      if (getEntry()?.def.id !== id) { // swiped on meanwhile: main.js asks for the right one in its next frame
+        shown = null;
+        return;
+      }
       mounted = mod.mount({ ...makeContext(), id, stage: stageEl, page: pageEl }) || null;
       bus.emit('page:ready', { id });
     } catch (err) {

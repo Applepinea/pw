@@ -1,0 +1,73 @@
+{
+  "owner": "Applepinea",
+  "projects": [
+    {
+      "repo": "dsh-qq-access",
+      "color": "blue",
+      "icon": "chat",
+      "tile": "medium",
+      "line": {
+        "zh": "让 DeepSeek Harness 接入 QQ",
+        "en": "DeepSeek Harness on QQ"
+      },
+      "text": {
+        "zh": "面向 DeepSeek Harness 的 QQ 接入插件，基于 NapCat / OneBot v11。支持私聊、群聊和 QQ 空间，并带有长期记忆、情感关系与虚拟生活系统。",
+        "en": "A plugin that connects DeepSeek Harness to QQ through NapCat / OneBot v11. It covers private chats, groups and Qzone, with long-term memory, relationships and a simulated daily life."
+      }
+    },
+    {
+      "repo": "Undertale-3DS-CN",
+      "color": "red",
+      "icon": "clamshell",
+      "tile": "medium",
+      "line": {
+        "zh": "Undertale 3DS 简体中文双屏版",
+        "en": "Undertale on 3DS, in Chinese"
+      },
+      "text": {
+        "zh": "从正版游戏文件在本地生成《UNDERTALE》的 3DS 简体中文双屏版，输出可安装的 CIA 文件或 LayeredFS 补丁。仓库不含任何游戏版权文件。",
+        "en": "Builds a dual-screen 3DS version of UNDERTALE in Simplified Chinese on your own computer, from your legal copy of the game. The repository contains none of the game's files."
+      }
+    },
+    {
+      "repo": "UndertalePSP-CN-Builder",
+      "color": "purple",
+      "icon": "handheld",
+      "tile": "medium",
+      "line": {
+        "zh": "Undertale PSP 简体中文版",
+        "en": "Undertale on PSP, in Chinese"
+      },
+      "text": {
+        "zh": "在本地生成《传说之下 / Undertale》PSP 简体中文版的差量构建工具，需要自备正版 PC 游戏文件。支持 PSP-2000、3000、Go、E1000 和 PPSSPP 模拟器。",
+        "en": "A local delta-patch builder for the Simplified Chinese PSP port of Undertale. You provide your own PC copy of the game. It runs on the PSP-2000, 3000, Go and E1000, and in PPSSPP."
+      }
+    },
+    {
+      "repo": "Devchievements",
+      "color": "green",
+      "icon": "trophy",
+      "tile": "medium",
+      "line": {
+        "zh": "本地优先的开发者成就系统",
+        "en": "Achievements for developers"
+      },
+      "text": {
+        "zh": "观察本机的 Git 活动，把它变成永久成就、每日等级和连续活跃记录，用弹窗和提示音庆祝。所有数据默认只存在本机。",
+        "en": "Watches the Git activity on your machine and turns it into permanent achievements, daily ranks and streaks, celebrated with a pop-up and a sound. By default all data stays on your machine."
+      }
+    },
+    {
+      "id": "ipod-neo",
+      "name": "iPod neo",
+      "color": "orange",
+      "icon": "player"
+    },
+    {
+      "id": "gbc-camera",
+      "name": { "zh": "GBC 摄像头", "en": "GBC camera" },
+      "color": "orange",
+      "icon": "camera"
+    }
+  ]
+}

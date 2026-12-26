@@ -73,7 +73,7 @@ async function run(form) {
     return { colors: new Set(px).size, edge, hash: px.reduce((h, v) => (h * 31 + v) | 0, 7) };
   }, Number(onPage));
   const idle = async (label) => {
-    await wait(200);
+    await wait(450); // a busy computer draws one more frame 220 ms after a movement, sharp again (core/pace.js)
     const n = await page.evaluate(() => [window.__raf, window.__pw.rendererCtx.renderer.info.render.frame]);
     await wait(400);
     const m = await page.evaluate(() => [window.__raf, window.__pw.rendererCtx.renderer.info.render.frame]);

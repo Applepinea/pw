@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，Gemini 不用再写 G6.1**
+P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**内容页由 Claude 做，Gemini 不用再写 G6.1**
 
 线上地址：<https://applepinea.github.io/pw/>（推送到 `main` 后约 1 分钟自动更新）
 
@@ -54,7 +54,7 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 | C6.2 | logo、加载画面、引导、设置、内容页接口 | Claude | 完成 | 顶栏已去掉 |
 | C6.3 | iPod 页 | Claude | 完成 | 等“关于本站”的文字 |
 | C6.4 | NDSL 页 | Claude | 完成 | 等书影音清单 |
-| C6.5 | F1 页 | Claude | 进行中 | |
+| C6.5 | F1 页 | Claude | 完成 | 等两个在做的项目的资料 |
 | C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
@@ -77,6 +77,14 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.5 F1 页
+- Windows Phone 8 风格的项目页。推进到底时，仪表上的格子原地翻成磁贴：圈数→进行中，车距表→项目（按最近更新排），档位→宽磁贴（几档就是第几个项目）。仪表本身的画面一个像素没变
+- 项目清单 `src/content/f1/projects.json`，写法见同目录 `projects.md`。跑 `node tools/content/projects.mjs` 用 `gh` 读公开仓库的语言、星标、版本，写进 `github.json`；网页自己不访问 GitHub，数字不会自动更新
+- iPod neo 和 GBC 摄像头只显示名字和“资料整理中”
+- 修了公共的 `src/ui/page.js`：快速划过时，页面代码刚到而设备已经换了，会拿错设备而报错
+- `node tools/test/all.mjs` 全部通过；主包 gzip 246.2 KB。Safari 和真机没测
+- 改了 `PLAN.md` 第 3 节文件结构、4.3、5.6、5.8
 
 ### 2026-12-26 · Claude · C6.4 NDSL 页
 - P5R 风格的收藏页，主色粉 #fb7299、蓝 #00aeec，全部颜色只在 `src/devices/ndsl-style.js` 的 `COLOR` 里。下屏选动漫、电影、游戏、音乐，进入页面后也能选；两边共用 `device.library`，变化时发 `ndsl:state`
