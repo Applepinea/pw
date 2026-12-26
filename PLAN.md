@@ -123,7 +123,7 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 | `ipod` | 102×62×20 mm | `screen`；`wheel`（转盘本体，不可按）；`wheel_center`（空物体，在转盘圆心，本地 Z = 转盘法线，`userData.radiusInner` / `radiusOuter` 米）；`btn_menu`（上）`btn_prev`（左）`btn_next`（右）`btn_play`（下）`btn_select`（中） | `screen` |
 | `ndsl` | 合盖 133×74×22 mm | `base`；`lid_pivot`（铰链轴，带 `openAngle`）及其下的 `lid`；`screen_top`（在 lid 里）、`screen_bottom`；`btn_a` `btn_b` `btn_x` `btn_y` `btn_dpad` `btn_start` `btn_select` `btn_l` `btn_r` | `screen_top` |
 | `f1` | 约 280×150 mm | `screen`、`screen_glass`；按钮 `btn_l1…btn_lN`、`btn_r1…btn_rN`（各侧从上到下编号）；`knob_1…3`、拨轮 `roller_l1…l3` `roller_r1…r3`、拨杆 `toggle_l` `toggle_r`、背后拨片从上到下 `paddle_top_l/r`、`paddle_l/r`（换挡）、`clutch_l/r`（离合），都带 `turnAxis` | `screen` |
-| `hasselblad` | 机身约 90 mm 方 + 镜头 | `screen`（毛玻璃方形，法线 +Y）；`hood_lid_pivot`（遮光罩顶盖）；可选 `hood_side_l_pivot` `hood_side_r_pivot` `hood_back_pivot`；`btn_shutter` `btn_mirror`（预释放）`btn_link`（在 `ring_aperture` 下，联动钮）；带 `turnAxis` 的 `crank` `crank_film` `ring_shutter` `ring_aperture` `knob_focus` `lever_time`。镜头朝 +Z | `screen` |
+| `hasselblad` | 机身约 90 mm 方 + 镜头 | `screen`（毛玻璃方形，法线 +Y）；`hood_lid_pivot`（翻盖，内侧带折叠放大镜）`hood_back_pivot` `hood_side_r_pivot` `hood_side_l_pivot`，按此顺序先后展开（`openStart` / `openEnd`），互不穿插；`btn_shutter` `btn_mirror`（预释放）`btn_link`（在 `ring_aperture` 下，联动钮）；带 `turnAxis` 的 `crank` `crank_film` `ring_shutter` `ring_aperture` `knob_focus` `lever_time`。镜头朝 +Z | `screen` |
 
 - NDSL 方向：底座平放在 XZ 平面，按键面朝 +Y，铰链在 -Z 一侧沿 X 轴。
 - F1 的四颗 LED 节点（`Circle.003/008/009`）缩放异常，处理时把变换应用掉。

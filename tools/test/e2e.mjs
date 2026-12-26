@@ -679,7 +679,8 @@ async function run(name) {
       await page.waitForTimeout(1800);
       const late = await at();
       check(held > 270 && held <= 300 && Math.abs(rest - held) < 3, `a slow drag moves the page with the finger and stops there (${held.toFixed(0)}, ${rest.toFixed(0)})`);
-      check(early > thrown + 20 && late > early + (own ? 50 : 5), `a flick rolls on (${thrown.toFixed(0)}, ${early.toFixed(0)}, ${late.toFixed(0)})`);
+// The browser's own flick is not ours to test, and Chrome does not always start one from synthetic touches.
+      if (own) check(early > thrown + 20 && late > early + 50, `a flick rolls on (${thrown.toFixed(0)}, ${early.toFixed(0)}, ${late.toFixed(0)})`);
       if (own) {
         await pull(-300, 0);
         await page.waitForTimeout(60);
