@@ -14,7 +14,8 @@
  * @property {{ rx: number, ry: number, rz: number }} pose Home showcase tilt (radians)
  * @property {number} [envIntensity] Environment light strength for this device (default 1)
  * @property {View} view Camera direction on the home page and, with `to`, the move that goes with the opening
- * @property {{ title: string, author: string, license: string, url: string, noteKey?: string }} credit
+ * @property {number} [holdVh] How long the screen stays in place once it fills the window, in window heights / 100 (core/scroll.js)
+ * @property {{ title: string, author: string, license: string, url: string }} credit
  */
 
 export const config = {
@@ -48,10 +49,10 @@ export const config = {
       view: { pitch: 0 }, // square on, so that the clear rim is equally wide all round
       envIntensity: 0.65, // dimmer, so the white body stands out from the light background
       credit: {
-        title: 'iPod Classic',
-        author: 'Unknown',
-        license: 'MIT',
-        url: '',
+        title: 'iPod (Scroll Wheel)',
+        author: 'Antonio Gomez',
+        license: 'CC BY-NC 4.0',
+        url: 'https://sketchfab.com/3d-models/none-95c2cdb3812149c88daf1dc8431d1e05',
       },
     },
     ndsl: {
@@ -88,7 +89,6 @@ export const config = {
         author: 'DavidKlein',
         license: 'CC BY-NC 4.0',
         url: 'https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1',
-        noteKey: 'credits.hasselbladNote',
       },
     },
   },

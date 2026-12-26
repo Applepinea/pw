@@ -29,6 +29,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
   const ctx = canvas.getContext('2d');
   const v = new Vector3();
   let alpha = 0;
+  let painted = ''; // what is on the canvas now
 
   function fitCanvas(vp) {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -36,6 +37,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw;
       canvas.height = ph;
+      painted = '';
     }
     return dpr;
   }
@@ -109,7 +111,11 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     const dpr = fitCanvas(place.vp);
     canvas.hidden = false;
     canvas.style.opacity = String(alpha);
-    paint(ctx, screen, place, dpr);
+    // The whole window at full resolution: only when it would look different.
+    const { tl, ax, ay, fit } = place;
+    const now = [screen.mesh.id, screen.version, screen.bg, dpr, fit, ...tl, ...ax, ...ay].join();
+    if (now !== painted) paint(ctx, screen, place, dpr);
+    painted = now;
     return undefined;
   }
 
@@ -140,6 +146,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     fitCanvas(getViewport());
     ctx.fillRect(0, 0, 1, 1); // the browser reserves the memory on the first drawing
     ctx.clearRect(0, 0, 1, 1);
+    painted = '';
   }
 
   /** Where the finished picture lies in the window: a point (x, y) of the interface is at left + x * k, top + y * k. */

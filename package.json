@@ -15,7 +15,12 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@fontsource/dela-gothic-one": "^6.0.0",
     "@fontsource/fusion-pixel-12px-proportional-sc": "^5.3.1",
+    "@fontsource/noto-sans-sc": "^6.0.0",
+    "@fontsource/titillium-web": "^6.0.0",
+    "@fontsource/zcool-kuaile": "^6.0.0",
+    "@fontsource/zcool-qingke-huangyou": "^6.0.0",
     "@gltf-transform/cli": "^4.5.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",

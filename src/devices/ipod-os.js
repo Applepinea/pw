@@ -3,7 +3,7 @@ import TEXT from './ipod-text.js';
 /**
  * What the iPod is doing: which list is open, which row is selected, which game is running. The device and its page
  * are two ways to operate the same thing, so this lives here and survives a change of language.
- * Games and the text about the site come from content/ipod/games/ once they are opened.
+ * Games and the texts under About come from content/ipod/games/ once they are opened.
  */
 const MAIN = ['lang', 'theme', 'backlight', 'muted', 'extras', 'about'];
 const LISTS = {
@@ -11,6 +11,7 @@ const LISTS = {
   lang: ['zh', 'en'],
   theme: ['system', 'light', 'dark'],
   extras: ['brick', 'twenty', 'blocks'],
+  about: ['site', 'credits'],
 };
 
 const load = () => import('../content/ipod/games/index.js');
@@ -40,6 +41,7 @@ export function createOs({ settings, bus, changed }) {
   function row(id) {
     const label = say(id);
     if (list === 'extras') return { id, label, value: String(readBest()[id] || ''), more: true };
+    if (list === 'about') return { id, label, more: true };
     if (list !== 'main') return { id, label, checked: settings.get(list) === id };
     if (id === 'extras' || id === 'about') return { id, label, more: true };
     const value = settings.get(id);
@@ -59,7 +61,7 @@ export function createOs({ settings, bus, changed }) {
     list = next;
     at = i;
     changed();
-    if (list === 'extras') load().catch(() => {}); // ahead of time, so that a game opens at once
+    if (list === 'extras' || list === 'about') load().catch(() => {}); // ahead of time, so that they open at once
   }
 
   async function open(id) {
@@ -79,7 +81,7 @@ export function createOs({ settings, bus, changed }) {
     if (app) return;
     select(i);
     const id = LISTS[list][at];
-    if (list === 'extras' || id === 'about') open(id);
+    if (list === 'extras' || list === 'about') open(id);
     else if (list !== 'main') settings.set(list, id);
     else if (id === 'backlight' || id === 'muted') settings.set(id, !settings.get(id));
     else show(id, Math.max(0, LISTS[id].indexOf(settings.get(id))));

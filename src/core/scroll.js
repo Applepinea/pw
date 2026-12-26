@@ -4,9 +4,14 @@ import { createFollow } from './follow.js';
  * Scroll-driven progress controller for the enter animation.
  * Maps vertical scroll position purely to p in [0, 1] so scrolling up reverses naturally.
  * The progress sent out follows the scroll position smoothly (core/follow.js).
+ *
+ * Some devices stay a while once their screen fills the window (`holdVh` in config.js): the screen stands still there
+ * and its page plays along with a second progress h, sent as `enter:hold`. The two never overlap: h begins when the
+ * camera has arrived, and going back the camera waits until h is 0 again, so every change also runs backwards.
  */
 
 const DONE_THRESHOLD = 0.999;
+const HOLD_SPEED = 1.7; // of h per second at most: however hard the flick, the change can still be seen
 
 /**
  * How far p must be at least for a scroll position (1 = the content begins to come in). From there on the device's
@@ -30,6 +35,7 @@ function clamp(v, min, max) {
  * @param {{
  *   bus: import('./bus.js').EventBus,
  *   config?: { enterScrollVh?: number },
+ *   getHoldVh?: () => number, how long the current device stays, in window heights / 100
  *   getDeviceId?: () => string | null | undefined,
  *   spacerEl?: HTMLElement | null,
  *   addTicker: (fn: (dt: number, now: number) => any) => () => void,
@@ -37,6 +43,8 @@ function clamp(v, min, max) {
  * @returns {{
  *   readonly p: number, as shown
  *   readonly target: number, where the page is scrolled to
+ *   readonly hold: number, h as shown
+ *   readonly distance: number, scroll position in px at which p is 1
  *   reset: () => void,
  *   setEnabled: (enabled: boolean) => void,
  *   setDeviceId: (id: string | null) => void,
@@ -44,7 +52,7 @@ function clamp(v, min, max) {
  *   dispose: () => void,
  * }}
  */
-export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTicker }) {
+export function createScroll({ bus, config, getDeviceId, getHoldVh, spacerEl = null, addTicker }) {
   let progress = 0;
   let wasDone = false;
   let enabled = true;
@@ -54,6 +62,8 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
   /** @type {(() => void) | null} */
   let stop = null;
   const follow = createFollow();
+  const stay = createFollow();
+  let holdVh = 0;
 
   function resolveDeviceId() {
     if (deviceIdOverride !== null) return deviceIdOverride;
@@ -66,7 +76,7 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
     if (spacerEl) {
       const h = spacerEl.getBoundingClientRect().height || spacerEl.offsetHeight;
       // Share of the spacer, not innerHeight: that one jumps when a phone's address bar slides away.
-      if (h > 0) return (h * enterVh) / (enterVh + 100);
+      if (h > 0) return (h * enterVh) / (enterVh + holdVh + 100);
     }
     const vh = enterVh;
     const innerH = typeof window !== 'undefined' ? window.innerHeight || 1 : 1;
@@ -76,8 +86,9 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
   function syncSpacer() {
     if (!spacerEl) return;
     const vh = Number(config?.enterScrollVh) || 180;
+    holdVh = Number(getHoldVh?.()) || 0;
     // One extra viewport, so the content only enters the view once p reaches 1.
-    spacerEl.style.height = `${vh + 100}vh`;
+    spacerEl.style.height = `${vh + holdVh + 100}vh`;
   }
 
   function emitProgress(nextP, force = false) {
@@ -112,15 +123,27 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
       return false;
     }
     const raw = readScroll();
-    follow.aim(clamp(raw, 0, 1), now);
-    const moving = follow.step(dt, leastFor(raw));
+    follow.aim(stay.value > 0 ? 1 : clamp(raw, 0, 1), now);
+    let moving = follow.step(dt, stay.value > 0 ? 1 : leastFor(raw));
     emitProgress(follow.value);
+    if (holdVh || stay.value) {
+      stay.aim(follow.value >= DONE_THRESHOLD ? readHold(raw) : 0, now);
+      const before = stay.value;
+      moving = stay.step(dt, 0, HOLD_SPEED) || moving || (stay.value === 0 && follow.value !== clamp(raw, 0, 1));
+      if (stay.value !== before) bus.emit('enter:hold', { id: resolveDeviceId(), h: stay.value });
+    }
     if (!moving) stop = null;
     return moving;
   }
 
+  /** @param {number} raw as from readScroll */
+  const readHold = (raw) => (holdVh ? clamp(((raw - 1) * (Number(config?.enterScrollVh) || 180)) / holdVh, 0, 1) : 0);
+
   function scheduleRead() {
     if (disposed || !enabled || stop) return;
+    // Further down the page nothing here changes any more: every frame drawn for it would be taken from the scrolling.
+    const raw = readScroll();
+    if (follow.value === clamp(raw, 0, 1) && stay.value === readHold(raw)) return;
     stop = addTicker(tick);
   }
 
@@ -146,8 +169,10 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
     const id = resolveDeviceId();
     const prevWasDone = wasDone;
     follow.jump(0);
+    stay.jump(0);
     progress = 0;
     wasDone = false;
+    bus.emit('enter:hold', { id, h: 0 });
     bus.emit('enter:progress', { id, p: 0 });
     bus.emit('render:request');
     if (prevWasDone) {
@@ -167,6 +192,7 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
 
   function setDeviceId(id) {
     deviceIdOverride = id ?? null;
+    syncSpacer();
   }
 
   function dispose() {
@@ -192,6 +218,12 @@ export function createScroll({ bus, config, getDeviceId, spacerEl = null, addTic
     },
     get target() {
       return clamp(readScroll(), 0, 1);
+    },
+    get hold() {
+      return stay.value;
+    },
+    get distance() {
+      return getEnterDistance();
     },
     reset,
     setEnabled,

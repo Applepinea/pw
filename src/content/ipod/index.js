@@ -6,15 +6,15 @@ import { createTouch } from './touch.js';
 
 /**
  * The iPod's page. The first screen is the enlarged LCD itself, painted by ui/screenlayer.js and operated through
- * touch.js. Below it: about this site, and who made the models.
+ * touch.js. Below it what the site is for, and apart from that, on a screen of its own, who made the models.
  * @param {import('../../ui/page.js').PageContext} ctx
  */
 export function mount(ctx) {
   const text = TEXT[ctx.lang];
   const about = document.createElement('section');
   about.className = 'ipod-about';
-  about.innerHTML = `<h2>${text.title}</h2>${[...text.personal, ...text.about].map((p) => `<p>${p}</p>`).join('')}
-    <h2>${text.credits}</h2><ul>${creditsHtml(ctx.config, text)}</ul>`;
+  about.innerHTML = `<div class="ipod-site"><h2>${text.title}</h2>${[...text.personal, ...text.about].map((p) => `<p>${p}</p>`).join('')}</div>
+    <div class="ipod-credits"><h2>${text.credits}</h2><p>${text.creditsNote}</p><ul>${creditsHtml(text)}</ul></div>`;
   ctx.page.append(about);
 
   // The 12 px font is only sharp when one of its pixels is a whole number of the screen's.
@@ -29,7 +29,7 @@ export function mount(ctx) {
   const off = ctx.bus.on('settings:change', paint);
   window.addEventListener('resize', sharpen);
 
-  const touch = createTouch(ctx, text, () => ctx.toPage(about));
+  const touch = createTouch(ctx, text, (id) => ctx.toPage(id === 'site' ? about : about.querySelector('.ipod-credits')));
   return {
     dispose() {
       off();

@@ -204,13 +204,17 @@ scroll = createScroll({
   bus,
   config,
   getDeviceId: () => app.getCurrentId(),
+  getHoldVh: () => (reducedMotion ? 0 : config.devices[app.getCurrentId()]?.holdVh ?? 0),
   spacerEl,
   addTicker: rendererCtx.addTicker,
 });
 
 const glide = createGlide({ addTicker: rendererCtx.addTicker, isStill: () => reducedMotion, onStart: () => pan?.stop() });
-/** Scroll distance from the device to its screen filling the window. */
+/** Scroll distance from the device to where its page begins to move: the camera move, and for some a stay after it. */
 const enterDistance = () => Math.max(1, spacerEl.offsetHeight - stageEl.offsetHeight);
+/** Of that, the share after the camera has arrived */
+const holdShare = () => 1 - scroll.distance / enterDistance();
+const goHome = () => glide.home(enterDistance(), 1.6 + 1.6 * holdShare());
 
 /** To another device, from wherever the visitor is. */
 function go(id) {
@@ -239,7 +243,7 @@ const page = createPage({
       isStill: () => reducedMotion,
       place: () => screenLayer.place(instance.screen),
       go,
-      toTop: () => glide.home(enterDistance()),
+      toTop: goHome,
       toPage: (el) => glide.to(el.getBoundingClientRect().top + window.scrollY),
     };
   },
@@ -276,7 +280,7 @@ createLogo({
   el: /** @type {HTMLButtonElement} */ (document.getElementById('logo')),
   bus,
   i18n,
-  onClick: () => glide.home(enterDistance()),
+  onClick: goHome,
   getScreenColor: () => app.getCurrent()?.instance?.screen?.bg,
   page: contentEl,
   getPageTop: enterDistance,
@@ -289,7 +293,7 @@ createGuide({
   first: config.defaultDevice,
   onSelect: go,
   onStep: (dir) => (dir > 0 ? app.next() : app.prev()),
-  onEnter: () => glide.to(enterDistance(), 2.6),
+  onEnter: () => glide.to(enterDistance(), 2.6 + 2.6 * holdShare()),
   canNudge: () => !app.isStarting() && !reducedMotion && scroll?.p === 0 && !carousel.active && Boolean(app.getNeighbor(1)?.drawn) && !document.hidden,
   onNudge: () => carousel.nudge(window.innerWidth < window.innerHeight ? 0.24 : 0.37),
 });
@@ -316,6 +320,7 @@ window.addEventListener('resize', () => {
 
 watchReducedMotion((reduced) => {
   reducedMotion = reduced;
+  scroll?.syncSpacer();
   applyEnter(scroll?.p ?? 0);
 });
 

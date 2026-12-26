@@ -41,12 +41,13 @@ export function createGlide({ addTicker, isStill, onStart }) {
     },
     /**
      * Up to the device: quickly through the page, then at an even pace through the camera move.
-     * @param {number} enter Scroll distance of the camera move
+     * @param {number} enter Scroll distance of the camera move, and of what comes right after it
+     * @param {number} [seconds] for all of that
      */
-    home(enter) {
+    home(enter, seconds = 1.6) {
       const from = window.scrollY;
       const inPage = Math.max(0, from - enter);
-      const [a, b] = [Math.min(0.5, inPage / 3000), 0.5 + (1.1 * Math.min(from, enter)) / enter];
+      const [a, b] = [Math.min(0.5, inPage / 3000), 0.5 + ((seconds - 0.5) * Math.min(from, enter)) / enter];
       const start = Math.min(from, enter);
       const speed = Math.min(a ? (2 * inPage * b) / a : 0, 3 * start); // carried over from the first part
       run((t) => {

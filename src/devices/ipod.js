@@ -47,7 +47,8 @@ export default {
     function redraw() {
       lcd.clear();
       stale = enterP >= COVERED; // a game on the page need not reach the 3D screen in every frame
-      if (!stale) screen.redraw();
+      if (stale) screen.changed();
+      else screen.redraw();
       requestRender();
       watcher?.();
     }

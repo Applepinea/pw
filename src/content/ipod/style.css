@@ -96,6 +96,14 @@
   margin-top: 0;
 }
 
+/* The licences are not part of the introduction: they begin on a screen of their own. */
+.ipod-site {
+  min-height: 100vh;
+  min-height: 100lvh;
+}
+
+.ipod-credits { padding-top: calc(48 * var(--px)); }
+
 .ipod-about p {
   margin: 0 0 calc(9 * var(--px));
   text-wrap: pretty;

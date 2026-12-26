@@ -80,7 +80,7 @@ async function run(form) {
     check(m[0] === n[0] && m[1] === n[1], `nothing runs ${label} (${m[0] - n[0]} frames asked for, ${m[1] - n[1]} drawn)`);
   };
   const scrollP = async (p) => {
-    await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
+    await page.evaluate((v) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : document.getElementById('spacer').offsetHeight - innerHeight), p);
     await until((v) => window.__pw.scroll.p === v && window.__pw.scroll.target === v, p);
     await wait(100);
   };
@@ -186,7 +186,7 @@ async function run(form) {
     await button('select');
     await wheel(1);
     await button('select');
-    await until(() => document.documentElement.lang === 'en' && document.querySelector('.ipod-about h2')?.textContent === 'About This Site');
+    await until(() => document.documentElement.lang === 'en' && document.querySelector('.ipod-about h2')?.textContent === 'This Site');
     check(await setting('lang') === 'en' && (await os()).list === 'lang', 'English, and the list stays where it was');
     await button('menu');
     await shot('device-en');
@@ -197,14 +197,27 @@ async function run(form) {
     check(await setting('lang') === 'zh', 'Chinese again');
     await wheel(5);
     await button('select');
+    check((await os()).list === 'about' && (await os()).at === 0, 'About has a list of its own: the site, and the licences');
+    await shot('device-about');
+    await button('select');
     await until(() => window.__pw.app.getCurrent().instance.os.app);
     const text0 = await lcd();
-    await wheel(4);
-    check((await os()).line === 4 && (await lcd()).hash !== text0.hash, 'the text about the site scrolls with the wheel');
-    await shot('device-about');
+    await wheel(2);
+    check((await os()).line === 2 && (await lcd()).hash !== text0.hash, 'the text about the site scrolls with the wheel');
+    await shot('device-site');
     await idle('while the text is shown');
     await button('menu');
-    check(!(await os()).app && (await os()).at === 5, 'MENU leaves the text');
+    check(!(await os()).app && (await os()).list === 'about', 'MENU leaves the text');
+    await wheel(1);
+    await button('select');
+    await until(() => window.__pw.app.getCurrent().instance.os.app);
+    await wheel(4);
+    const told = await page.evaluate(() => window.__pw.app.getCurrent().instance.os.app.lines.join(' '));
+    check(['Antonio Gomez', 'Christopher Turner', 'dhimasdc9', 'DavidKlein'].every((n) => told.includes(n)), 'the licences name every author');
+    await shot('device-licences');
+    await button('menu');
+    await button('menu');
+    check((await os()).list === 'main' && (await os()).at === 5, 'and MENU goes back to the first list');
 
     // --- Games on the device ---
     await wheel(-1);
@@ -322,7 +335,7 @@ async function run(form) {
 
     // --- The page ---
     await scrollP(1);
-    check(await names() === '语言：中文 | 外观：跟随系统 | 背光：开 | 音效：开 | 附加功能 | 关于本站', `every row is a button with a name (${await names()})`);
+    check(await names() === '语言：中文 | 外观：跟随系统 | 背光：开 | 音效：开 | 附加功能 | 关于', `every row is a button with a name (${await names()})`);
     await shot('page-menu');
     await rowTap(2);
     check(await bg() === '#a3ae8c' && await page.evaluate(() => document.getElementById('content').style.getPropertyValue('--bg')) === '#a3ae8c', 'a tap on backlight turns page and screen green');
@@ -482,9 +495,20 @@ async function run(form) {
 
     // --- About this site ---
     await rowTap(5);
+    check((await os()).list === 'about', 'About opens its list on the page too');
+    await rowTap(1);
     await wait(1100);
-    const top = await page.evaluate(() => document.querySelector('.ipod-about').getBoundingClientRect().top);
-    check(Math.abs(top) < 3 && !(await os()).app, `about scrolls down to its text (${top.toFixed(1)})`);
+    const topOf = (q) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, q);
+    const lower = await topOf('.ipod-credits');
+    await shot('page-licences');
+    await page.evaluate(() => window.scrollTo(0, document.getElementById('spacer').offsetHeight - innerHeight));
+    await wait(300);
+    await rowTap(0);
+    await wait(1100);
+    const top = await topOf('.ipod-about');
+    const apart = await topOf('.ipod-credits');
+    check(Math.abs(lower) < 60 && Math.abs(top) < 3 && !(await os()).app, `both scroll down to their text (${lower.toFixed(1)}, ${top.toFixed(1)})`);
+    check(apart >= page.viewportSize().height, `the licences are not on the same screen as the introduction (${apart.toFixed(0)})`);
     await shot('page-about');
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await wait(200);
@@ -493,7 +517,7 @@ async function run(form) {
       const el = document.getElementById('content');
       return { text: el.innerText, links: el.querySelectorAll('a[href*="sketchfab"]').length, wide: document.documentElement.scrollWidth - innerWidth };
     });
-    check(/Three\.js/.test(about.text) && /Fusion Pixel/.test(about.text) && ['Christopher Turner', 'dhimasdc9', 'DavidKlein'].every((n) => about.text.includes(n)) && about.links === 3, 'it names Three.js, the font and the authors, with links');
+    check(/个人网站/.test(about.text) && /Fusion Pixel/.test(about.text) && ['Antonio Gomez', 'Christopher Turner', 'dhimasdc9', 'DavidKlein'].every((n) => about.text.includes(n)) && about.links === 4, 'it says what the site is, and names the font and all authors, with links');
     check(!/TODO|待定|TBD/i.test(about.text) && about.wide <= 0, 'no placeholders, nothing sticks out');
     await idle('at the end of the page');
     await page.reload();

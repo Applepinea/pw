@@ -52,7 +52,7 @@ async function run(name) {
   const cdp = await context.newCDPSession(page);
   const shot = (label) => page.screenshot({ path: `${shots}/f1-${name}-${label}.jpg`, type: 'jpeg', quality: 82 });
 
-  const scrollTo = (p) => page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight) * v), p);
+  const scrollTo = (p) => page.evaluate((v) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight), p);
   /** The sheet can only be touched once p is really 1. */
   const arrive = (p) => page.waitForFunction((v) => (v === 1 ? window.__pw.scroll.p === 1 : Math.abs(window.__pw.scroll.p - v) < 0.004), p);
   /** Settled on the tiles (true) or the display (false) */

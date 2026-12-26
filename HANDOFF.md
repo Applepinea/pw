@@ -28,7 +28,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C2.2 | 处理 iPod | Claude | 完成 |  |
 | C2.3 | 处理 NDSL | Claude | 完成 |  |
 | C2.4 | 处理 F1 | Claude | 完成 | |
-| U2.1 | iPod 模型来源与授权 | 用户 | 完成 | MIT，作者未知 |
+| U2.1 | iPod 模型来源与授权 | 用户 | 完成 | Antonio Gomez，CC BY-NC 4.0，仅限非商业 |
 | U2.2 | 哈苏模型放进 `assets-src/hasselblad/` | 用户 | 完成 | `assets-src/hasselblad_500cm_studio/`，CC BY-NC 4.0 |
 | C2.5 | 处理哈苏 | Claude | 完成 | |
 | G3.1 | devices/ipod.js | Gemini | 完成 | 转盘拖动换算格数 + 黑白屏 CanvasTexture |
@@ -56,6 +56,7 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 | C6.4 | NDSL 页 | Claude | 完成 | 等书影音清单 |
 | C6.5 | F1 页 | Claude | 完成 | 等两个在做的项目的资料 |
 | C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
+| C6.7 | 内容页第一轮修改 | Claude | 进行中 | 公共部分、iPod、哈苏已改；F1、NDSL 在做 |
 | U6.3 | 给素材 | 用户 | 待办 | 见“等待中” |
 | U6.2 | 买域名 | 用户 | 待办 | |
 | C6.1 | 绑定域名与验收 | Claude | 待办 | |
@@ -77,6 +78,12 @@ P5 内容页。四页的框架都已上线，等用户给素材（U6.3）。**�
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.7 公共部分、iPod、哈苏
+- 流畅度：内容页往下滚时，以前每一帧都在重画被盖住的全屏画布，现在画面没变就不画（`src/core/scroll.js`、`src/ui/screenlayer.js`）
+- 新增停留段 `holdVh` 和事件 `enter:hold`，给 F1、NDSL 的进出动效用（PLAN 5.8，本条起 5.1、4.3 也改了）
+- iPod：菜单“关于”下面分成“这个网站”和“模型许可”，页面上也各占一屏。iPod 模型署名改正为 Antonio Gomez，CC BY-NC 4.0
+- 哈苏：标题、编号、“回到相机”都缩小
 
 ### 2026-12-26 · Claude · 四页上线后的检查
 - 线上按电脑和手机尺寸各走了一遍四页，无报错，约 3 秒进场

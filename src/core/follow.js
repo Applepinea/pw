@@ -34,15 +34,21 @@ export function createFollow() {
     /**
      * @param {number} dt seconds
      * @param {number} floor The value may not stay below this
+     * @param {number} most Units per second it may go at most
      * @returns {boolean} still moving
      */
-    step(dt, floor = -Infinity) {
+    step(dt, floor = -Infinity, most = Infinity) {
       const omega = 2 / Math.min(LAG[1], Math.max(LAG[0], gap / 1000));
       const off = value - target;
       const push = (speed + omega * off) * dt;
       const fade = Math.exp(-omega * dt); // exact solution, so frame rate does not matter
+      const from = value;
       speed = (speed - omega * push) * fade;
       value = target + (off + push) * fade;
+      if (Math.abs(value - from) > most * dt) {
+        speed = most * Math.sign(value - from);
+        value = from + speed * dt;
+      }
       if (value < floor) {
         value = floor;
         speed = 0;

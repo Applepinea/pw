@@ -12,12 +12,12 @@ const TAP = 4; // LCD pixels a finger may move and still be tapping
 const AGAIN = 600; // ms after the end in which a press still belongs to the lost game
 
 /**
- * Something that takes over the iPod's screen: a game, or the text about the site. Loaded when it is opened.
+ * Something that takes over the iPod's screen: a game, or one of the texts under About. Loaded when it is opened.
  * @param {string} id
  * @param {{ bus: import('../../../core/bus.js').EventBus, changed: () => void, lang: () => 'zh' | 'en', title: () => string }} ctx
  */
 export function openApp(id, ctx) {
-  return id === 'about' ? createReader(ctx) : createRunner(id, GAMES[id](), ctx);
+  return GAMES[id] ? createRunner(id, GAMES[id](), ctx) : createReader(id, ctx);
 }
 
 /**

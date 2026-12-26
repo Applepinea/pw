@@ -77,7 +77,7 @@ async function run(name) {
     return (await settle(id)) && still();
   };
   const scrollP = async (p) => {
-    await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
+    await page.evaluate((v) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : document.getElementById('spacer').offsetHeight - innerHeight), p);
     await page.waitForFunction((v) => Math.abs(window.__pw.scroll.p - v) < 0.005 && window.__pw.scroll.p === window.__pw.scroll.target, p, { timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(80);
   };

@@ -82,7 +82,7 @@ async function run(name, browser, base) {
   const cdp = await context.newCDPSession(page);
   const shot = (label, options) => page.screenshot({ path: `${shots}/${name}-${label}.jpg`, type: 'jpeg', quality: 82, scale: 'css', ...options });
   const scrollP = async (p) => {
-    await page.evaluate((v) => window.scrollTo(0, (document.getElementById('spacer').offsetHeight - innerHeight) * v), p);
+    await page.evaluate((v) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : document.getElementById('spacer').offsetHeight - innerHeight), p);
     await page.waitForFunction((v) => Math.abs(window.__pw.scroll.p - v) < 0.004, p);
     await page.waitForTimeout(450);
   };

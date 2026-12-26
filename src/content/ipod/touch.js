@@ -10,9 +10,9 @@ let refocus = false; // the page is built again when the language changes; the k
 /**
  * @param {import('../../ui/page.js').PageContext} ctx
  * @param {typeof import('./text.js').default.zh} text
- * @param {() => void} toAbout
+ * @param {(id: 'site' | 'credits') => void} toText These two are on the page below, where they can be read better
  */
-export function createTouch({ stage, device, place }, text, toAbout) {
+export function createTouch({ stage, device, place }, text, toText) {
   const { os } = device;
   const el = (tag, className, parent) => {
     const node = document.createElement(tag);
@@ -45,7 +45,7 @@ export function createTouch({ stage, device, place }, text, toAbout) {
 
   function choose(i) {
     os.select(i);
-    if (os.rows[i].id === 'about') toAbout();
+    if (os.list === 'about') toText(os.rows[i].id);
     else os.choose(i);
   }
 
@@ -70,7 +70,7 @@ export function createTouch({ stage, device, place }, text, toAbout) {
     game.hidden = !app?.isGame;
     rows.hidden = Boolean(app);
     back.hidden = now === 'main';
-    words.textContent = app && !app.isGame ? [...text.personal, ...text.about, text.lcdCredits].join(' ') : '';
+    words.textContent = app && !app.isGame ? app.words(text) : '';
     const moved = now !== list;
     if (moved) {
       list = now;

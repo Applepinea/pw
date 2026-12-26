@@ -27,6 +27,7 @@ export function createDeviceScreen(mesh, { w, h, bg, scale, draw, drawBg }) {
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   tex.center.set(0.5, 0.5);
+  let version = 0;
   let mat = null;
   if (mesh?.isMesh) {
     // glTF UVs start at the top-left, three's own geometry (placeholder) at the bottom-left.
@@ -59,11 +60,16 @@ export function createDeviceScreen(mesh, { w, h, bg, scale, draw, drawBg }) {
   return {
     mesh, w, h, paint,
     get bg() { return color(); },
+    /** Another number after every change of the picture */
+    get version() { return version; },
+    /** The picture has changed, but nobody sees the 3D screen now: only the page's copy has to be drawn again. */
+    changed() { version += 1; },
     /** Size of the interface on the 3D screen. Around it the outermost pixels repeat: background, and the bars. */
     setFit(fit) {
       tex.repeat.setScalar(1 / fit);
     },
     redraw() {
+      version += 1;
       if (!ctx2d) return;
       ctx2d.setTransform(scale, 0, 0, scale, 0, 0);
       paint(ctx2d, { unitPx: scale });

@@ -140,19 +140,19 @@ Gemini 按这里的名字写代码；Claude 在 Blender 里把模型处理成这
 
 ### 4.3 署名
 
-`src/config.js` 里每台设备有 `credit` 字段，`content/ipod/credits.js` 把它们显示在 iPod 页的“关于本站”下面：
+`src/config.js` 里每台设备有 `credit` 字段，`content/ipod/credits.js` 把它们显示在 iPod 页最下面的“模型许可”里，和网站介绍分开；随站带的字体也写在那里：
 
 - NDSL：“Nintendo DS Lite - Pokemon White 2” by Christopher Turner，CC BY 4.0，链接见 `assets-src/nds_lite_ice_blue_studio/license.txt`。
 - F1：“McLaren Formula 1 Steering Wheel” by dhimasdc9，CC BY 4.0，链接见 `assets-src/mclaren_f1_wheel_studio/license.txt`。
 - 哈苏：“Hasselblad 500C/M (highpoly)” by DavidKlein，**CC BY-NC 4.0（不可商用）**，署名里要注明有改动（取景器换成自制腰平取景器，模型已简化），<https://sketchfab.com/3d-models/hasselblad-500cm-highpoly-0df63dfc1f594be9aa2b91f91f509ed1>。
-- iPod：MIT（用户确认），作者未知，不再追查。
-- 网站不商用（用户 2026-12-25 确认），所以哈苏的 NC 授权可用。
+- iPod：iPod (Scroll Wheel)，Antonio Gomez，CC BY-NC 4.0，<https://sketchfab.com/3d-models/none-95c2cdb3812149c88daf1dc8431d1e05>（用户 2026-12-26 找到出处，原先记的 MIT 是错的）。
+- 网站不商用（用户 2026-12-25 确认），所以哈苏和 iPod 的 NC 授权可用。
 
 ## 5. 代码接口
 
 ### 5.1 页面骨架（index.html）
 
-`<canvas id="scene">` 固定铺满；`#logo` 顶部 logo；`#nav` 引导（圆点、箭头、下划线）；`#loading`（标志直接写在 HTML 里，脚本没到就能看到）；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面），里面有粘性定位的 `#screen-layer` 和盖在它上面的透明层 `#stage`；`#content` 当前设备的内容，在 spacer 之后正常排版。
+`<canvas id="scene">` 固定铺满；`#logo` 顶部 logo；`#nav` 引导（圆点、箭头、下划线）；`#loading`（标志直接写在 HTML 里，脚本没到就能看到）；`#spacer` 撑出进入动画的滚动距离（高度 = `config.enterScrollVh` + 设备的 `holdVh` + 100 vh，多出的一屏让内容在 p 到 1 时才进入画面），里面有粘性定位的 `#screen-layer` 和盖在它上面的透明层 `#stage`；`#content` 当前设备的内容，在 spacer 之后正常排版。
 
 ### 5.2 config.js
 
@@ -260,6 +260,7 @@ screen.redraw();   // 状态变了就调用
 每页一个目录，空闲时才加载，不占首屏的 JS 预算。`index.js` 导出 `mount(ctx)`，返回 `{ dispose() }`（没有要清理的就不返回）。`ctx` 的完整类型写在 `ui/page.js` 的 `PageContext`。
 
 - `ctx.stage`：一屏大的透明层，正好盖在放大后的设备屏幕上；p ≥ 0.93 可见，p 到 1 才能点。`ctx.place()` 给出屏幕画面在上面的位置和放大倍数。
+- 停留段：`config.devices[id].holdVh` > 0 时，屏幕铺满后画面再停住这么长的滚动距离，期间发 `enter:hold`（`{ id, h }`，h 从 0 到 1）。h 只在 p = 1 之后开始，往回时镜头等 h 回到 0 才退，所以按 h 做的动画天然可以倒放；h 有最高速度，再快地划也看得见。减少动态效果时没有停留段。
 - `ctx.page`：下面正常滚动的页面，满宽、没有内边距。底色 `--bg` 自动等于设备屏幕的 `bg`，不要另设。
 - `ctx.device`：设备模块 `setup()` 的返回值。各页用到的：iPod `os`、`watch(fn)`；NDSL `library`，变化时发 `ndsl:state`；F1 `dash`；哈苏 `shots`、`setPhoto`、`engrave`。设备和页面要共享的状态放在设备模块里；换语言时页面会拆掉重建。
 - 需要自己处理手指的区域（游戏、拖动）加属性 `data-own-touch`，否则上下滑会滚动页面。
@@ -356,6 +357,7 @@ screen.redraw();   // 状态变了就调用
 | C6.4 | NDSL 页：P5R 风格，粉蓝配色；动漫、电影、游戏、音乐的实体收藏 | C6.2 |
 | C6.5 | F1 页：Windows Phone 8 风格；GitHub 项目和在做的项目 | C6.2 |
 | C6.6 | 哈苏页：Cuberto 风格；照片 | C6.2 |
+| C6.7 | 内容页第一轮修改（用户 2026-12-26 的 7 条） | C6.3–C6.6 |
 | U6.3 | 给素材：书影音清单、照片、在做的项目、关于文字 | — |
 | U6.2 | 买域名 | — |
 | C6.1 | 绑定域名（CNAME、DNS 设置说明）、最终验收 | U6.2 C6.3–C6.6 |
