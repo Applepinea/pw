@@ -1,10 +1,11 @@
 import { dayIn, esc } from './data.js';
 import { icon } from './icons.js';
+import { digits } from './motion.js';
 
-const link = (url, label) => `<a class="f1-button" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
-const fact = (name, value) => (value === '' || value === null || value === undefined ? '' : `<div><dt>${name}</dt><dd>${value}</dd></div>`);
+const link = (url, label) => `<a class="f1-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('out')}</a>`;
+const fact = (name, value) => (value === '' || value === null || value === undefined ? '' : `<div><dt>${name}</dt><dd>${digits(String(value))}</dd></div>`);
 
-/** A flat bar, for projects that say how far they are */
+/** A thin bar, for projects that say how far they are */
 const bar = (percent) => `<div class="f1-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${percent}%"></i></div>`;
 
 /**
@@ -26,22 +27,22 @@ export function createProject(p, { text, lang, onBack }) {
     ...p.links.map((l) => link(l.url, l.label)),
   ].filter(Boolean).join('');
   const bare = p.doing && !p.text && !p.stages.length && !p.images.length;
-  el.innerHTML = `<button type="button" class="f1-round f1-back" aria-label="${text.back}">${icon('back')}</button>
-    <h1 tabindex="-1">${esc(p.name)}</h1>
-    <div class="f1-sheet">
-      <span class="f1-square"><i class="f1-plane"></i>${icon(p.icon)}</span>
-      <dl>${facts}</dl>
-      <div class="f1-words">${p.text ? `<p>${esc(p.text)}</p>` : ''}${bare ? `<p class="f1-empty">${text.empty}</p>` : ''}
-        ${p.progress === null ? '' : bar(p.progress)}${links ? `<div class="f1-links">${links}</div>` : ''}</div>
-    </div>
+  el.innerHTML = `<header class="f1-head"><i class="f1-plane"></i>
+      <button type="button" class="f1-back">${icon('back')}${text.back}</button>
+      <div class="f1-name"><i class="f1-mark"></i><h1 class="f1-title" tabindex="-1">${esc(p.name)}</h1></div>
+      ${p.line ? `<p class="f1-line-of">${esc(p.line)}</p>` : ''}${icon(p.icon)}${p.no && `<span class="f1-ghost" aria-hidden="true">${p.no}</span>`}</header>
+    <dl>${facts}</dl>
+    <div class="f1-words">${p.text ? `<p>${esc(p.text)}</p>` : ''}${bare ? `<p class="f1-empty">${text.empty}</p>` : ''}${p.progress === null ? '' : bar(p.progress)}</div>
+    ${links ? `<div class="f1-links">${links}</div>` : ''}
     ${p.stages.length ? `<ol class="f1-stages">${p.stages.map((s) => `<li${s.done ? ' class="is-done"' : ''}>${esc(s.name)}</li>`).join('')}</ol>` : ''}
     ${p.images.length ? `<div class="f1-images">${p.images.map((i) => `<img src="${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy" decoding="async" />`).join('')}</div>` : ''}`;
   el.querySelector('.f1-back').addEventListener('click', onBack);
   return {
     el,
     title: /** @type {HTMLElement} */ (el.querySelector('h1')),
-    square: /** @type {HTMLElement} */ (el.querySelector('.f1-square')),
-    /** What swings in and out, in order; the square does not, it comes from the tile */
-    parts: /** @type {HTMLElement[]} */ ([...el.querySelectorAll(':scope > :not(.f1-sheet), dl, .f1-words')]),
+    /** What comes and goes by itself, in order. The panel, the bar and the name do not: they come from the tile. */
+    parts: /** @type {HTMLElement[]} */ ([...el.querySelectorAll('.f1-back, .f1-line-of, .f1-head > .f1-icon, .f1-ghost, dl > div, .f1-words, .f1-link, .f1-stages, .f1-images')]),
+    /** Digits that roll into place */
+    counters: /** @type {HTMLElement[]} */ ([...el.querySelectorAll('.f1-d i')]),
   };
 }

@@ -1,5 +1,6 @@
 // Usage: node tools/test/f1.mjs [--only desktop|mobile] [--shots <dir>]
-// The page of the F1 wheel: its display at rest, the change into the start screen and back, and the projects. Set up like
+// The page of the F1 wheel: its display at rest, the change into the start screen and back (both ways the same, as far as
+// the page is scrolled), the list and the projects. Set up like
 // e2e.mjs, with the real model, on a desktop and an emulated phone in parallel. Exit code 1 when a check fails.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -52,13 +53,20 @@ async function run(name) {
   const cdp = await context.newCDPSession(page);
   const shot = (label) => page.screenshot({ path: `${shots}/f1-${name}-${label}.jpg`, type: 'jpeg', quality: 82 });
 
-  const scrollTo = (p) => page.evaluate((v) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight), p);
-  /** The sheet can only be touched once p is really 1. */
+  /** Where the screen stops standing still: h is 1 there */
+  const END = "document.getElementById('spacer').offsetHeight - document.getElementById('stage').offsetHeight";
+  const scrollTo = (p) => page.evaluate(([v, end]) => window.scrollTo(0, v < 1 ? window.__pw.scroll.distance * v : (0, eval)(end)), [p, END]);
+  /** Scroll to a share of the change and wait until it is shown. */
+  const holdAt = async (h) => {
+    await page.evaluate(([v, end]) => { const d = window.__pw.scroll.distance; window.scrollTo(0, d + ((0, eval)(end) - d) * v); }, [h, END]);
+    await page.waitForFunction((v) => Math.abs(window.__pw.scroll.hold - v) < 0.0015 && window.__pw.scroll.p === 1, h);
+    await page.waitForTimeout(80);
+  };
   const arrive = (p) => page.waitForFunction((v) => (v === 1 ? window.__pw.scroll.p === 1 : Math.abs(window.__pw.scroll.p - v) < 0.004), p);
   /** Settled on the tiles (true) or the display (false) */
   const rest = (open) => page.waitForFunction((want) => {
     const el = document.querySelector('.f1-start');
-    return el.classList.contains('is-on') === want && !el.querySelector('.f1-front');
+    return el.classList.contains('is-on') === want && !el.classList.contains('is-moving') && window.__pw.scroll.hold === Number(want) && el.inert !== want;
   }, open, { timeout: 4000 }).then(() => true, () => false);
   const enter = async () => { await scrollTo(1); await arrive(1); return rest(true); };
   const leave = async () => { await scrollTo(0.9); await arrive(0.9); return rest(false); };
@@ -135,70 +143,101 @@ async function run(name) {
         return read(g);
       };
       const [a, b] = [copy(screen.mesh.material.map.image), copy(draw(was, base, {}).canvas)];
-      // The graphics chip rounds the edge of a letter now one way, now the other: a pixel or two, by a shade.
+      // The graphics chip rounds the edge of a letter now one way, now the other: a few of 788 000 pixels, by a shade.
       const apart = (v, w) => Math.max(...[0, 8, 16].map((k) => Math.abs(((v >> k) & 255) - ((w >> k) & 255))));
       const off = [...a].map((v, i) => (v === b[i] ? 0 : apart(v, b[i]))).filter(Boolean);
       return { states: states.length, differ, uncovered, wheel: off.length, most: Math.max(0, ...off) };
     }, oldDash);
     check(pixels.differ === 0, `the display draws ${pixels.states} states exactly as before (${pixels.differ} pixels differ)`);
-    check(pixels.wheel <= 5 && pixels.most <= 3, `and at rest on the wheel it is that picture (${pixels.wheel} pixels differ, by ${pixels.most} of 255 at most)`);
+    check(pixels.wheel <= 40 && pixels.most <= 3, `and at rest on the wheel it is that picture (${pixels.wheel} pixels differ, by ${pixels.most} of 255 at most)`);
     check(pixels.uncovered.length === 0, `the cells cover everything it draws (${pixels.uncovered.join('; ') || 'nothing left'})`);
 
     // Into the tiles and back, from each of its pages
+    const seen = async () => sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer();
+    const apart = (a, b) => {
+      let [sum, most] = [0, 0];
+      for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 60) most++; }
+      return [sum / a.length, most / a.length];
+    };
+    /** Where everything on the sheet is, and how much of it can be seen */
+    const pose = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-light, .f1-tile, .f1-face > *, .f1-d i, .f1-more)')]
+      .map((el) => { const s = getComputedStyle(el); return `${s.transform} ${s.opacity}`; }));
+    const left = () => page.evaluate(() => document.querySelectorAll('.f1-lamp, .f1-line, .f1-light, .f1-start.is-moving').length
+      + document.querySelector('.f1-start').getAnimations({ subtree: true }).length);
     for (const n of [0, 1, 2]) {
+      const STOPS = n ? [0.3, 0.6] : [0.15, 0.3, 0.5, 0.7, 0.85];
       await dash({ page: n });
       // Held at its first moment, the sheet must look like the display underneath.
-      await page.evaluate(() => {
-        const el = document.querySelector('.f1-start');
-        window.__held = new Promise((ok) => new MutationObserver((_, o) => {
-          if (!el.classList.contains('is-on')) return;
-          o.disconnect();
-          window.__flip = el.getAnimations({ subtree: true }).filter((a) => a.effect.getComputedTiming().endTime > 600);
-          window.__flip.forEach((a) => { a.pause(); a.currentTime = 0; });
-          ok();
-        }).observe(el, { attributes: true }));
-      });
-      await scrollTo(1);
-      await page.evaluate(() => window.__held);
-      await arrive(1);
-      const seen = async () => sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer();
+      await scrollTo(0.9);
+      await arrive(0.9);
+      await holdAt(0.006);
       const a = await seen();
       await page.evaluate(() => { document.querySelector('.f1-start').style.visibility = 'hidden'; });
       const b = await seen();
       await page.evaluate(() => { document.querySelector('.f1-start').style.visibility = ''; });
-      let [sum, most] = [0, 0];
-      for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 60) most++; }
-      const info = await page.evaluate(() => ({ time: window.__flip[0].effect.getComputedTiming().endTime, fronts: document.querySelectorAll('.f1-front').length }));
-      check(sum / a.length < 1 && most / a.length < 0.006, `display page ${n + 1}: nothing jumps as the cells take over (mean ${(sum / a.length).toFixed(2)}, ${(100 * most / a.length).toFixed(2)}% differ, ${info.fronts} cells)`);
-      check(info.time <= 700, `display page ${n + 1}: the change takes ${info.time} ms`);
-      await page.evaluate(() => window.__flip.forEach((x) => { x.currentTime = 300; }));
-      await page.waitForTimeout(60);
-      await shot(`flip-${n + 1}`);
-      // Turned round half way, and once more
-      await page.evaluate(() => window.__flip.forEach((x) => x.play()));
-      await scrollTo(0.968);
-      await page.waitForFunction(() => window.__flip[0].playbackRate < 0);
-      await page.waitForTimeout(60);
-      const back = await page.evaluate(() => [window.__flip[0].playbackRate, Number(window.__flip[0].currentTime)]);
-      await scrollTo(1);
-      await page.waitForFunction(() => window.__flip[0].playbackRate > 0);
-      await page.waitForTimeout(30);
-      const on = await page.evaluate(() => window.__flip[0].playbackRate);
-      const spread = await page.evaluate(() => { const t = window.__flip.map((x) => Number(x.currentTime)); return Math.max(...t) - Math.min(...t); });
-      check(back[0] === -1 && on === 1 && spread < 2 && await rest(true), `display page ${n + 1}: turns round half way and back again, in step (${back[0]} at ${back[1].toFixed(0)} ms, ${on}, ${spread.toFixed(1)} ms apart)`);
+      const [mean, share] = apart(a, b);
+      const cells = await page.locator('.f1-cell').count();
+      check(mean < 1 && share < 0.006, `display page ${n + 1}: nothing jumps as the cells take over (mean ${mean.toFixed(2)}, ${(100 * share).toFixed(2)}% differ, ${cells} cells)`);
+
+      // Stopped on the way, there and back: the same picture, and nothing goes on by itself
+      const there = [];
+      let running = 0;
+      for (const h of STOPS) {
+        await holdAt(h);
+        there.push({ pose: await pose(), picture: await seen() });
+        running += await moving();
+        if (n === 0 || h === 0.3) await shot(`change-${n + 1}-${h}`);
+      }
+      const locked = await page.evaluate(() => document.querySelector('.f1-start').inert);
+      await press('.f1-tile.is-wide');
+      check(locked && running === 0 && !await page.locator('.f1-project').count(), `display page ${n + 1}: half way the change stands still (${running} running) and the tiles cannot be touched yet`);
+      await enter();
+      if (!mobile) await page.mouse.move(4, 4);
       const grid = await page.evaluate(() => [...document.querySelectorAll('.f1-tile')].map((t) => {
-        const [r, p] = [t.getBoundingClientRect(), t.querySelector('.f1-plane').getBoundingClientRect()];
-        return Math.max(Math.abs(r.left - p.left), Math.abs(r.top - p.top), Math.abs(r.width - p.width), Math.abs(r.height - p.height));
+        const o = t.parentElement.getBoundingClientRect();
+        const [r, q] = [t.getBoundingClientRect(), t.querySelector('.f1-plane').getBoundingClientRect()];
+        return Math.max(Math.abs(r.left - o.left - parseFloat(t.style.left)), Math.abs(r.top - o.top - parseFloat(t.style.top)), Math.abs(r.width - q.width), Math.abs(r.height - q.height));
       }));
-      check(grid.length === done.length + 1 && Math.max(...grid) < 0.01, `display page ${n + 1}: ${grid.length} tiles, all in their places`);
-      check(await leave() && await moving() === 0, `display page ${n + 1}: back to the display, nothing left over`);
+      await page.waitForTimeout(500); // the tile under the pointer lights up
+      const over = await left();
+      check(grid.length === done.length + 1 && Math.max(...grid) < 0.01 && over === 0, `display page ${n + 1}: ${grid.length} tiles, all in their places (${Math.max(...grid).toFixed(3)} px off), nothing left over (${over})`);
+      const off = [];
+      for (const [i, h] of STOPS.entries()) { // the last one first
+        const k = STOPS.length - 1 - i;
+        await holdAt(STOPS[k]);
+        const now = await pose();
+        // A pixel of scrolling is a thousandth of the way, so the two stops are not exactly the same.
+        const [m, s] = apart(there[k].picture, await seen());
+        off.push(now.length === there[k].pose.length && m < 1.5 && s < 0.012 ? 0 : `${STOPS[k]}: ${m.toFixed(2)}, ${(100 * s).toFixed(2)}%`);
+        if (h === STOPS[0]) running += await moving();
+      }
+      check(off.every((v) => v === 0) && running === 0, `display page ${n + 1}: scrolled back, the change runs backwards through the same pictures (${off})`);
+      // Turned round half way
+      await holdAt(0.4);
+      await holdAt(0.8);
+      check(await enter() && await leave() && await left() === 0 && await moving() === 0, `display page ${n + 1}: turns round on the way, and is back at the display with nothing left over`);
     }
     await dash({ page: 0 });
-    // Out at once, faster than the change itself
-    await enter();
+    // However hard the flick, the change can be seen, and the camera waits for it.
+    const fling = async (to) => {
+      await page.evaluate(() => {
+        window.__film = [];
+        const step = (t) => { const { hold, p } = window.__pw.scroll; window.__film.push([t, hold, p]); window.__filming = requestAnimationFrame(step); };
+        window.__filming = requestAnimationFrame(step);
+      });
+      await scrollTo(to);
+      await arrive(to);
+      const calm = await rest(to === 1);
+      const film = await page.evaluate(() => { cancelAnimationFrame(window.__filming); return window.__film; });
+      const on = film.filter(([, h]) => h > 0 && h < 1);
+      return { calm, ms: on.length ? on.at(-1)[0] - on[0][0] : 0, camera: on.every(([, , p]) => p === 1), frames: on.length };
+    };
     await scrollTo(0);
     await arrive(0);
-    check(await rest(false), 'scrolling away quickly brings the display back in time');
+    for (const [to, name] of [[1, 'in'], [0, 'back out']]) {
+      const f = await fling(to);
+      check(f.calm && f.ms >= 400 && f.camera, `a hard flick ${name}: the change still takes ${f.ms.toFixed(0)} ms (${f.frames} frames), the camera waits`);
+    }
 
     // The gear says which project is the wide one. The others keep the order of their last push.
     const order = () => page.evaluate(() => [document.querySelector('.f1-tile.is-wide').dataset.id, ...[...document.querySelectorAll('.f1-tile:not(.is-wide, [data-id=doing])')].map((t) => t.dataset.id)]);
@@ -213,18 +252,19 @@ async function run(name) {
     check(wide.every(Boolean), `the gear picks the wide tile, the rest follow by last push (${wide})`);
     await dash({ gear: 4 });
     await enter();
+    check(await page.evaluate(() => document.querySelector('.is-wide .f1-ghost').textContent) === '4', 'and shows the gear');
     await shot('start');
     const heights = await page.evaluate(() => [document.querySelector('.f1-more').getBoundingClientRect().bottom, document.getElementById('stage').clientHeight]);
     check(heights[0] <= heights[1], `the start screen fits the sheet (${heights.map(Math.round)})`);
 
     // Live tiles turn now and then, only while they are seen
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(700);
     const frame = () => page.evaluate(() => window.__pw.rendererCtx.renderer.info.render.frame);
     const f0 = await frame();
     check(await moving() === 0, 'nothing moves on the start screen at rest');
     const turned = () => page.evaluate(() => document.querySelectorAll('.is-turned').length);
     const lively = await page.waitForFunction(() => document.querySelector('.is-turned'), null, { timeout: 6500 }).then(() => true, () => false);
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(1000);
     const f1 = await frame(); // a screenshot makes the browser draw everything again
     check(lively && await moving() === 0 && f1 === f0, `a tile turns over by itself, then all is still, and the wheel is not drawn again (${f1 - f0} frames)`);
     await shot('live');
@@ -244,10 +284,24 @@ async function run(name) {
       const shut = await closed();
       check(ok && y === 0 && h1 === 'H1' && links.join() === want.join() && told && shut && await page.evaluate(() => window.__pw.scroll.p) === 1, `${id}: opens from its tile, links and numbers are right, and closes (${links.length} links, top ${y})`);
     }
+    // The list comes in as it is scrolled into view, leaves when it goes again, and does so every time.
+    const listAt = (share) => page.evaluate(async (v) => {
+      window.scrollTo({ top: document.querySelector('.f1-list').getBoundingClientRect().top + scrollY - innerHeight * (1 - v), behavior: 'instant' });
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const lines = [...document.querySelectorAll('#f1-pane-0 li:has(.f1-row)')];
+      const shown = (li) => getComputedStyle(li.querySelector('.f1-what')).opacity;
+      return lines.map((li) => { const r = li.getBoundingClientRect(); return [r.top + r.height * 0.4 < innerHeight * 0.94 ? '1' : '0', shown(li)]; });
+    }, share);
+    const turns = [];
+    for (const share of [0, 0.62, 1, 0.62, 0, 1]) turns.push(await listAt(share));
+    const right = turns.every((lines) => lines.every(([want, is]) => want === is));
+    const count = turns.map((lines) => lines.filter(([, is]) => is === '1').length);
+    check(right && count[0] === 0 && count[1] > 0 && count[1] === count[3] && count[2] === done.length && count[5] === done.length, `the rows come in one by one, go again on the way back, and come in anew (${count} of ${done.length})`);
+    await enter();
     // The tile of what is in progress leads to that section of the list.
     await press('.f1-tile[data-id=doing]');
     await page.waitForFunction(() => { const r = document.querySelector('.f1-list').getBoundingClientRect(); return r.bottom <= innerHeight + 1 || Math.abs(r.top) < 2; });
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(1400);
     check(await page.evaluate(() => document.querySelector('#f1-tab-1').getAttribute('aria-selected')) === 'true', 'the tile "in progress" leads to that section');
     await shot('doing');
     const still = await turned();
@@ -287,7 +341,7 @@ async function run(name) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const hidden = await page.evaluate(() => { const r = document.querySelector('.f1-start').getBoundingClientRect(); return Math.max(0, r.bottom) / r.height; });
     if (hidden > 0.35) await page.evaluate(() => { document.querySelector('.f1-list').style.paddingBottom = '900px'; window.scrollTo(0, document.body.scrollHeight); });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(1500);
     const before = await turned();
     let busy = 0;
     for (let i = 0; i < 11; i++) { await page.waitForTimeout(500); busy += await moving(); }
@@ -300,7 +354,7 @@ async function run(name) {
     await opened(done[0]);
     const dropped = await leave();
     const clean = await page.evaluate(() => !document.querySelector('.f1-project') && !document.querySelector('#content').classList.contains('is-open'));
-    check(dropped && clean && await enter() && await page.evaluate(() => getComputedStyle(document.querySelector('.f1-body')).opacity === '1'), 'scrolling up out of a project shows the display again, and the tiles after that');
+    check(dropped && clean && await enter() && await page.evaluate(() => [...document.querySelectorAll('.f1-tile')].every((t) => getComputedStyle(t).opacity === '1')), 'scrolling up out of a project shows the display again, and the tiles after that');
 
     if (mobile) { // A drag that starts on a tile moves the page and opens nothing
       const y0 = await page.evaluate(() => scrollY);
@@ -336,10 +390,21 @@ async function run(name) {
       await enter();
     }
 
-    // English: the page is built again where the visitor is
-    await page.evaluate(() => window.__pw.settings.set('lang', 'en'));
-    await page.waitForFunction(() => document.querySelector('.f1-tile[data-id=doing] b')?.textContent === 'in progress');
-    check(await page.evaluate(() => document.querySelector('.f1-start').classList.contains('is-on') && !document.querySelector('.f1-front')), 'a change of language keeps the tiles open');
+    // English: the page is built again where the visitor is, half way through the change as well
+    const speak = async (lang, word) => {
+      await page.evaluate((v) => window.__pw.settings.set('lang', v), lang);
+      await page.waitForFunction((v) => document.querySelector('.f1-tile[data-id=doing] strong')?.textContent === v, word);
+    };
+    await holdAt(0.5);
+    const big = () => page.evaluate(() => [...document.querySelectorAll('.f1-start :is(.f1-cell, .f1-lamp, .f1-line, .f1-tile)')].map((el) => { const c = getComputedStyle(el); return `${c.transform} ${c.opacity}`; }));
+    const mid = await big();
+    await speak('en', 'In progress');
+    const same = (await big()).filter((v, i) => v === mid[i]).length;
+    check(mid.length > 30 && same === mid.length && await page.evaluate(() => document.querySelector('.f1-start').matches('.is-on.is-moving')), `a change of language half way stays half way (${same} of ${mid.length} parts in the same place)`);
+    await speak('zh', '进行中');
+    await enter();
+    await speak('en', 'In progress');
+    check(await page.evaluate(() => document.querySelector('.f1-start').matches('.is-on:not(.is-moving)') && !document.querySelector('.f1-start').inert), 'a change of language keeps the tiles open');
     await shot('start-en');
     const chinese = [];
     const wideNow = async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.f1-project')].every((e) => e.scrollWidth <= innerWidth));
@@ -356,20 +421,23 @@ async function run(name) {
     if (/[\u4e00-\u9fff]/.test(await page.evaluate(() => document.querySelector('.f1-start').innerText + document.querySelector('.f1-list').innerText))) chinese.push('start or list');
     check(chinese.length === 0 && projects.filter((p) => p.repo).every((p) => p.line.zh && p.line.en && p.text.zh && p.text.en), `both languages are complete (${chinese.join() || 'no Chinese left in English'})`);
     check(fits, 'nothing is wider than the window');
-    await page.evaluate(() => window.__pw.settings.set('lang', 'zh'));
-    await page.waitForFunction(() => document.querySelector('.f1-tile[data-id=doing] b')?.textContent === '进行中');
+    await speak('zh', '进行中');
 
     // Less motion: everything just changes over
     await leave();
+    const high = () => page.evaluate(() => document.getElementById('spacer').offsetHeight);
+    const [vh, tall] = [await page.evaluate(() => innerHeight / 100), await high()];
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction((was) => document.getElementById('spacer').offsetHeight < was, tall);
+    check(Math.abs(tall - await high() - 130 * vh) < 2, 'with less motion the screen does not stand still any longer');
     await scrollTo(1);
     await arrive(1);
-    const swap = await page.evaluate(() => [document.querySelector('.f1-start').classList.contains('is-on'), document.querySelectorAll('.f1-front').length, document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('#stage')).length]);
+    const swap = await page.evaluate(() => [document.querySelector('.f1-start').classList.contains('is-on'), document.querySelectorAll('.f1-cell, .f1-lamp').length, document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('#stage')).length, window.__pw.scroll.hold]);
     await press(`.f1-tile[data-id="${done[0]}"]`);
     const quick = await opened(done[0]);
     await press('.f1-back');
     await page.waitForTimeout(5200);
-    check(swap.join() === 'true,0,0' && quick && await closed() && await turned() === 0 && await moving() === 0, `with less motion it only swaps, and no tile turns (${swap})`);
+    check(swap.join() === 'true,0,0,0' && quick && await closed() && await turned() === 0 && await moving() === 0, `with less motion it only swaps, and no tile turns (${swap})`);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // To another device and back

@@ -242,6 +242,7 @@ const page = createPage({
       device: instance,
       isStill: () => reducedMotion,
       place: (exact) => screenLayer.place(instance.screen, exact),
+      hold: () => scroll.hold,
       go,
       toTop: goHome,
       toPage: (el) => glide.to(el.getBoundingClientRect().top + window.scrollY),

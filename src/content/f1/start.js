@@ -1,17 +1,22 @@
 import { dayIn, esc } from './data.js';
 import { layout } from './grid.js';
 import { icon } from './icons.js';
-import { IN, OUT, tilt } from './motion.js';
+import { digits, IN, OUT, tilt } from './motion.js';
 
 const EVERY_MS = 4600; // a tile turns over
 
-/** @param {import('./data.js').Project} p */
-function projectFaces(p, lang) {
-  const news = [p.release?.tag, p.pushed && dayIn(lang, p.pushed, true)].filter(Boolean);
+const mark = '<i class="f1-mark"></i>';
+const value = (name, v) => (v ? `<span class="f1-value"><small>${name}</small>${digits(esc(v))}</span>` : '');
+
+/** @param {import('./data.js').Project} p @param {string} gear as the wheel shows it */
+function projectFaces(p, { text, lang, gear }) {
+  const name = `<b class="f1-name">${mark}<span class="f1-title">${esc(p.name)}</span></b>`;
+  const day = p.pushed && dayIn(lang, p.pushed, true);
   return {
-    front: `${icon(p.icon)}<b>${esc(p.name)}</b>`,
-    back: `<span class="f1-news">${news.map((s) => `<i>${esc(s)}</i>`).join('')}</span><b>${esc(p.name)}</b>`,
-    wide: `<strong>${esc(p.name.toLowerCase())}</strong><em>${esc(p.line)}</em><b>${esc(news.join('  ·  '))}</b>${icon(p.icon)}`,
+    front: `${icon(p.icon)}<span class="f1-no">${digits(p.no)}</span>${name}`,
+    back: `<span class="f1-news">${value(text.version, p.release?.tag)}${value(text.updated, day)}</span>${name}`,
+    wide: `<span class="f1-ghost">${gear}</span>${name}<em>${esc(p.line)}</em>
+      <span class="f1-news">${value(text.language, p.language)}${value(text.version, p.release?.tag)}${value(text.updated, day)}</span>`,
   };
 }
 
@@ -31,7 +36,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
 
   const done = projects.filter((p) => !p.doing);
   const doing = projects.filter((p) => p.doing);
-  /** @type {{ el: HTMLElement, rect: any, role: 'gear' | 'lap' | 'row', size: string, live: boolean }[]} */
+  /** @type {{ el: HTMLElement, rect: any, size: string, live: boolean }[]} */
   let tiles = [];
   let plan = null;
   let gear = null;
@@ -41,9 +46,8 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
 
   const more = document.createElement('button');
   more.type = 'button';
-  more.className = 'f1-round f1-more';
-  more.setAttribute('aria-label', text.more);
-  more.innerHTML = icon('down');
+  more.className = 'f1-more';
+  more.innerHTML = `${text.more}${icon('down')}`;
   more.addEventListener('click', onMore);
 
   function tile({ id, label, color, size, front, back }) {
@@ -63,20 +67,20 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     const chosen = done[Math.max(0, gear - 1) % done.length];
     const projectTile = (p) => {
       const size = p === chosen ? 'wide' : p.tile;
-      const { front, back, wide } = projectFaces(p, lang);
+      const { front, back, wide } = projectFaces(p, { text, lang, gear: gear < 0 ? 'R' : gear || 'N' });
       const live = size === 'medium' && (p.release || p.pushed);
       return {
-        size, live, role: p === chosen ? 'gear' : 'row',
+        size, live,
         el: tile({ id: p.id, label: p.name, color: p.color, size, front: size === 'wide' ? wide : front, back: live && back }),
       };
     };
     tiles = [];
     if (doing.length) {
-      const lines = doing.map((p) => `<i>${esc(p.name)}${p.progress === null ? '' : `<u>${p.progress}%</u>`}</i>`).join('');
+      const names = doing.map((p) => `<i>${esc(p.name)}${p.progress === null ? '' : `<u>${p.progress}%</u>`}</i>`).join('');
       tiles.push({
-        size: 'medium', live: false, role: 'lap',
+        size: 'medium', live: false,
         el: tile({ id: 'doing', label: `${text.doing}: ${doing.map((p) => p.name).join(', ')}`, color: doing[0].color, size: 'medium',
-          front: `<span class="f1-news">${lines}</span><b>${text.doing}</b><s>${doing.length}</s>` }),
+          front: `<strong>${text.doing}</strong><span class="f1-no">${digits(String(doing.length))}</span><span class="f1-names">${names}</span>` }),
       });
     }
     if (chosen) tiles.push(projectTile(chosen));
@@ -94,7 +98,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
       t.rect = plan.rects[i];
       for (const [k, v] of Object.entries(t.rect)) t.el.style[k] = `${v}px`;
     });
-    Object.assign(more.style, { left: `${plan.left + plan.width - 40}px`, top: `${plan.top + plan.height + 16}px` });
+    Object.assign(more.style, { right: `${stage.clientWidth - plan.left - plan.width}px`, top: `${plan.top + plan.height + 12}px` });
     return plan;
   }
 
@@ -117,11 +121,11 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
         turning = body.animate([{ transform: `perspective(900px) rotateX(${from}deg)` }, { transform: `perspective(900px) rotateX(${to}deg)` }], { duration, easing, fill: 'both' });
         return turning.finished.then(() => true, () => false);
       };
-      const half = await run(0, 90, 190, IN);
+      const half = await run(0, 90, 260, IN);
       const edge = turning;
       if (half) {
         el.classList.toggle('is-turned');
-        await run(-90, 0, 420, OUT);
+        await run(-90, 0, 620, OUT);
       }
       edge?.cancel();
       turning?.cancel();
@@ -141,7 +145,7 @@ export function createStart({ ctx, projects, text, onOpen, onDoing, onMore }) {
     root, arrange, setLive,
     get tiles() { return tiles; },
     find: (id) => tiles.find((t) => t.el.dataset.id === id)?.el,
-    /** Every tile with its front up, as the display turns into them */
+    /** Every tile with its front up, as they come out of the display */
     faceUp: () => tiles.forEach((t) => t.el.classList.remove('is-turned')),
     dispose() {
       setLive(false);

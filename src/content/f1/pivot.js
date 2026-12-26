@@ -1,10 +1,10 @@
-import { dayIn, esc } from './data.js';
-import { icon } from './icons.js';
-import { tilt } from './motion.js';
+import { dayIn, esc, fetchedOn } from './data.js';
+import { digits } from './motion.js';
 
 /**
- * All projects as a list in two sections, side by side as in a Pivot: the finger pulls from one to the other, and the
- * headers move along, the current one always at the left edge.
+ * All projects as on a Formula 1 timing tower: number, colour, name, and the figures to the right, a thin line between
+ * the rows. Two sections side by side as in a Pivot: the finger pulls from one to the other, and the headers move along,
+ * the current one always at the left edge. Rows come in when they are scrolled into view and leave when they go again.
  * @param {{ projects: import('./data.js').Project[], text: any, lang: 'zh' | 'en', isStill: () => boolean,
  *   onOpen: (id: string, el: HTMLElement) => void }} opts
  */
@@ -13,14 +13,17 @@ export function createPivot({ projects, text, lang, isStill, onOpen }) {
   el.className = 'f1-list';
   const sections = [['projects', projects.filter((p) => !p.doing)], ['doing', projects.filter((p) => p.doing)]];
   const row = (p) => `<li><button type="button" class="f1-row" data-id="${esc(p.id)}" style="--tile:${p.color}">
-    <span class="f1-square"><i class="f1-plane"></i>${icon(p.icon)}</span>
-    <strong>${esc(p.name)}</strong><em>${esc(p.line || (p.text ? text.doing : text.empty))}</em>
-    <small>${p.pushed ? dayIn(lang, p.pushed, true) : p.progress === null ? '' : `${p.progress}%`}</small></button></li>`;
+    <i class="f1-plane"></i><span class="f1-no">${p.doing ? '<i class="f1-dot"></i>' : digits(p.no)}</span><i class="f1-mark"></i>
+    <span class="f1-what"><strong class="f1-title">${esc(p.name)}</strong><em>${esc(p.line || (p.text ? text.doing : text.empty))}</em></span>
+    <span class="f1-cell-1">${esc(p.language)}</span><span class="f1-cell-2">${p.release ? digits(esc(p.release.tag)) : p.doing ? '' : '–'}</span>
+    <span class="f1-cell-3">${p.pushed ? digits(dayIn(lang, p.pushed, true)) : p.progress === null ? '' : digits(`${p.progress}%`)}</span></button></li>`;
+  const columns = `<li class="f1-columns" aria-hidden="true"><span class="f1-cell-1">${text.language}</span><span class="f1-cell-2">${text.version}</span><span class="f1-cell-3">${text.updated}</span></li>`;
+  const source = `<li class="f1-source">${text.source.replace('{date}', dayIn(lang, fetchedOn))}</li>`;
   // The first header stands once more behind the second, as the row of headers goes round.
   el.innerHTML = `<div class="f1-heads"><div class="f1-strip" role="tablist">
       ${sections.map(([key], i) => `<button type="button" role="tab" id="f1-tab-${i}" aria-controls="f1-pane-${i}" data-i="${i}">${text[key]}</button>`).join('')}
       <button type="button" data-i="0" tabindex="-1" aria-hidden="true">${text[sections[0][0]]}</button></div></div>
-    <div class="f1-panes">${sections.map(([, list], i) => `<div class="f1-pane" role="tabpanel" id="f1-pane-${i}" aria-labelledby="f1-tab-${i}"><ul>${list.map(row).join('')}</ul></div>`).join('')}</div>`;
+    <div class="f1-panes">${sections.map(([, list], i) => `<div class="f1-pane" role="tabpanel" id="f1-pane-${i}" aria-labelledby="f1-tab-${i}"><ul>${i ? '' : columns}${list.map(row).join('')}${i ? '' : source}</ul></div>`).join('')}</div>`;
 
   const strip = /** @type {HTMLElement} */ (el.querySelector('.f1-strip'));
   const panes = /** @type {HTMLElement} */ (el.querySelector('.f1-panes'));
@@ -72,13 +75,25 @@ export function createPivot({ projects, text, lang, isStill, onOpen }) {
     const b = e.target.closest('.f1-row');
     if (b) onOpen(b.dataset.id, b);
   });
-  const untilt = tilt(panes, '.f1-row', isStill);
   mark(0);
+
+  // In a list longer than the window, rows above it stay as they are: only the lower edge brings them in and takes them out.
+  let kept = false;
+  const seen = new IntersectionObserver((entries) => {
+    if (kept) return;
+    for (const { target, isIntersecting, boundingClientRect: box, rootBounds } of entries) {
+      const above = box.top < 0 && box.left < (rootBounds?.right ?? window.innerWidth) && box.right > 0;
+      target.classList.toggle('is-in', isIntersecting || above);
+    }
+  }, { threshold: 0.4, rootMargin: '0px 0px -6% 0px' });
+  for (const part of [el.querySelector('.f1-heads'), ...el.querySelectorAll('li')]) seen.observe(part);
 
   return {
     el, measure, select,
-    /** What swings when the page changes: the headers and the rows of the current section */
-    get parts() { return [el.querySelector('.f1-heads'), ...panes.children[current].querySelectorAll('.f1-row')]; },
-    dispose: untilt,
+    /** What steps back when a project opens: the headers and the lines of the current section */
+    get parts() { return [el.querySelector('.f1-heads'), ...panes.children[current].querySelectorAll('.f1-row, .f1-columns, .f1-source')]; },
+    /** While a project covers the list, everything in it stays as it is. */
+    keep(on) { kept = on; },
+    dispose: () => seen.disconnect(),
   };
 }

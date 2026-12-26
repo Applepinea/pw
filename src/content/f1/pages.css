@@ -1,0 +1,365 @@
+/* Below the start screen: the list of all projects and a project's own page. What they share with it is in style.css. */
+#content[data-device="f1"] {
+  position: relative;
+  min-height: 0;
+  overflow-x: clip;
+  overflow-anchor: none; /* the page changes its place on purpose */
+}
+
+#content[data-device="f1"].is-open {
+  margin-top: -100vh;
+  margin-top: -100lvh; /* over the display */
+}
+
+/* Kept, not removed, so that the list stays in the section it was in */
+.is-open .f1-list {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.f1-list {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(88px + var(--safe-top)) 0 calc(40px + var(--safe-bottom));
+}
+
+.f1-heads {
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by moving the focus */
+  padding-left: var(--x);
+}
+
+.f1-strip {
+  display: flex;
+  gap: 0.42em;
+  width: max-content;
+  font-size: clamp(44px, calc(var(--cell) * 0.56), 76px);
+  font-weight: 200;
+  line-height: 1.4;
+}
+
+.f1-strip button {
+  opacity: 0.3;
+  white-space: nowrap;
+  transition: opacity 300ms;
+}
+
+.f1-strip button.is-current { opacity: 1; }
+.f1-strip .is-double { opacity: 0; pointer-events: none; }
+.f1-list .f1-strip button:focus-visible { outline-offset: -3px; }
+
+.f1-panes {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.f1-panes::-webkit-scrollbar { display: none; }
+
+.f1-pane {
+  flex: 0 0 100%;
+  padding: 14px var(--x) 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.f1-pane ul { margin: 0; padding: 0; list-style: none; }
+.f1-pane li { position: relative; }
+
+/* number | bar | name and line | date; wider windows also have the language and the version */
+.f1-list .f1-row,
+.f1-columns {
+  display: grid;
+  grid-template-columns: 34px 3px 1fr auto;
+  column-gap: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.f1-list .f1-row { position: relative; height: clamp(76px, 10.4vh, 96px); }
+.f1-row > * { grid-row: 1; }
+.f1-cell-1, .f1-cell-2 { display: none; }
+.f1-cell-3 { grid-column: 4; text-align: right; }
+
+.f1-row .f1-plane {
+  inset: 0 calc(-14px) 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tile) 11%, #171c23), #14181e 70%);
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity 320ms;
+}
+
+.f1-row > :not(.f1-plane) { position: relative; }
+.f1-row .f1-no { grid-column: 1; font-size: 26px; font-weight: 200; }
+.f1-row .f1-mark { grid-column: 2; height: 38px; transform-origin: 0 100%; }
+.f1-row .f1-what { grid-column: 3; min-width: 0; }
+
+.f1-row .f1-title,
+.f1-row em {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.f1-row .f1-title { font-size: 20px; font-weight: 400; line-height: 1.35; }
+.f1-row em { color: var(--dim); font-size: 14px; font-style: normal; font-weight: 400; }
+.f1-row :is(.f1-cell-1, .f1-cell-2, .f1-cell-3) { font-size: 17px; white-space: nowrap; }
+
+.f1-dot { /* a lamp that is on */
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--tile);
+  box-shadow: 0 0 9px var(--tile);
+}
+
+.f1-columns { height: 30px; color: var(--dim); font-size: 13px; font-weight: 400; }
+.f1-source { padding-top: 18px; color: #6d757e; font-size: 13px; font-weight: 400; }
+
+/* The thin lines between the rows */
+.f1-pane li:not(.f1-source)::after,
+.f1-project dl > div::before,
+.f1-link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--hair);
+  transform-origin: 0 50%;
+}
+
+.f1-pane li::after { bottom: 0; }
+
+/* Coming into view and leaving it: the line draws itself, the bar grows, the words slide in, the digits roll. */
+.f1-heads .f1-strip button,
+.f1-pane li::after,
+.f1-row .f1-mark,
+.f1-row :is(.f1-no, .f1-what, .f1-cell-1, .f1-cell-2, .f1-cell-3),
+.f1-row .f1-d i,
+.f1-columns,
+.f1-source {
+  transition: transform 460ms cubic-bezier(0.4, 0, 0.7, 0.4), opacity 260ms;
+}
+
+.is-in :is(.f1-strip button, .f1-mark, .f1-no, .f1-what, .f1-cell-1, .f1-cell-2, .f1-cell-3, .f1-d i),
+.f1-pane li.is-in::after,
+.f1-columns.is-in,
+.f1-source.is-in {
+  transition: transform 900ms var(--out), opacity 520ms;
+}
+
+.is-in .f1-what { transition-delay: 80ms; }
+.is-in .f1-cell-1 { transition-delay: 140ms; }
+.is-in .f1-cell-2 { transition-delay: 190ms; }
+.is-in .f1-cell-3 { transition-delay: 240ms; }
+
+.f1-list :not(.is-in) > .f1-strip button { transform: translateX(0.7em); opacity: 0; }
+.f1-pane li:not(.is-in)::after { transform: scaleX(0); }
+.f1-pane li:not(.is-in) .f1-mark { transform: scaleY(0); }
+.f1-pane li:not(.is-in) .f1-no { opacity: 0; }
+.f1-pane li:not(.is-in) .f1-d i { transform: translateY(300%); }
+.f1-pane li:not(.is-in) :is(.f1-what, .f1-cell-1, .f1-cell-2, .f1-cell-3) { transform: translateX(34px); opacity: 0; }
+.f1-pane :is(.f1-columns, .f1-source):not(.is-in) { opacity: 0; }
+
+/* A project's page */
+.f1-project {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100lvh;
+  padding: 0 var(--x) calc(72px + var(--safe-bottom));
+  background: var(--bg);
+}
+
+.f1-project.is-leaving,
+.f1-project.is-dropped { position: absolute; left: 0; right: 0; pointer-events: none; }
+.f1-project.is-leaving { min-height: 0; background: none; }
+.is-leaving > :not(.f1-head),
+.is-leaving > .f1-head > :not(.f1-plane, .f1-name) { visibility: hidden; } /* gone already */
+
+.f1-head {
+  position: relative;
+  margin: 0 calc(var(--x) * -1);
+  padding: calc(96px + var(--safe-top)) var(--x) 26px;
+}
+
+.f1-head > :not(.f1-plane) { position: relative; }
+
+.f1-project .f1-back {
+  position: absolute;
+  left: var(--x);
+  top: calc(22px + var(--safe-top));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  font-size: 15px;
+}
+
+.f1-back .f1-icon { width: 20px; height: 20px; stroke-width: 2.2; }
+
+.f1-project .f1-name { display: flex; gap: 16px; }
+.f1-project .f1-mark { flex: none; width: 4px; margin: 0.6em 0 0.5em; }
+
+.f1-project h1 {
+  margin: 0;
+  font-size: clamp(36px, calc(var(--cell) * 0.63 - 8px), 84px);
+  font-weight: 200;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+}
+
+.f1-line-of { margin: 10px 0 0 20px; color: #b9c0c8; font-size: 17px; }
+
+.f1-head > .f1-icon {
+  position: absolute;
+  right: var(--x);
+  top: calc(26px + var(--safe-top));
+  width: 36px;
+  height: 36px;
+  color: var(--tile);
+}
+
+.f1-head > .f1-ghost {
+  position: absolute;
+  right: calc(var(--x) - 0.06em);
+  bottom: 0;
+  height: 0.86em;
+  overflow: hidden;
+  color: rgba(214, 226, 240, 0.07);
+  font-size: 128px;
+}
+
+.f1-project dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 20px;
+  margin: 26px 0 0;
+}
+
+.f1-project dl > div { position: relative; padding: 11px 0 20px; }
+.f1-project :is(dl > div, .f1-link)::before { top: 0; }
+.f1-project dt { color: var(--dim); font-size: 13px; font-weight: 400; }
+
+.f1-project dd {
+  margin: 2px 0 0;
+  font-size: 30px;
+  font-weight: 200;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.f1-words { margin-top: 10px; }
+
+.f1-words p {
+  margin: 0;
+  max-width: 34em;
+  color: #cfd5db;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+.f1-words .f1-empty { color: var(--dim); font-size: 28px; font-weight: 200; line-height: 1.4; }
+
+.f1-links { display: grid; margin-top: 34px; }
+
+.f1-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  color: #eef1f4;
+  font-size: 17px;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.f1-link .f1-icon { width: 16px; height: 16px; stroke-width: 2.4; color: var(--dim); transition: transform 420ms var(--out), color 200ms; }
+.f1-link:active .f1-icon { color: var(--accent-f1); }
+
+.f1-bar { height: 2px; margin-top: 26px; background: var(--hair); }
+.f1-bar i { display: block; height: 100%; background: var(--accent-f1); }
+
+.f1-stages { margin: 36px 0 0; padding: 0; list-style: none; font-size: 21px; }
+.f1-stages li { padding: 7px 0; color: var(--dim); }
+.f1-stages .is-done { color: #eef1f4; }
+
+.f1-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.f1-images img { display: block; width: 100%; }
+
+/* Pressed, and under a pointer: the bar widens, the name moves on a little, the ground lights up. */
+.f1-row:active .f1-plane { opacity: 1; transition-duration: 60ms; }
+.is-in .f1-row:active .f1-mark { transform: scaleX(2.6); transition-duration: 160ms; }
+
+@media (hover: hover) {
+  .f1-row:hover .f1-plane { opacity: 1; }
+  .is-in .f1-row:hover .f1-mark { transform: scaleX(2.6); transition: transform 420ms var(--out); }
+  .is-in .f1-row:hover .f1-what { transform: translateX(7px); transition: transform 420ms var(--out); }
+  .f1-strip button:not(.is-current, .is-double):hover { opacity: 0.6; }
+  .f1-back:hover { color: #fff; }
+  .f1-link:hover .f1-icon { transform: translate(4px, -4px); color: var(--accent-f1); }
+}
+
+@media (max-width: 350px) {
+  .f1-project dd { font-size: 25px; }
+  .f1-row .f1-title { font-size: 18px; }
+  .f1-list .f1-row { column-gap: 10px; }
+}
+
+@media (min-width: 700px) {
+  .f1-list { padding-top: calc(96px + var(--safe-top)); }
+  .f1-pane { padding-top: 6px; }
+
+  .f1-list .f1-row,
+  .f1-columns { grid-template-columns: 52px 4px 1fr 84px 78px; column-gap: 24px; }
+
+  .f1-list .f1-row { height: clamp(78px, 12vh, 116px); }
+  .f1-row .f1-no { font-size: 38px; }
+  .f1-row .f1-mark { height: 50px; }
+  .f1-row .f1-title { font-size: 27px; font-weight: 300; }
+  .f1-row em { font-size: 15px; }
+  .f1-cell-2 { display: block; grid-column: -3; text-align: right; }
+  .f1-cell-3 { grid-column: -2; }
+  .f1-row :is(.f1-cell-1, .f1-cell-2, .f1-cell-3) { font-size: 20px; }
+  .f1-head { padding-top: calc(132px + var(--safe-top)); padding-bottom: 40px; }
+  .f1-line-of { margin-left: 24px; font-size: 20px; }
+  .f1-project .f1-name { gap: 20px; }
+  .f1-head > .f1-icon { width: 44px; height: 44px; }
+  .f1-head > .f1-ghost { font-size: min(300px, 52vh); }
+  .f1-project dl { grid-template-columns: repeat(4, 1fr); column-gap: 28px; margin-top: 40px; }
+  .f1-project dd { font-size: clamp(30px, 3vw, 42px); }
+  .f1-words { margin-top: 26px; }
+  .f1-words p { font-size: 19px; }
+  .f1-links { grid-template-columns: repeat(auto-fit, minmax(240px, calc(50% - 14px))); column-gap: 28px; margin-top: 48px; }
+}
+
+@media (min-width: 900px) {
+  .f1-list .f1-row,
+  .f1-columns { grid-template-columns: 52px 4px 1fr 118px 84px 78px; }
+  .f1-cell-1 { display: block; grid-column: 4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f1-list :is(button, li, li::after, i, span) { transition: none !important; }
+}
+
+@media (max-height: 480px) and (orientation: landscape) { /* the logo is in the corner then */
+  .f1-project .f1-back { left: max(var(--x), calc(132px + var(--safe-left))); }
+}

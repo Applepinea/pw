@@ -71,6 +71,7 @@ export const config = {
     },
     f1: {
       model: 'models/f1.glb',
+      holdVh: 130, // the change up from the display to the start screen (content/f1/upshift.js)
       pose: { rx: 0, ry: 0, rz: 0 },
       view: { pitch: 0.05 },
       credit: {
