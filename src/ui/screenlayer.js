@@ -30,6 +30,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
   const v = new Vector3();
   let alpha = 0;
   let painted = ''; // what is on the canvas now
+  let faded = false; // shown without a camera move
 
   function fitCanvas(vp) {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -105,6 +106,7 @@ export function createScreenLayer({ parent, camera, getViewport }) {
    * @param {boolean} still Reduced motion: no camera move, just a fade
    */
   function update(screen, p, still) {
+    faded = still;
     alpha = ctx && screen?.mesh?.geometry ? smooth(p, ...(still ? [0.8, 0.98] : TAKE_OVER)) : 0;
     if (alpha <= 0) return hide();
     const place = locate(screen, still);
@@ -149,11 +151,12 @@ export function createScreenLayer({ parent, camera, getViewport }) {
     painted = '';
   }
 
-  /** Where the finished picture lies in the window: a point (x, y) of the interface is at left + x * k, top + y * k. */
-  function place(screen) {
-    const { vp, k, fit } = locate(screen, true);
-    const size = k * fit;
-    return { left: (vp.width - screen.w * size) / 2, top: (vp.height - screen.h * size) / 2, k: size, w: screen.w, h: screen.h, safeHeight: vp.safeHeight };
+  /** Where the finished picture lies in the window: a point (x, y) of the interface is at left + x * k, top + y * k.
+   * @param {boolean} [exact] As painted now, to a fraction of a pixel (heights with ky). Only while it is there and the window keeps its size */
+  function place(screen, exact = false) {
+    const { vp, tl, ax, ay, k, fit } = locate(screen, !exact || alpha < 1 || faded);
+    const [size, ky] = [k * fit, (Math.hypot(...ay) / screen.h) * fit];
+    return { left: tl[0] + ax[0] / 2 - (screen.w * size) / 2, top: tl[1] + ay[1] / 2 - (screen.h * ky) / 2, k: size, ky, w: screen.w, h: screen.h, safeHeight: vp.safeHeight };
   }
 
   return { pose, prepare, rehearse, covers, update, place, get alpha() { return alpha; } };

@@ -1,15 +1,18 @@
 import './style.css';
+import './stage.css';
 import './object.css';
 import './item.css';
-import { COLOR, FAT, SERIF } from '../../devices/ndsl-style.js';
+import { COLOR, FACES, NAMES } from '../../devices/ndsl-style.js';
 import TEXT from './text.js';
-import { choicesHtml } from './letters.js';
+import { burstHtml, choicesHtml, cutHtml, dress } from './letters.js';
+import { createPour } from './pour.js';
 import { createStage } from './stage.js';
 import { createShelf } from './shelf.js';
 import { openItem } from './item.js';
 
-const WIPE_MS = 420;
-const LATER_MS = 380; // the shelf is out of sight: change it once the DS's own title has come in
+const COVERED_MS = 560; // the ink hides the shelf, which is then changed
+const DRAIN_MS = 800; // and lets it be seen again
+const LATER_MS = 1050; // the shelf is out of sight: change it once the DS's own title has come in
 
 /** The library: four categories of films, music and games as the things they came on. @param {import('../../ui/page.js').PageContext} ctx */
 export function mount(ctx) {
@@ -19,7 +22,8 @@ export function mount(ctx) {
   el.className = 'nds nds-page';
   el.lang = lang === 'zh' ? 'zh-CN' : 'en';
   el.innerHTML = `<div class="nds-bar" role="group" aria-label="${text.categories}">${choicesHtml(lang)}</div>
-    <section class="nds-shelf"></section><div class="nds-wipe" hidden><i></i><i></i><i></i></div>`;
+    <div class="nds-tape" aria-hidden="true"><span>${Array.from({ length: 12 }, () => `${NAMES.en.join(' ★ ')} ★ `).join('')}</span></div>
+    <section class="nds-shelf"></section><div class="nds-wipe" aria-hidden="true" hidden></div>`;
   page.append(el);
   const [bar, shelfEl, wipeEl] = ['.nds-bar', '.nds-shelf', '.nds-wipe'].map((q) => el.querySelector(q));
 
@@ -33,33 +37,46 @@ export function mount(ctx) {
   const stage = createStage(ctx, { text, onChoose: (i) => device.library.select(i), onShelf: () => toPage(el) });
 
   for (const root of [el, stage.el]) {
-    for (const [name, value] of Object.entries(COLOR)) root.style.setProperty(`--${name}`, value);
-    root.style.setProperty('--fat', FAT);
-    root.style.setProperty('--serif', SERIF);
+    dress(root);
+    FACES.forEach((face, i) => root.style.setProperty(`--face${i}`, face));
   }
 
-  let timer = 0;
-  let running = [];
+  let timers = [];
+  let pour = null;
+  const later = (fn, ms) => timers.push(window.setTimeout(fn, ms));
   const settle = () => {
-    clearTimeout(timer);
-    for (const a of running) a.cancel();
-    running = [];
+    timers.forEach(clearTimeout);
+    timers = [];
+    pour?.clear();
+    pour = null;
     wipeEl.hidden = true;
+    shelfEl.classList.remove('is-covered');
   };
 
-  /** Slanted bands sweep over the window; behind them the shelf is changed. */
+  /** Ink pours over the window and shouts the name; behind it the shelf is changed. */
   function wipe(index) {
     settle();
     wipeEl.hidden = false;
-    running = [...wipeEl.children].map((band, i) => band.animate(
-      [{ transform: 'translateX(-150%) skewX(-14deg)' }, { transform: 'translateX(0) skewX(-14deg)', offset: 0.46 }, { transform: 'translateX(0) skewX(-14deg)', offset: 0.56 }, { transform: 'translateX(150%) skewX(-14deg)' }],
-      { duration: WIPE_MS - 60, delay: i * 30, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'both' },
+    shelfEl.classList.add('is-covered');
+    pour = createPour(wipeEl, [COLOR.neon, COLOR.blue, COLOR.ink]);
+    const shout = document.createElement('div');
+    shout.className = 'nds-shout';
+    shout.innerHTML = burstHtml() + cutHtml(NAMES[lang][index], index);
+    pour.top.append(shout);
+    pour.cover().catch(() => {}); // another choice came first
+    shout.querySelector('.nds-burst').animate([{ transform: 'scale(0) rotate(-120deg)' }, { transform: 'scale(1.12) rotate(6deg)', offset: 0.6 }, { transform: 'none' }], { duration: 360, delay: 330, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'backwards' });
+    shout.querySelectorAll('.nds-cut i').forEach((letter, i, { length }) => letter.animate(
+      [{ transform: 'scale(3.4)', opacity: 0 }, { transform: 'scale(3.3)', opacity: 1, offset: 0.02 }, { transform: 'scale(1.2,.8)', offset: 0.5 }, { transform: 'scale(.94,1.07)', offset: 0.75 }, { transform: 'none' }],
+      { duration: 340, delay: 400 + (i * 160) / length, easing: 'ease-in', fill: 'backwards' },
     ));
-    timer = window.setTimeout(() => {
+    later(() => {
       shelf.show(index);
       if (bar.classList.contains('is-stuck')) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY, behavior: 'instant' });
-    }, WIPE_MS / 2);
-    running.at(-1).finished.then(settle, () => {});
+    }, COVERED_MS);
+    later(() => {
+      later(() => shelfEl.classList.remove('is-covered'), 160);
+      pour.drain().then(settle, () => {});
+    }, DRAIN_MS);
   }
 
   /** @param {number} selected */
@@ -79,7 +96,7 @@ export function mount(ctx) {
     if (seen && !isStill()) wipe(selected);
     else {
       settle();
-      timer = window.setTimeout(() => shelf.show(selected), seen ? 0 : LATER_MS);
+      later(() => shelf.show(selected), seen ? 0 : LATER_MS);
     }
   }
 

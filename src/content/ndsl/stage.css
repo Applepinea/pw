@@ -1,0 +1,66 @@
+/* On the DS's upper screen, once it fills the window (stage.js, which also sets all lengths) */
+
+.nds-stage { position: absolute; inset: 0; }
+
+/* The parts of a new title while it comes in (title.js) */
+.nds-title { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nds-title canvas { position: absolute; }
+.nds-title i { position: absolute; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; }
+
+/* Ink floods in from the right, then runs down. Going back it is the first to leave. */
+.nds-panel, .nds-panel svg, .nds-panel .is-run { position: absolute; inset: 0; }
+.nds-panel { pointer-events: none; }
+.nds-panel svg { width: 100%; height: 100%; overflow: visible; }
+.nds-panel > * { transform: translateX(112%); transition: transform 340ms cubic-bezier(0.6, 0, 0.9, 0.5); }
+.is-in .nds-panel > * { transform: none; transition: transform 620ms cubic-bezier(0.16, 1.12, 0.3, 1); }
+.is-in .nds-panel .is-paper { transition-delay: 60ms; }
+.is-in .nds-panel .is-blue, .is-in .nds-panel .is-run { transition-delay: 120ms; }
+.is-ink path { fill: var(--ink); }
+.is-paper path { fill: var(--paper); }
+.is-blue path, .is-run path { fill: var(--blue); }
+.is-blue .is-dots { fill: var(--deep); }
+.is-run svg { transform: translateY(calc(var(--long) * -1)); transition: transform 200ms; }
+.is-in .is-run svg { transform: none; transition: transform 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) 480ms; }
+
+.nds-menu { position: absolute; }
+.nds-choice { --i: 0; }
+.nds-choice:nth-child(2) { --i: 1; }
+.nds-choice:nth-child(3) { --i: 2; }
+.nds-choice:nth-child(4) { --i: 3; }
+.nds-stage .nds-choice { opacity: 0; translate: 46vw 0; rotate: 24deg; transition: translate 300ms cubic-bezier(0.6, 0, 0.9, 0.5) calc((3 - var(--i)) * 30ms), rotate 300ms calc((3 - var(--i)) * 30ms), opacity 60ms calc(240ms + (3 - var(--i)) * 30ms); }
+.nds-stage.is-in .nds-choice { opacity: 1; translate: 0 0; rotate: 0deg; transition: translate 560ms cubic-bezier(0.16, 1.2, 0.3, 1) calc(220ms + var(--i) * 80ms), rotate 900ms var(--jelly) calc(260ms + var(--i) * 80ms), opacity 60ms calc(220ms + var(--i) * 80ms); }
+
+.nds-down { position: absolute; padding: 0; border: 0; background: none; color: var(--paper); cursor: pointer; scale: 0; transition: scale 200ms ease-in; }
+.is-in .nds-down { scale: 1; transition: scale 760ms var(--jelly) 640ms; }
+.nds-down span { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 26px; background: var(--ink); font: 400 21px / 1 var(--fat); clip-path: polygon(10px 0, 100% 3px, calc(100% - 12px) 100%, 0 calc(100% - 3px)); transform: rotate(-3deg); transition: transform 500ms var(--jelly); }
+.nds-down svg { width: 15px; height: 15px; color: var(--neon); }
+.nds-down:active span { transform: rotate(-3deg) scale(0.92); transition-duration: 80ms; }
+@media (hover: hover) {
+  .nds-down:hover span { transform: rotate(-5deg) scale(1.08); }
+}
+
+/* Stars in the pink, where the title card leaves room */
+.nds-stars { position: absolute; inset: 0; overflow: hidden; color: var(--rose); pointer-events: none; }
+.nds-stars svg { position: absolute; transform: scale(0) rotate(-160deg); transition: transform 300ms ease-in; }
+.is-in .nds-stars svg { transform: rotate(var(--turn)); transition: transform 1000ms var(--jelly) 200ms; }
+.is-in .nds-stars svg + svg { transition-delay: 340ms; }
+[data-layout="under"] .nds-stars svg { --turn: 14deg; left: 44%; top: calc(var(--top) * 0.5 - 62px); width: calc(var(--top) * 1.02); }
+[data-layout="under"] .nds-stars svg + svg { --turn: -12deg; left: 6%; top: calc(var(--top) * 0.42); width: calc(var(--top) * 0.42); }
+[data-layout="beside"] .nds-stars svg { --turn: -14deg; left: calc(var(--left) * 0.5 - var(--safe) * 0.2); top: calc(var(--safe) * 0.58); width: calc(var(--safe) * 0.32); }
+[data-layout="beside"] .nds-stars svg + svg { --turn: 16deg; left: calc(var(--left) * 0.36); top: calc(var(--safe) * 0.07); width: calc(var(--safe) * 0.15); }
+
+[data-layout="beside"] .nds-menu { left: calc(var(--right) + 44px); top: calc(var(--safe) * 0.47 - var(--unit) * 2.63); display: grid; gap: calc(var(--unit) * 0.42); }
+[data-layout="beside"] .nds-choice { width: calc(var(--unit) * 3.1); margin-left: calc((3 - var(--i)) * var(--unit) * 0.2); }
+[data-layout="beside"] .nds-choice:nth-child(1) { --tilt: -5deg; }
+[data-layout="beside"] .nds-choice:nth-child(2) { --tilt: 3deg; }
+[data-layout="beside"] .nds-choice:nth-child(3) { --tilt: -3deg; }
+[data-layout="beside"] .nds-choice:nth-child(4) { --tilt: 4deg; }
+[data-layout="beside"] .nds-down { --tall: clamp(44px, var(--safe) * 0.063, 56px); left: calc(var(--left) + 34px); top: calc(var(--safe) - var(--tall) - clamp(6px, (var(--safe) - 400px) * 0.12, 60px)); }
+[data-layout="beside"] .nds-down span { min-height: var(--tall); padding: 0 calc(var(--tall) * 0.64); font-size: calc(var(--tall) * 0.48); }
+
+[data-layout="under"] .nds-menu { left: 5%; right: 5%; top: calc(var(--below) + 26px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--unit) * 0.22) 5%; }
+[data-layout="under"] .nds-choice:nth-child(1) { --tilt: -5deg; }
+[data-layout="under"] .nds-choice:nth-child(2) { --tilt: 2deg; }
+[data-layout="under"] .nds-choice:nth-child(3) { --tilt: 2deg; }
+[data-layout="under"] .nds-choice:nth-child(4) { --tilt: -5deg; }
+[data-layout="under"] .nds-down { left: 50%; top: calc(var(--below) + var(--unit) * 2.35 + 60px); translate: -50% 0; }

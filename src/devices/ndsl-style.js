@@ -7,6 +7,7 @@ export const COLOR = {
   blue: '#00aeec', // lower screen and an opened item
   rose: '#e85582', // patterns on pink
   deep: '#0092cf', // patterns on blue
+  neon: '#e6ff3c', // in small doses: what is chosen, tape, numbers
   ink: '#130c15',
   paper: '#fff',
 };
@@ -21,11 +22,16 @@ export const NAMES = {
 export const unitOf = (lang, index, n) => (lang === 'zh' ? '部部款张'[index] : ['title', 'film', 'game', 'album'][index] + (n === 1 ? '' : 's'));
 
 /**
- * Heavy and narrow, from what each system has. Latin letters must be asked for at weight 400: these fonts have only
- * the one weight, and browsers would smear them to fake a bolder one. Chinese gets an outline of its own colour instead.
+ * The three hands of the cut-out letters. They come with the site (tools/pipeline/ndsl-font.mjs), so they are as heavy
+ * on every system without being smeared or outlined. The first one is for all other titles, too.
  */
-export const FAT = 'Impact, HelveticaNeue-CondensedBlack, "PingFang SC", "Microsoft YaHei", sans-serif';
-export const SERIF = 'Georgia, "Songti SC", SimSun, serif';
+const REST = '"PingFang SC", "Microsoft YaHei", sans-serif';
+export const FACES = [
+  `"PW Cut A", Impact, HelveticaNeue-CondensedBlack, ${REST}`,
+  `"PW Cut B", Georgia, "Songti SC", ${REST}`,
+  `"PW Cut C", Impact, HelveticaNeue-CondensedBlack, ${REST}`,
+];
+export const FAT = FACES[0];
 
 /** Emblems on a field of 100 x 100, filled with the even-odd rule. */
 export const EMBLEM = [
@@ -40,20 +46,20 @@ export const EMBLEM = [
 ];
 
 /**
- * Letters as if cut from magazines: box colour, letter colour, serif, size, tilt in degrees, shift down.
- * @type {[string | null, string, boolean, number, number, number][]}
+ * Letters as if cut from magazines: box colour, letter colour, face, size, tilt in degrees, shift down.
+ * @type {[string | null, string, number, number, number, number][]}
  */
 const LOOKS = [
-  [COLOR.paper, COLOR.ink, false, 1.06, -6, -0.02],
-  [COLOR.blue, COLOR.ink, false, 0.92, 5, 0.05],
-  [null, COLOR.paper, false, 1.1, -3, -0.04],
-  [COLOR.pink, COLOR.ink, true, 0.92, 7, 0.03],
-  [COLOR.paper, COLOR.ink, true, 0.98, -4, 0],
+  [COLOR.paper, COLOR.ink, 0, 1.06, -6, -0.02],
+  [COLOR.blue, COLOR.ink, 2, 0.9, 5, 0.05],
+  [null, COLOR.paper, 1, 1.1, -3, -0.04],
+  [COLOR.neon, COLOR.ink, 0, 0.96, 7, 0.03],
+  [COLOR.pink, COLOR.ink, 2, 0.92, -4, 0],
 ];
 /** Every word begins with another look, but always has the same one. */
 export function cut(word, from = 0) {
   return [...word].map((ch, i) => {
-    const [box, ink, serif, size, turn, down] = LOOKS[(i + from) % LOOKS.length];
-    return { ch, box, ink, serif, size, turn, down };
+    const [box, ink, face, size, turn, down] = LOOKS[(i + from) % LOOKS.length];
+    return { ch, box, ink, face, size, turn, down };
   });
 }

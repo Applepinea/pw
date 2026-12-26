@@ -1,14 +1,16 @@
 import { Raycaster, Vector2 } from 'three';
 import { isReducedMotion } from '../core/quality.js';
 import { createDeviceScreen } from './screen.js';
-import { BOTTOM, TOP, drawBottom, drawTop } from './ndsl-screens.js';
-import { CATEGORIES } from './ndsl-style.js';
+import { BOTTOM, TITLE_MS, TOP, drawBottom, drawTop, forget, titleParts } from './ndsl-screens.js';
+import { CATEGORIES, FACES, NAMES } from './ndsl-style.js';
 
 /** @type {number[] | null} Items per category. The list may become long, so it is not part of the first download. */
 let counts = null;
 const listed = import('../content/ndsl/library.json').then(({ default: list }) => {
   counts = CATEGORIES.map((key) => list[key].length);
 }, () => {});
+/** The cut-out letters (styles/content.css). Until they are there, and without them, the system's own have to do. */
+const lettered = Promise.all(FACES.flatMap((face) => ['zh', 'en'].map((lang) => document.fonts?.load(`20px ${face}`, NAMES[lang].join(''))))).then(forget, () => {});
 
 /**
  * Nintendo DS Lite: the library. The lower screen has the four categories, the upper one the title of the chosen one.
@@ -18,10 +20,11 @@ const listed = import('../content/ndsl/library.json').then(({ default: list }) =
 
 const LCD_SCALE = 4;
 const DPAD_TILT = 0.05; // radians, towards the pressed arm
-const SLAM_MS = 320; // the new title coming in
-const FRAME_MS = 28; // drawn at half the frame rate: both pictures go to the graphics chip each time
+const SLOW_MS = 24; // where frames take longer than this while a title comes in, only every second one is drawn
+const MENU = 0.72; // of that time the lower screen needs
 const TAP_PX = 8; // a finger that moves further is scrolling or swiping
 const OPEN = 0.3; // progress from which the lower screen can be seen and touched
+const COVERED = 0.985; // and from which the page lies over the upper one
 
 /**
  * The plastic's clear coat is a full mirror at grazing angles and drew a dark line around the lid: fade it there.
@@ -49,10 +52,16 @@ export default {
 
     const state = {
       selected: 0,
+      before: 0,
       lang: document.documentElement.lang.startsWith('zh') ? 'zh' : 'en',
       badge: 'READY',
       t: 1, // how far the new title has come in
+      bare: false,
     };
+    /** @type {((index: number, show: boolean) => void) | null} The page, which moves the title's parts as layers of its own */
+    let player = null;
+    let enterP = 0;
+    let stale = false; // the DS's own screens have not been drawn since
 
     const topScr = createDeviceScreen(root.getObjectByName('screen_top'), { ...TOP, scale: LCD_SCALE, draw: (g) => drawTop(g, state, counts) });
     const touch = root.getObjectByName('screen_bottom');
@@ -60,27 +69,45 @@ export default {
 
     function redraw() {
       topScr.redraw();
-      botScr.redraw();
+      if (state.t === 1 || state.t < MENU) botScr.redraw();
       requestRender();
     }
 
     let raf = 0;
+    let pause = 0; // between two drawings: each time both pictures go to the graphics chip
     /** @param {boolean} [show] Let the title slam in (again, if nothing changes); otherwise it is simply there */
     function select(index, show = true) {
+      const moves = show && !isReducedMotion();
+      state.before = state.selected;
       state.selected = index;
       cancelAnimationFrame(raf);
-      const start = performance.now();
-      let drawn = 0;
-      const frame = (now) => {
-        const t = show && !isReducedMotion() ? Math.min(1, (now - start) / SLAM_MS) : 1;
-        if (t < 1) raf = requestAnimationFrame(frame);
-        if (t < 1 && now - drawn < FRAME_MS) return;
-        drawn = now;
-        state.t = t;
-        redraw();
-      };
-      frame(start);
+      if (player && enterP >= COVERED) {
+        state.t = 1;
+        stale = true;
+        player(index, moves);
+      } else {
+        const start = performance.now();
+        let [drawn, frames] = [0, 0];
+        const frame = (now) => {
+          const t = moves ? Math.min(1, (now - start) / TITLE_MS) : 1;
+          if (t < 1) raf = requestAnimationFrame(frame);
+          else if (frames > 9) pause = (now - start) / frames > SLOW_MS ? SLOW_MS : 0;
+          frames += 1;
+          if (t < 1 && now - drawn < pause) return;
+          drawn = now;
+          state.t = t;
+          redraw();
+        };
+        frame(start);
+      }
       bus.emit('ndsl:state', { selected: index, badge: state.badge });
+    }
+
+    /** What the page's layers lie on: the finished title, or only its background. */
+    function setBare(bare) {
+      state.bare = bare;
+      topScr.changed();
+      requestRender();
     }
 
     const dpad = root.getObjectByName('btn_dpad');
@@ -98,7 +125,6 @@ export default {
     const ray = new Raycaster();
     const spot = new Vector2();
     let finger = null;
-    let enterP = 0;
     /** A tap on the lower screen chooses what is under it. Everything that is not a button arrives here (core/picker.js). */
     function onPointer(e) {
       if (e.type === 'pointerdown') {
@@ -117,6 +143,7 @@ export default {
     select(0, false);
     // It is there long before the DS is; drawing again later would cost a frame in the middle of a slide.
     if (!counts) listed.then(redraw);
+    lettered.then(redraw);
 
     const offLang = bus.on('lang:change', ({ lang }) => {
       state.lang = lang === 'zh' ? 'zh' : 'en';
@@ -143,11 +170,28 @@ export default {
 
     return {
       screen: topScr,
-      /** For the page: which category is chosen, and choosing another. Changes are announced as `ndsl:state`. */
-      library: { get selected() { return state.selected; }, select },
+      /**
+       * For the page: which category is chosen, and choosing another. Changes are announced as `ndsl:state`. A page
+       * with a player shows them itself while its screen fills the window (content/ndsl/title.js).
+       */
+      library: {
+        get selected() { return state.selected; },
+        select,
+        setBare,
+        parts: () => titleParts(document.createElement('canvas').getContext('2d'), { index: state.selected, lang: state.lang, count: counts?.[state.selected] }),
+        set player(fn) {
+          player = fn;
+          if (state.bare) setBare(false);
+        },
+      },
       onPointer,
       setEnter(p) {
         enterP = p;
+        if (stale && p < COVERED) {
+          stale = false;
+          state.bare = false;
+          redraw();
+        }
         if (pivot) {
           // Same easing as the camera move (config view), so lid and camera start and stop together.
           const t = Math.max(0, Math.min(1, p / 0.5));

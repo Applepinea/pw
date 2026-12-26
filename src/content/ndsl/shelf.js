@@ -33,11 +33,16 @@ export function createShelf({ el, lang, text, onPick }) {
     for (const { target, isIntersecting } of list) if (rows.has(target)) build(target, isIntersecting);
   }, { rootMargin: '70% 0px' });
 
+  // Its things jump up when a row comes in from below, and sink when it leaves that way. What has gone past the top stays.
+  const seen = new IntersectionObserver((list) => {
+    for (const { target, isIntersecting, boundingClientRect: { top } } of list) target.classList.toggle('is-in', isIntersecting || top < 0);
+  }, { rootMargin: '0px 0px -12% 0px' });
+
   function rowHtml(items) {
-    return `<ul class="nds-row">${items.map((item) => {
+    return `<ul class="nds-row">${items.map((item, i) => {
       const { size: [w, h], shelf = 1 } = FORMATS[item.format];
       const title = pick(item.title, lang);
-      return `<li><button type="button" class="nds-pick" data-id="${escape(item.id)}" aria-label="${escape(text.pick.replace('{title}', title))}">
+      return `<li style="--i:${i}"><button type="button" class="nds-pick" data-id="${escape(item.id)}" aria-label="${escape(text.pick.replace('{title}', title))}">
         <span class="nds-stand"><span class="nds-obj" style="--ow:${w};--oh:${h};--mm:calc(var(--shelf) * ${shelf})"></span></span>
         <span class="nds-tag"><b>${escape(title)}</b><small>${escape(nameOf(item, lang))}${item.sample ? `<em>${text.sample}</em>` : ''}</small></span>
       </button></li>`;
@@ -50,6 +55,7 @@ export function createShelf({ el, lang, text, onPick }) {
     shown = index;
     columns = wanted();
     near.disconnect();
+    seen.disconnect();
     rows.clear();
     const items = library[CATEGORIES[index]].filter((item) => {
       if (!known(item)) console.warn(`[library] "${item.id}": unknown format "${item.format}"`);
@@ -66,6 +72,7 @@ export function createShelf({ el, lang, text, onPick }) {
       if (i < FIRST) build(row, true);
       else near.observe(row);
     });
+    for (const part of el.children) seen.observe(part);
   }
 
   function onResize() {
@@ -84,6 +91,7 @@ export function createShelf({ el, lang, text, onPick }) {
     get shown() { return shown; },
     dispose() {
       near.disconnect();
+      seen.disconnect();
       window.removeEventListener('resize', onResize);
     },
   };

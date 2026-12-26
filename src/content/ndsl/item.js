@@ -1,23 +1,25 @@
-import { MEDIA, FORMATS } from './formats.js';
+import { COLOR } from '../../devices/ndsl-style.js';
+import { FORMATS } from './formats.js';
 import { coverOf, escape, pick } from './cover.js';
 import { burstHtml } from './letters.js';
 import { objectHtml, openSize } from './object.js';
+import { createPour } from './pour.js';
 
-const FLY_MS = 380;
-const OPEN_AFTER = 300; // the case opens while it is still coming to rest
-const SHUT_MS = 170;
-const EASE = 'cubic-bezier(.2,1.1,.35,1)';
+const FLY_MS = 680;
+const OPEN_AFTER = 560; // the case opens while it is still coming to rest
+const SHUT_MS = 240;
+const BACK_MS = 520;
 const MOST_MM = 3.4; // px per millimetre, so small editions do not become giants
 const TURN = 34; // degrees the hand can turn an object
 
 const STAR = 'M12 0L15.4 8 24 8.6 17.4 14.2 19.6 22.6 12 18 4.4 22.6 6.6 14.2 0 8.6 8.6 8Z';
 function starsHtml(rating, label) {
-  const five = (cls) => `<g class="${cls}">${[0, 1, 2, 3, 4].map((i) => `<path transform="translate(${i * 27 + 2} 2)" d="${STAR}"/>`).join('')}</g>`;
+  const five = (cls) => `<g class="${cls}">${[0, 1, 2, 3, 4].map((i) => `<path style="--n:${i}" transform="translate(${i * 27 + 2} 2)" d="${STAR}"/>`).join('')}</g>`;
   return `<svg class="nds-rating" viewBox="0 0 136 27" role="img" aria-label="${label}">${five('is-off')}<svg width="${rating * 27 + 1}" height="27" viewBox="0 0 ${rating * 27 + 1} 27">${five('is-on')}</svg></svg>`;
 }
 
 /**
- * An item in the hand: it flies up from the shelf over a sheet of blue, and opens.
+ * An item in the hand: it flies up from the shelf while ink pours down behind it, and opens.
  * @param {{
  *   item: any, button: HTMLElement, host: HTMLElement, lang: 'zh' | 'en', text: Record<string, string>,
  *   isStill: () => boolean, onClosed: () => void,
@@ -36,13 +38,13 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   const el = document.createElement('dialog');
   el.className = 'nds-item';
   el.setAttribute('aria-label', title);
-  el.innerHTML = `<div class="nds-sheet"><i></i><i></i><i></i></div>
+  el.innerHTML = `<div class="nds-sheet"></div>
     <div class="nds-hand">${burstHtml()}<div class="nds-flight">
       <${opens ? 'button type="button"' : 'div'} class="nds-obj" style="--ow:${format.size[0]};--oh:${format.size[1]}">${objectHtml(item, { lang, whole: true })}</${opens ? 'button' : 'div'}>
     </div></div>
     <div class="nds-info">
       <h2><span>${escape(title)}</span></h2>
-      <ul class="nds-facts">${facts.map((f) => `<li>${escape(f)}</li>`).join('')}${item.sample ? `<li class="is-sample">${text.sample}</li>` : ''}</ul>
+      <ul class="nds-facts">${facts.map((f, i) => `<li style="--n:${i}">${escape(f)}</li>`).join('')}${item.sample ? `<li class="is-sample" style="--n:${facts.length}">${text.sample}</li>` : ''}</ul>
       ${item.rating ? starsHtml(item.rating, text.rating.replace('{n}', item.rating)) : ''}
       ${note ? `<p class="nds-note">${escape(note)}</p>` : ''}
       ${credit?.source ? `<p class="nds-credit"><a href="${escape(credit.source)}" target="_blank" rel="noopener">${escape(text.cover.replace('{author}', credit.author))} · SteamGridDB</a></p>` : ''}
@@ -53,6 +55,7 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   const [hand, flight, obj, sheet] = ['.nds-hand', '.nds-flight', '.nds-obj', '.nds-sheet'].map((q) => el.querySelector(q));
   const turn = obj.querySelector('.nds-turn');
   const onShelf = button.querySelector('.nds-obj');
+  const pour = createPour(sheet, [COLOR.ink, COLOR.paper, COLOR.blue]);
   let closing = false;
   let timer = 0;
 
@@ -71,17 +74,29 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
     if (opens) obj.setAttribute('aria-expanded', String(on));
   }
 
-  /** From where the object stands on the shelf to where it lies in the hand. */
+  /** The way between its place on the shelf and the hand: through the air in a bow, tumbling a little. */
   function path() {
     const [a, b] = [onShelf.getBoundingClientRect(), obj.getBoundingClientRect()];
     const k = a.height / b.height;
-    return `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})`;
+    const [x, y] = [a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2];
+    const lean = x < 0 ? -1 : 1;
+    return [
+      { transform: `translate3d(${x}px,${y}px,0) scale(${k}) rotateY(0deg) rotateZ(0deg)`, easing: 'cubic-bezier(.3,.1,.5,1)' },
+      { transform: `translate3d(${x * 0.3}px,${y * 0.3 - window.innerHeight * 0.05}px,0) scale(${0.35 * k + 0.75}) rotateY(${lean * 50}deg) rotateZ(${lean * 13}deg)`, offset: 0.55, easing: 'cubic-bezier(.4,0,.3,1.35)' },
+      { transform: 'translate3d(0,0,0) scale(1) rotateY(0deg) rotateZ(0deg)' },
+    ];
   }
 
   function finish() {
     window.removeEventListener('resize', fit);
     clearTimeout(timer);
+    pour.clear();
     onShelf.style.visibility = '';
+    const landed = onShelf.querySelector('.nds-turn'); // a layer of its own already, so nothing else is drawn again for it
+    if (!still && closing && landed) {
+      const { transform } = getComputedStyle(landed);
+      landed.animate(['translateY(5%) scale(1.14,.86)', 'translateY(-4%) scale(.94,1.08)', 'translateY(1%) scale(1.04,.97)', ''].map((by) => ({ transform: `${by} ${transform}` })), { duration: 420, easing: 'ease-out' });
+    }
     el.close();
     el.remove();
     if (button.isConnected) button.focus({ preventScroll: true });
@@ -101,8 +116,10 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
     turn.style.transform = '';
     el.classList.add('is-leaving');
     timer = window.setTimeout(() => {
-      sheet.animate([{ transform: 'none' }, { transform: 'translateX(-125%)' }], { duration: 260, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'both' });
-      flight.animate([{ transform: 'none' }, { transform: path() }], { duration: 280, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' }).finished.then(finish, finish);
+      pour.drain({ duration: 440, gap: 50 }).catch(() => {});
+      flight.getAnimations().forEach((a) => a.cancel());
+      const way = path().reverse().map(({ transform }, i) => ({ transform, offset: [0, 0.42, 1][i], easing: ['cubic-bezier(.4,0,.6,1)', 'cubic-bezier(.5,0,.8,.6)', 'linear'][i] }));
+      flight.animate(way, { duration: BACK_MS, fill: 'both' }).finished.then(finish, finish);
     }, wasOpen ? SHUT_MS : 0);
   }
 
@@ -149,9 +166,9 @@ export function openItem({ item, button, host, lang, text, isStill, onClosed }) 
   onShelf.style.visibility = 'hidden';
   if (still) setOpen(true);
   else {
-    [...sheet.children].forEach((band, i) => band.animate([{ transform: 'translateX(-125%)' }, { transform: 'none' }], { duration: 260, delay: i * 24, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'backwards' }));
-    el.querySelector('.nds-burst').animate([{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'none' }], { duration: 300, delay: 170, easing: EASE, fill: 'backwards' });
-    flight.animate([{ transform: path() }, { transform: 'none' }], { duration: FLY_MS, easing: EASE });
+    pour.cover({ duration: 480, gap: 55 }).catch(() => {});
+    el.querySelector('.nds-burst').animate([{ transform: 'scale(0) rotate(-120deg)' }, { transform: 'scale(1.16) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.95) rotate(-3deg)', offset: 0.7 }, { transform: 'none' }], { duration: 620, delay: 360, easing: 'ease-out', fill: 'backwards' });
+    flight.animate(path(), { duration: FLY_MS });
     timer = window.setTimeout(() => setOpen(true), OPEN_AFTER);
   }
 

@@ -32,6 +32,9 @@ format 可以写
 
   JSON 里每项之间要有逗号，最后一项后面没有逗号。某个分类留空就写 []。
 
+改完清单，在项目根目录运行一次  node tools/pipeline/ndsl-font.mjs
+  网页自带的粗体字只含清单里用到的字，这一步把新名字的字加进去（没跑也能看，缺的字会用系统字体）。
+
 封面
   游戏：在 https://www.steamgriddb.com 登录，到 Preferences 的 API 页生成密钥，在项目根目录建 .env.local，写一行
           STEAMGRIDDB_API_KEY=你的密钥

@@ -663,6 +663,7 @@ async function run(name) {
         await page.evaluate(() => window.scrollBy(0, innerHeight * 0.5));
         await page.waitForTimeout(150);
         await shot(`${id}-5-page`);
+        await page.addStyleTag({ content: '.nds-tape, .nds-head { visibility: hidden }' }); // the tape is meant to be seen there, the title bounces past the edge
         const { data: px, info: im } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         let off = 0;
         for (let y = Math.round(im.height * 0.4); y < im.height * 0.9; y++) {

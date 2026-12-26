@@ -57,6 +57,7 @@ export const config = {
     },
     ndsl: {
       model: 'models/ndsl.glb',
+      holdVh: 60, // time for the menu to leave before the camera does
       // Home: square on to the closed lid. The camera swings down as the lid opens and stops square on to the upper
       // screen: to.pitch = lid open angle (140 degrees) - 90. From there it only moves in.
       pose: { rx: 0, ry: 0, rz: 0 },

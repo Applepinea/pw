@@ -16,7 +16,7 @@ const PAGES = {
  *   id: string,
  *   stage: HTMLElement, sheet on the device's screen, one window large. Only touchable once the screen fills the window
  *   page: HTMLElement,
- *   place: () => { left: number, top: number, k: number, w: number, h: number, safeHeight: number },
+ *   place: (exact?: boolean) => { left: number, top: number, k: number, ky: number, w: number, h: number, safeHeight: number },
  *     where the screen's picture is on the sheet: its point (x, y) is at left + x * k, top + y * k pixels.
  *     safeHeight: the part of the window that phones never cover with their bars
  *   lang: 'zh' | 'en', t: (key: string) => string, for the texts in i18n/; a page's own are in its text.js

@@ -1,7 +1,7 @@
 import { config } from '../../config.js';
 
 /** Fonts that come with the site (public/fonts/), all under the SIL Open Font License */
-const FONTS = ['Fusion Pixel'];
+const FONTS = ['Fusion Pixel', 'ZCOOL QingKe HuangYou', 'ZCOOL KuaiLe', 'Noto Sans SC', 'Dela Gothic One', 'Titillium Web'];
 const models = () => config.order.map((id) => config.devices[id].credit);
 
 /**

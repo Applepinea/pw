@@ -82,7 +82,7 @@
    │  ├─ screen.js                      设备屏幕：贴图和页面共用一套绘制
    │  ├─ ipod-lcd.js ipod-os.js         iPod 的 160×130 点阵屏；菜单状态，设备和页面共用
    │  ├─ ipod-text.js ipod-wheel.js ipod-materials.js
-   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；粉蓝配色都在 `COLOR`
+   │  ├─ ndsl-screens.js ndsl-style.js  NDSL 两块屏；配色都在 `COLOR`。`ndsl-ink.js` 生成墨迹、滴流、网点
    │  ├─ f1-dash.js f1-lamps.js         F1 仪表画面、换挡灯
    │  ├─ hasselblad-hood.js hasselblad-glass.js   取景器联动；毛玻璃上的照片
    │  └─ ipod.js ndsl.js f1.js hasselblad.js

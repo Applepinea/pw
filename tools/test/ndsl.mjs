@@ -71,7 +71,7 @@ async function run(name, browser, base) {
   page.setDefaultTimeout(5000);
   await page.addInitScript(() => {
     localStorage.setItem('pw.guide', 'sd');
-    window.__moving = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.nds')).length;
+    window.__moving = () => document.getAnimations().filter((a) => a.playState === 'running' && a.timeline instanceof DocumentTimeline && a.effect.target.closest('.nds')).length;
   });
   const problems = new Set();
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && problems.add(`${m.type()}: ${m.text().slice(0, 220)}`));
@@ -160,6 +160,57 @@ async function run(name, browser, base) {
     await inStep(1, 'chosen on the stage');
     const fits = await page.evaluate(() => [...document.querySelectorAll('.nds-stage button')].map((b) => b.getBoundingClientRect()).every((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 60 && r.bottom <= innerHeight));
     check(fits, 'every button of the stage is inside the window and below the logo');
+    // A new title comes in as layers. Where they come to rest, the canvas below must have the very same picture.
+    const raw = async () => sharp(await page.screenshot({ scale: 'device' })).removeAlpha().raw().toBuffer();
+    await page.evaluate(() => {
+      const { library } = window.__pw.app.getCurrent().instance;
+      const { setBare } = library;
+      window.__bare = [];
+      library.setBare = (on) => { window.__bare.push(on); setBare(on); };
+      library.select(3);
+    });
+    await page.waitForTimeout(400);
+    const layers = await page.evaluate(() => {
+      const list = [...document.querySelectorAll('.nds-title canvas')];
+      const moving = document.getAnimations().filter((a) => a.effect.target.closest('.nds-title'));
+      for (const a of moving) { a.pause(); a.currentTime = a.effect.getComputedTiming().endTime; }
+      window.__finish = () => moving.forEach((a) => a.finish());
+      return list.length;
+    });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || !a.effect.target.closest('.nds')));
+    const asLayers = await raw();
+    await page.evaluate(() => window.__finish());
+    await page.waitForFunction(() => !document.querySelector('.nds-title canvas'));
+    const asCanvas = await raw();
+    const off = asLayers.reduce((n, v, i) => n + (Math.abs(v - asCanvas[i]) > 40), 0);
+    check(layers >= 6 && off < asCanvas.length * 0.0004, `a new title: ${layers} layers land on the pixel (${off} differ)`);
+    check(await page.evaluate(() => window.__bare.join()) === 'true,false', 'meanwhile the large canvas is painted twice, not in every frame');
+
+    // Going back, the menu leaves while the screen still stands; who stays after all gets it back.
+    const watch = (to, ms) => page.evaluate(([y, t]) => new Promise((done) => {
+      const seen = { out: false, held: true };
+      const start = performance.now();
+      window.scrollTo(0, y < 0 ? window.__pw.scroll.distance : y);
+      const f = () => {
+        const isIn = document.querySelector('.nds-stage').classList.contains('is-in');
+        const { p } = window.__pw.scroll;
+        if (!isIn && p === 1) seen.out = true;
+        if (isIn && p < 0.985) seen.held = false;
+        if (performance.now() - start < t) requestAnimationFrame(f);
+        else done({ ...seen, isIn, p });
+      };
+      f();
+    }), [to, ms]);
+    const stays = await watch(-1, 1500);
+    check(stays.out && stays.isIn && stays.p === 1, `turning back sends the menu out, staying brings it back (${JSON.stringify(stays)})`);
+    await scrollP(1);
+    await calm();
+    const leaves = await watch(0, 2200);
+    check(leaves.out && leaves.held && !leaves.isIn && leaves.p === 0, `on the way out it is gone before the camera moves (${JSON.stringify(leaves)})`);
+    await scrollP(1);
+    await calm();
+    await tap(page.locator('.nds-stage .nds-choice').nth(1));
+    await calm();
     const frames = () => page.evaluate(() => [window.__pw.rendererCtx.renderer.info.render.frame, window.__moving()].join());
     const still = await frames();
     await page.waitForTimeout(500);
