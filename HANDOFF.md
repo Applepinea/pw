@@ -52,7 +52,7 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 | C5.2 | 全站性能复测 | Claude | 完成 | 预算全部达标；iPhone 只有用户的体感确认 |
 | U6.1 | 定内容和内容页风格 | 用户 | 完成 | 手写大纲 |
 | C6.2 | logo、加载画面、引导、设置、内容页接口 | Claude | 完成 | 顶栏已去掉 |
-| C6.3 | iPod 页 | Claude | 进行中 | |
+| C6.3 | iPod 页 | Claude | 完成 | 等“关于本站”的文字 |
 | C6.4 | NDSL 页 | Claude | 进行中 | |
 | C6.5 | F1 页 | Claude | 进行中 | |
 | C6.6 | 哈苏页 | Claude | 完成 | 等照片 |
@@ -77,6 +77,13 @@ P5 内容页。用户已给出大纲（U6.1），**内容页改由 Claude 做，
 - 对方要做：Claude 在手机上验证下滑推进和上滑倒放
 - 注意：未在浏览器验证；camera.js 的 cover 放大系数在 config.js 里可调
 -->
+
+### 2026-12-26 · Claude · C6.3 iPod 页
+- 菜单：语言、外观、背光、音效、附加功能（打砖块、2048、方块）、关于本站。在机身上只用转盘和按键，推进到底后可以直接点屏幕；两边共用一个状态 `src/devices/ipod-os.js`，页面用 `device.os` 和 `device.watch(fn)`
+- 小游戏在 `src/content/ipod/games/`，打开时才下载；最高分存在 localStorage 的 `pw.best`
+- 站长自己的话填进 `src/content/ipod/text.js` 的 `personal`，填完跑 `node tools/pipeline/pixel-font.mjs` 重新生成字体
+- 手机横屏时 logo 移到左上角，免得盖住屏幕（`base.css`）
+- `node tools/test/all.mjs` 全部通过；主包 gzip 244.6 KB。Safari 和真机没测
 
 ### 2026-12-26 · Claude · C6.6 哈苏页
 - Cuberto 风格的照片页：取景器里的照片在推进到底时离开毛玻璃，翻正、展开成自己的比例，后面按行排列；点开是全屏看图器（拖动、捏合、键盘）。转一圈过片摇柄换下一张

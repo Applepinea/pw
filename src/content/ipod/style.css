@@ -1,36 +1,149 @@
-#content[data-device="ipod"] {
-  font-family: "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif;
-  font-size: 18px; /* multiples of 6 keep the 12px pixel grid sharp on phone screens */
-  color: #1b1d20;
+/* The sheet over the enlarged LCD: transparent buttons, measured in LCD pixels (--k, touch.js) */
+.ipod-lcd {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  width: calc(160 * var(--k));
+  height: calc(130 * var(--k));
+}
+
+.ipod-lcd button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ipod-rows {
+  position: absolute;
+  top: calc(21 * var(--k));
+  left: calc(4 * var(--k));
+  width: calc(152 * var(--k));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ipod-rows button {
+  width: 100%;
+  height: calc(18 * var(--k));
+}
+
+/* The inverted row on the LCD shows where the keyboard is. */
+.ipod-rows button:focus-visible,
+.ipod-game:focus {
+  outline: none;
+}
+
+.ipod-lcd .ipod-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(48 * var(--k));
+  height: calc(20 * var(--k));
+}
+
+.ipod-back:focus-visible {
+  outline: var(--k) solid #1b1d20;
+  outline-offset: calc(-1 * var(--k));
+}
+
+/* As wide as the window, and down to its bottom: the thumb need not cover the game. */
+.ipod-game {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--left));
+  width: calc(160 * var(--k) + 2 * var(--left));
+  height: calc(100vh - var(--top));
+  height: calc(100lvh - var(--top));
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ipod-lcd [hidden] {
+  display: none;
+}
+
+/* About this site. --px is one pixel of the font (index.js). */
+.ipod-about {
+  max-width: calc(320 * var(--px));
+  margin: 0 auto;
+  padding: calc(48 * var(--px)) calc(14 * var(--px)) calc(48 * var(--px) + var(--safe-bottom)); /* above: room for the logo */
+  color: var(--ink);
+  font: 400 calc(12 * var(--px)) / calc(18 * var(--px)) "PW Pixel", "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: none;
 }
 
-@media (min-width: 900px) {
-  #content[data-device="ipod"] { font-size: 24px; }
+.ipod-about ::selection {
+  background: var(--ink);
+  color: var(--bg);
 }
 
-.ipod-list {
-  max-width: 32em;
-  margin: 0 auto;
-  padding: 20vh 20px 15vh;
+/* Like the title bar of the LCD */
+.ipod-about h2 {
+  margin: calc(36 * var(--px)) calc(-5 * var(--px)) calc(12 * var(--px)); /* lines and bars are wider than the text */
+  padding-bottom: calc(3 * var(--px));
+  border-bottom: var(--px) solid;
+  font: inherit;
+  text-align: center;
 }
 
-.ipod-list button {
+.ipod-about h2:first-child {
+  margin-top: 0;
+}
+
+.ipod-about p {
+  margin: 0 0 calc(9 * var(--px));
+  text-wrap: pretty;
+}
+
+.ipod-about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ipod-about li {
+  margin-bottom: calc(18 * var(--px));
+}
+
+.ipod-about h3 {
+  margin: 0 calc(-5 * var(--px)) calc(2 * var(--px));
+  padding: 0 calc(5 * var(--px));
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+}
+
+/* Name on the left, value on the right, as in the iPod's own lists */
+.ipod-about dl {
+  margin: 0;
+}
+
+.ipod-about dl div {
   display: flex;
   justify-content: space-between;
-  width: 100%;
-  padding: 0.5em;
-  border: 0;
-  border-bottom: 1px solid;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  gap: calc(12 * var(--px));
 }
 
-.ipod-list button:hover { background: #1b1d20; color: var(--bg); }
-.ipod-list h2 { margin: 3em 0 0.5em; font-size: 1em; font-weight: 400; }
-.ipod-list ul { margin: 0; padding: 0; list-style: none; }
-.ipod-list li { margin-bottom: 1em; }
-.ipod-list b { font-weight: 400; }
-.ipod-list a { color: inherit; }
+.ipod-about dd {
+  margin: 0;
+  text-align: right;
+}
+
+.ipod-about a {
+  color: inherit;
+  text-decoration-thickness: var(--px);
+  text-underline-offset: calc(2 * var(--px));
+}
+
+.ipod-about a:hover,
+.ipod-about a:focus-visible {
+  outline: none;
+  background: var(--ink);
+  color: var(--bg);
+}

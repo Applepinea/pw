@@ -1,30 +1,40 @@
 import './style.css';
+import { LCD } from '../../devices/ipod-lcd.js';
 import TEXT from './text.js';
 import { creditsHtml } from './credits.js';
+import { createTouch } from './touch.js';
 
-const CHOICES = { lang: ['zh', 'en'], theme: ['system', 'light', 'dark'], backlight: [true, false], muted: [false, true] };
+/**
+ * The iPod's page. The first screen is the enlarged LCD itself, painted by ui/screenlayer.js and operated through
+ * touch.js. Below it: about this site, and who made the models.
+ * @param {import('../../ui/page.js').PageContext} ctx
+ */
+export function mount(ctx) {
+  const text = TEXT[ctx.lang];
+  const about = document.createElement('section');
+  about.className = 'ipod-about';
+  about.innerHTML = `<h2>${text.title}</h2>${[...text.personal, ...text.about].map((p) => `<p>${p}</p>`).join('')}
+    <h2>${text.credits}</h2><ul>${creditsHtml(ctx.config, text)}</ul>`;
+  ctx.page.append(about);
 
-/** @param {import('../../ui/page.js').PageContext} ctx */
-export function mount({ page, lang, settings, config }) {
-  const text = TEXT[lang];
-  const wrap = document.createElement('div');
-  wrap.className = 'ipod-list';
-  page.append(wrap);
-
-  function render() {
-    const say = (v) => (typeof v === 'boolean' ? (v ? text.on : text.off) : text[v]);
-    const row = (key, name, shown) => `<button type="button" data-key="${key}"><span>${text[name]}</span><span>${say(shown)}</span></button>`;
-    wrap.innerHTML = row('lang', 'lang', settings.get('lang')) + row('theme', 'theme', settings.get('theme'))
-      + row('backlight', 'backlight', settings.get('backlight')) + row('muted', 'sound', !settings.get('muted'))
-      + `<h2>${text.about}</h2><ul>${creditsHtml(config, text)}</ul>`;
+  // The 12 px font is only sharp when one of its pixels is a whole number of the screen's.
+  function sharpen() {
+    const dpr = window.devicePixelRatio || 1;
+    const wish = window.innerWidth >= 900 ? 2 : 1.4;
+    about.style.setProperty('--px', `${Math.max(1, Math.round(wish * dpr)) / dpr}px`);
   }
+  const paint = () => about.style.setProperty('--ink', (ctx.settings.get('backlight') ? LCD.on : LCD.off).ink);
+  sharpen();
+  paint();
+  const off = ctx.bus.on('settings:change', paint);
+  window.addEventListener('resize', sharpen);
 
-  wrap.addEventListener('click', (e) => {
-    const key = e.target.closest('button')?.dataset.key;
-    if (!key) return;
-    const list = CHOICES[key];
-    settings.set(key, list[(list.indexOf(settings.get(key)) + 1) % list.length]);
-    if (key !== 'lang') render();
-  });
-  render();
+  const touch = createTouch(ctx, text, () => ctx.toPage(about));
+  return {
+    dispose() {
+      off();
+      window.removeEventListener('resize', sharpen);
+      touch.dispose();
+    },
+  };
 }

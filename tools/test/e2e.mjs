@@ -713,6 +713,7 @@ async function run(name) {
         const top = document.elementFromPoint(innerWidth / 2, Math.max(r.top, 0) + Math.min(r.height, innerHeight) / 2);
         return document.getElementById('content').contains(top);
       }), 'content is readable and on top after the push-in');
+      await page.waitForTimeout(250); // they fade
       check(await page.evaluate(() => document.getElementById('nav').inert && getComputedStyle(document.getElementById('nav')).opacity === '0'), 'the dots are gone inside a page');
       await page.evaluate(() => window.scrollBy(0, -30));
       await page.waitForTimeout(400);

@@ -173,6 +173,11 @@ button:focus-visible {
   transform: translateX(-50%) scale(0.94);
 }
 
+/* A phone held sideways: the middle is needed for the device's screen. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #logo { left: calc(66px + var(--safe-left)); }
+}
+
 /* While reading on down a page */
 #logo.is-away {
   opacity: 0;
